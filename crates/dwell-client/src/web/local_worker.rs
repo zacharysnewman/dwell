@@ -176,6 +176,7 @@ impl LocalWorld {
         radius_scale: Option<u32>,
         sky: Option<String>,
         spawn_grid: Option<String>,
+        off: Option<String>,
     ) -> Result<LocalWorld, JsError> {
         // The tick's phases timed by this worker's clock (`tickPhases`, docs/DEV_TOOLS.md).
         dwell_sim::clock::set_clock(worker_now);
@@ -209,6 +210,14 @@ impl LocalWorld {
                 if let Some(g) = growth.filter(|g| g.is_finite() && *g > 0.0) {
                     c.growth_speed = g;
                 }
+                // `?off=lava,trees,...` (dev): those simulation systems switched off.
+                c.off = off
+                    .iter()
+                    .flat_map(|o| o.split(','))
+                    .map(str::trim)
+                    .filter(|n| dwell_sim::server::SIM_SWITCHES.contains(n))
+                    .map(str::to_string)
+                    .collect();
                 // A new world's size (the server reads a saved world's own from its file).
                 c.world_size = dwell_protocol::world_size::WorldSize::playable(radius_scale);
                 // A new world's Sky (the server reads a saved world's orbit from its file).
