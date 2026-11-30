@@ -1,5 +1,0 @@
-{
-  "changes": [
-    "For testing: a local world opened with ?off=lava,trees,grass,ecology,creatures,builders runs with those systems switched off, to measure the water on its own."
-  ]
-}
