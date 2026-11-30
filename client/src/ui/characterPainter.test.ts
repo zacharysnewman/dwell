@@ -27,7 +27,7 @@ function fake(): PainterClient & { calls: string[]; slots: string[] } {
     },
     painterSlots: () => JSON.stringify(slots),
     ownLook: () => '{"slots":[],"faces":""}',
-    theaterFly: () => calls.push('fly'),
+    theaterFly: (_f, _r, _u, yaw) => calls.push(`fly ${String(Math.sign(yaw))}`),
   };
 }
 
@@ -79,5 +79,18 @@ describe('the Character painter (owner, 2026-11-26)', () => {
     expect(p.active).toBe(false);
     expect(client.calls.at(-1)).toBe('close true');
     expect(store.get(LOOK_KEY)).toBe('{"slots":[],"faces":""}');
+  });
+
+  it('turns the camera the way the mouse moves (owner: "inverted left/right")', () => {
+    const client = fake();
+    const p = new CharacterPainter(document, client, [], { setItem: () => undefined }, {
+      lock: () => undefined,
+      unlock: () => undefined,
+      closed: () => undefined,
+    });
+    p.enter();
+    p.mouse(10, 0);
+    p.frame(16, null);
+    expect(client.calls.at(-1)).toBe('fly -1');
   });
 });
