@@ -25,8 +25,8 @@ confirm before we proceed with each: Step 1: List all simulation systems, anythi
 the player moving. Step 2: Disable most of them to isolate water, I'll decide which systems. Step 3: Test performance
 with just water running with a deployed version. Step 4: Evaluate how water systems can support dynamic objects
 realistically regardless of object shape (a gate that drops into the water blocking it, or a gate on a hinge blocking
-the water, these are theoretical features currently)." Everything else tabled (the painter's camera turn fix waits on
-branch `claude/painter-look-flip`; inventory icons not started). Owner should see: step 1, the list of systems that run
+the water, these are theoretical features currently)." Everything else tabled (the painter's camera turn fix merged on the
+owner's word, 2026-11-30: "You can merged the painter camera fix too"; inventory icons not started). Owner should see: step 1, the list of systems that run
 with the player standing still, then each step only on the owner's go.
 Step 2 (owner, 2026-11-30): "Let's turn off (disable, don't remove) lava, tree growth, grass growth, far ecology,
 creatures/NPCs, Builders." Owner should see: a link switch on a local world that leaves those six off while water,
