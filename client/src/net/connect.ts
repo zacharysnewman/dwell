@@ -132,6 +132,9 @@ export async function connectLocal(
       : NaN;
   // `?chop=v2`: the chopping prototype (docs/WORK_QUEUE.md item 7, `chop2` in shared/tools).
   const chop2 = typeof location !== 'undefined' && /[?&]chop=v2(&|$)/.test(location.search);
+  // `?off=lava,trees,...`: those simulation systems switched off (isolating the water's cost).
+  const off =
+    typeof location !== 'undefined' ? new URLSearchParams(location.search).get('off') : null;
   const loopback = await LoopbackTransport.start(
     worker,
     {
@@ -140,6 +143,7 @@ export async function connectLocal(
       ...(jobsInline ? { jobsInline } : {}),
       ...(Number.isFinite(growth) && growth > 0 ? { growth } : {}),
       ...(chop2 ? { chop2 } : {}),
+      ...(off ? { off } : {}),
     },
     options.onStage,
     maps,

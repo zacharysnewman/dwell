@@ -17,6 +17,25 @@ cannons only hold rules." The 2026-11-18 hold ("Put a hold on everything except 
 failures, the queued items and the owner's list of 2026-11-23 are all workable again. (The parked cold desert fix rides
 the deep-seas line, PR #1109.)
 
+## Water performance, step by step (owner, 2026-11-30)
+
+"I would like to table everything we were working on for now. And I would like to improve water performance, I'm mostly
+interested in water flow / flooding / moving water performance. So here's my plan, we'll do one step at a time, I'll
+confirm before we proceed with each: Step 1: List all simulation systems, anything that is continually running without
+the player moving. Step 2: Disable most of them to isolate water, I'll decide which systems. Step 3: Test performance
+with just water running with a deployed version. Step 4: Evaluate how water systems can support dynamic objects
+realistically regardless of object shape (a gate that drops into the water blocking it, or a gate on a hinge blocking
+the water, these are theoretical features currently)." Everything else tabled (the painter's camera turn fix waits on
+branch `claude/painter-look-flip`; inventory icons not started). Owner should see: step 1, the list of systems that run
+with the player standing still, then each step only on the owner's go.
+Step 2 (owner, 2026-11-30): "Let's turn off (disable, don't remove) lava, tree growth, grass growth, far ecology,
+creatures/NPCs, Builders." Owner should see: a link switch on a local world that leaves those six off while water,
+physics, streaming, LOD and saving run as usual.
+Built 2026-11-30: `ServerConfig::off` (`SIM_SWITCHES`), the page's `?off=lava,trees,grass,ecology,creatures,builders`
+on a local world; each named step skipped (lava's flow and steam, tree growth, grass growth, the ecology's steps and
+sends, creatures with NPC fights and attacks, the builders). Test: `creatures.rs` `switched_off_creatures_never_spawn`
+(red with the switch ignored). Not removed: healing of hit marks, items, physics, water, streaming, LOD, saving.
+
 ## Cherry-picked next (owner, 2026-11-26)
 
 "We're going to cherry pick since we're low on tokens. Add the door and ladder recipes. Character painting. Inventory

@@ -39,6 +39,11 @@ export type ToWorker =
       /** Dev link `?growth=N`: trees grow N times as fast (ADR 0079; a time-lapse). */
       growth?: number;
       /**
+       * Dev link `?off=lava,trees,grass,ecology,creatures,builders`: those simulation systems
+       * switched off (owner, 2026-11-30: isolating the water's cost).
+       */
+      off?: string;
+      /**
        * A new world's size's radius scale (BIG_MAP.md M2b: the New world form's World size,
        * `?size=2x`); absent: today's. A saved world keeps its own.
        */

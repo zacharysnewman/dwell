@@ -96,6 +96,7 @@ export class LoopbackTransport implements Transport {
       jobsInline?: boolean;
       growth?: number;
       chop2?: boolean;
+      off?: string;
     },
     onStage?: StageReport,
     maps?: Promise<Uint8Array[] | undefined>,

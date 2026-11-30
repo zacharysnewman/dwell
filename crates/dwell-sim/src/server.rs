@@ -314,6 +314,10 @@ pub enum EditPolicy {
     Nobody,
 }
 
+/// The simulation systems `ServerConfig::off` can switch off (dev, `?off=`; owner, 2026-11-30): lava's
+/// flow, trees' growth, grass's growth, the far ecology, creatures and NPCs, and the builders.
+pub const SIM_SWITCHES: &[&str] = &["lava", "trees", "grass", "ecology", "creatures", "builders"];
+
 pub struct ServerConfig {
     pub name: String,
     pub motd: String,
@@ -379,6 +383,9 @@ pub struct ServerConfig {
     /// Trees' growth speed (ADR 0079 S3): × the world's days, 1 by default; more for a time-lapse
     /// (dev: the page's `?growth=`), tests.
     pub growth_speed: f64,
+    /// Simulation systems switched off (dev: the page's `?off=`, to isolate the water's cost;
+    /// owner, 2026-11-30): names of [`SIM_SWITCHES`]. Off, a system's step is skipped.
+    pub off: Vec<String>,
     /// Where the water grid runs (ADR 0062, docs/WATER_SURFACE_GRID.md §2d): inline on the tick's
     /// thread (the default: tests, a fallback), on its own native thread (the dedicated server), or
     /// remote (the browser's water worker, its messages carried by the embedder).
@@ -508,6 +515,7 @@ impl Default for ServerConfig {
             player_config: PlayerControllerConfig::default(),
             water_speed: crate::water::FLOW.speed,
             growth_speed: 1.0,
+            off: Vec::new(),
             water: crate::water::host::Placement::Inline,
             mode: dwell_protocol::modes::DEFAULT_MODE.into(),
             sky: None,
@@ -2508,30 +2516,42 @@ impl Server {
         self.lap(7, &mut watch);
         self.flow_water();
         // Lava flows, cools and quenches (docs/proposals/VOLCANOES.md §6).
-        self.flow_lava();
-        self.flow_grid_lava();
-        self.send_lava_steam();
+        if self.on("lava") {
+            self.flow_lava();
+            self.flow_grid_lava();
+            self.send_lava_steam();
+        }
         self.lap(8, &mut watch);
         // Trees grow by the world's days (ADR 0079 S3).
-        self.grow_trees();
+        if self.on("trees") {
+            self.grow_trees();
+        }
         self.heal_damage();
         // Tall grass grows and spreads by them (ADR 0075 T3c).
-        self.grow_grass();
+        if self.on("grass") {
+            self.grow_grass();
+        }
         self.lap(9, &mut watch);
         // The far ecology steps by them too (docs/ECOLOGY.md §6).
-        self.step_ecology();
-        self.send_ecology();
+        if self.on("ecology") {
+            self.step_ecology();
+            self.send_ecology();
+        }
         self.lap(10, &mut watch);
 
         // Loose items fall, are picked up and despawn (ADR 0066); inventories changed are sent.
         self.step_items();
         // Creatures spawn near players, wander and despawn far away (ADR 0073).
-        self.step_creatures();
-        self.step_npc_fights();
-        self.step_creature_attacks();
+        if self.on("creatures") {
+            self.step_creatures();
+            self.step_npc_fights();
+            self.step_creature_attacks();
+        }
         self.lap(11, &mut watch);
         // Blueprints complete, and their builders build (docs/BLUEPRINTS.md).
-        self.step_blueprints();
+        if self.on("builders") {
+            self.step_blueprints();
+        }
         self.lap(12, &mut watch);
 
         // 5. Respawns, then snapshots at SNAPSHOT_HZ.
@@ -3295,6 +3315,11 @@ impl Server {
         id: SessionId,
     ) -> Option<&dwell_protocol::capabilities::Capabilities> {
         self.sessions.get(&id).map(|s| &s.capabilities)
+    }
+
+    /// Whether simulation system `name` runs (not in [`ServerConfig::off`]).
+    fn on(&self, name: &str) -> bool {
+        !self.config.off.iter().any(|o| o == name)
     }
 
     fn brushes_allowed(&self) -> bool {

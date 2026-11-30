@@ -21,7 +21,13 @@ fn scene(f: FaceFrame) -> Fixture {
 /// The scene with `table`'s creatures; client 2 also says hello, with the `creatures.npcs`
 /// capability when `npcs`.
 fn scene_with(f: FaceFrame, table: Table, npcs: bool) -> Fixture {
+    scene_off(f, table, npcs, Vec::new())
+}
+
+/// [`scene_with`] with simulation systems switched off (`ServerConfig::off`, the page's `?off=`).
+fn scene_off(f: FaceFrame, table: Table, npcs: bool, off: Vec<String>) -> Fixture {
     let mut fx = Fixture::new(ServerConfig {
+        off,
         generator_override: Some(empty_generator()),
         // Ground written by hand into an empty world: all of it "placed".
         placed_blocks_fall: false,
@@ -203,3 +209,20 @@ fn the_wire_poses_are_the_ecologys_idle_poses_in_order() {
         dwell_ecology::IdlePose::NAMES
     );
 }
+
+dwell_world::both_faces!(
+    /// Owner, 2026-11-30: "Let's turn off (disable, don't remove) ... creatures/NPCs" (isolating the
+    /// water's cost, `?off=creatures`): no creature spawns while they are off; on, the fixture's do.
+    fn switched_off_creatures_never_spawn(f: FaceFrame) {
+        let mut fx = scene_off(f, Table::FIXTURE, false, vec!["creatures".into()]);
+        for _ in 0..61 {
+            fx.server.step();
+        }
+        assert!(fx.server.creatures().is_empty(), "creatures off");
+        let mut on = scene(f);
+        for _ in 0..61 {
+            on.server.step();
+        }
+        assert!(!on.server.creatures().is_empty(), "creatures on");
+    }
+);
