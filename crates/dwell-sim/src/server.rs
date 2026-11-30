@@ -318,6 +318,16 @@ pub enum EditPolicy {
 /// flow, trees' growth, grass's growth, the far ecology, creatures and NPCs, and the builders.
 pub const SIM_SWITCHES: &[&str] = &["lava", "trees", "grass", "ecology", "creatures", "builders"];
 
+/// The systems the game's servers (local worlds, the dedicated server) switch off by default for
+/// now (owner, 2026-11-30: "I want those systems disabled by default for now, not to have to pass
+/// parameters in"), to measure the water alone. `ServerConfig::default` (tests) keeps all on.
+pub const GAME_OFF: &[&str] = SIM_SWITCHES;
+
+/// [`GAME_OFF`] as a config's `off`.
+pub fn game_off() -> Vec<String> {
+    GAME_OFF.iter().map(|s| (*s).to_string()).collect()
+}
+
 pub struct ServerConfig {
     pub name: String,
     pub motd: String,

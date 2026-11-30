@@ -35,6 +35,12 @@ Built 2026-11-30: `ServerConfig::off` (`SIM_SWITCHES`), the page's `?off=lava,tr
 on a local world; each named step skipped (lava's flow and steam, tree growth, grass growth, the ecology's steps and
 sends, creatures with NPC fights and attacks, the builders). Test: `creatures.rs` `switched_off_creatures_never_spawn`
 (red with the switch ignored). Not removed: healing of hit marks, items, physics, water, streaming, LOD, saving.
+Owner (2026-11-30): "I think you may have misunderstood though, I want those systems disabled by default for now, not
+to have to pass parameters in." So the six are off by default in the game (local worlds and the dedicated server);
+`?off=none` turns them back on. Owner should see: a plain link's world with no lava flow, tree or grass growth,
+ecology, creatures or builders.
+Built 2026-11-30: `dwell_client::local::game_off` (the browser's worker and the native app; the dedicated server's
+config too); tests' worlds keep every system on. Test: `local.rs` `the_games_worlds_start_with_the_owners_systems_off`.
 
 ## Cherry-picked next (owner, 2026-11-26)
 

@@ -23,6 +23,22 @@ pub enum LocalError {
     VersionLocked(String),
 }
 
+/// The systems a game's local world runs without (owner, 2026-11-30: "I want those systems disabled
+/// by default for now, not to have to pass parameters in"): `dwell_sim::server::GAME_OFF`, or the page's
+/// `?off=` list instead (`none`: all on; unknown names dropped). The browser's worker and the native
+/// app call it; tests' worlds keep every system on.
+pub fn game_off(c: &mut ServerConfig, page: Option<&str>) {
+    c.off = match page {
+        None => dwell_sim::server::game_off(),
+        Some(list) => list
+            .split(',')
+            .map(str::trim)
+            .filter(|n| dwell_sim::server::SIM_SWITCHES.contains(n))
+            .map(str::to_string)
+            .collect(),
+    };
+}
+
 pub struct LocalCore {
     server: Server,
     /// The world's terrain for searches over its map (`find_on_map`), made on the first one.
@@ -1245,6 +1261,22 @@ mod tests {
                 _ => None,
             })
             .expect("welcome")
+    }
+
+    #[test]
+    fn the_games_worlds_start_with_the_owners_systems_off() {
+        // face-a-only: config only. Owner, 2026-11-30: "I want those systems disabled by default
+        // for now, not to have to pass parameters in."
+        let mut c = ServerConfig::default();
+        game_off(&mut c, None);
+        for name in ["lava", "trees", "grass", "ecology", "creatures", "builders"] {
+            assert!(c.off.iter().any(|o| o == name), "{name} on");
+        }
+        // The page's `?off=` replaces the default: `none` all on, a list just those.
+        game_off(&mut c, Some("none"));
+        assert!(c.off.is_empty());
+        game_off(&mut c, Some("lava, wings,trees"));
+        assert_eq!(c.off, ["lava", "trees"]);
     }
 
     #[test]

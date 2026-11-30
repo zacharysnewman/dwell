@@ -89,6 +89,8 @@ impl Default for Options {
             // The water on its own thread (ADR 0062): a flood never holds the players' tick.
             server: ServerConfig {
                 water: dwell_sim::water::host::Placement::Thread,
+                // For now lava, growth, the ecology, creatures and builders off (owner, 2026-11-30).
+                off: dwell_sim::server::game_off(),
                 ..ServerConfig::default()
             },
             client_url: "http://localhost:5173/dwell/".into(),
