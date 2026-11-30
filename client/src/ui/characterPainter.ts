@@ -189,7 +189,9 @@ export class CharacterPainter {
 
   mouse(dx: number, dy: number): void {
     if (!this.active || this.choosing) return;
-    this.look[0] += dx * THEATER.fly.lookDegPerPx;
+    // The painter's camera holds its face's up, so a turn right is a negative yaw (owner,
+    // 2026-11-26: "fix the inverted left/right of the camera").
+    this.look[0] -= dx * THEATER.fly.lookDegPerPx;
     this.look[1] -= dy * THEATER.fly.lookDegPerPx;
   }
 
@@ -275,7 +277,7 @@ export class CharacterPainter {
       m[0] -= ax(1) * step;
       m[1] += ax(0) * step;
       m[2] += (Number(pressed(12)) - Number(pressed(13))) * step;
-      this.look[0] += ax(2) * THEATER.fly.padLookDegPerS * dt;
+      this.look[0] -= ax(2) * THEATER.fly.padLookDegPerS * dt;
       this.look[1] -= ax(3) * THEATER.fly.padLookDegPerS * dt;
       if (edge(4) || edge(5)) {
         this.slot = (this.slot + (edge(5) ? 1 : SLOTS - 1)) % SLOTS;
