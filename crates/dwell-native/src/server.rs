@@ -135,6 +135,8 @@ fn run(o: Options, up: Receiver<Up>, down: Sender<Down>, stop: Arc<AtomicBool>) 
         dwell_sim::water::host::Placement::Thread,
         false,
         |c| {
+            // The game's systems off for now, as in the browser (owner, 2026-11-30).
+            dwell_client::local::game_off(c, None);
             // The browser's server-jobs worker does generation and the LOD's sections off the
             // tick; natively the server's own pools do (`threads` each).
             c.worldgen_threads = threads;

@@ -1,0 +1,5 @@
+{
+  "changes": [
+    "For now, to measure the water on its own, worlds run without lava flow, tree and grass growth, the far ecology, creatures and NPCs, and builders. A local world opened with ?off=none turns them all back on."
+  ]
+}

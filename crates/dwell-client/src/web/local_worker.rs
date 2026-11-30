@@ -210,14 +210,8 @@ impl LocalWorld {
                 if let Some(g) = growth.filter(|g| g.is_finite() && *g > 0.0) {
                     c.growth_speed = g;
                 }
-                // `?off=lava,trees,...` (dev): those simulation systems switched off.
-                c.off = off
-                    .iter()
-                    .flat_map(|o| o.split(','))
-                    .map(str::trim)
-                    .filter(|n| dwell_sim::server::SIM_SWITCHES.contains(n))
-                    .map(str::to_string)
-                    .collect();
+                // The game's systems off for now (`GAME_OFF`), or the page's `?off=` list.
+                crate::local::game_off(c, off.as_deref());
                 // A new world's size (the server reads a saved world's own from its file).
                 c.world_size = dwell_protocol::world_size::WorldSize::playable(radius_scale);
                 // A new world's Sky (the server reads a saved world's orbit from its file).
