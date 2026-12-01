@@ -520,7 +520,7 @@ fn measure_the_dam_playgrounds_dam_break() {
         "built in {:.0} ms: {report}",
         t0.elapsed().as_secs_f64() * 1000.0
     );
-    // On the land beside the dam, its valley's half-width out from its axis.
+    // On the land beside the dam, 110 m out from its axis (past the 64-block valley's rim).
     let x0 = scene.origin[0];
     let land = scene.valley.land_m;
     let h = f.server.player_handle_of(1).expect("a player");
@@ -529,7 +529,7 @@ fn measure_the_dam_playgrounds_dam_break() {
         players.teleport(
             physics,
             h,
-            dwell_physics::DVec3::new(x0 + 30.0 + land, land + 1.0, 250.0),
+            dwell_physics::DVec3::new(x0 + 110.0, land + 1.0, 250.0),
             dwell_physics::Vec3::ZERO,
         );
     }

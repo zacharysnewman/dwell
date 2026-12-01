@@ -7,7 +7,7 @@
 use dwell_blocks::{StateId, require};
 use dwell_protocol::{RegionEdit, RegionEditOp};
 use dwell_world::edit::above;
-use dwell_world::parts::{lone_parts, repair_chunk};
+use dwell_world::parts::{lone_parts, part_changes, repair_chunk};
 use dwell_world::region::{RegionCheck, check_region_edit};
 use dwell_world::*;
 
@@ -197,3 +197,30 @@ fn a_structure_stamps_a_torch_whole_or_not_at_all() {
     // Everything else is stamped as before.
     assert_eq!(kept.len(), all.len() - 2);
 }
+
+dwell_world::both_faces!(
+    /// On face `f`: of a tick's changes, only a cell that was a part or is one now is looked round
+    /// for lone parts (`part_changes`; owner, 2026-11-30: a flood's ~50,000 water writes a tick were
+    /// each looked round). Water rising beside a torch is none; water taking its stick is one, and
+    /// `lone_parts` over it still clears the flame.
+    fn only_changes_of_parts_are_looked_round(f: FaceFrame) {
+        let (water, air) = (s("dwell:water"), s("dwell:air"));
+        let (mut w, stick, flame) = torch_on(f, [2, 30, 2]);
+        let beside = f.cell([3, 31, 2]);
+        w.set_voxel(beside[0], beside[1], beside[2], water);
+        assert!(
+            part_changes(&w, &[(beside, air)]).is_empty(),
+            "water beside it"
+        );
+        w.set_voxel(stick[0], stick[1], stick[2], water);
+        let parts = part_changes(&w, &[(beside, air), (stick, s("dwell:torch"))]);
+        assert_eq!(parts, vec![stick], "the stick taken");
+        assert_eq!(lone_parts(&w, &parts), vec![(flame, air)]);
+        // A torch placed whole is two part changes.
+        let (w, stick, flame) = torch_on(f, [6, 30, 2]);
+        assert_eq!(
+            part_changes(&w, &[(stick, air), (flame, air)]),
+            vec![stick, flame]
+        );
+    }
+);

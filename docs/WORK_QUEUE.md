@@ -160,6 +160,17 @@ the rest's law and the balance's rest terms (`Chunk::rest_moving`); every second
 ~235 ms a second (the rest's law ~92 → ~28, the balance ~57 → ~35). Tried and dropped: finding a column's neighbours
 once (no gain: the law's own sqrt/cbrt is the cost). Left: SIMD or threads for the law itself. Test:
 `a_still_lakes_rest_is_not_stepped` (red: 552 rest chunk-substeps; green: 0).
+Owner (2026-11-30): "We're not targeting older browsers because we're targeting native for Steam, windows and Mac.
+You're correct though, dedicated servers may or may not have a GPU. So ideally we optimize the CPU method as much as we
+can. Then use the GPU method and compare." The plan: the CPU water as fast as it goes first (the server applying the
+water's writes ~210 ms a second at the 64-block dam's peak, drawing ~110, the law ~127: SIMD, and threads natively),
+measured each step; then a GPU water and the two compared. Owner should see: each step's numbers, then a CPU-vs-GPU
+comparison of the same dam break.
+CPU step 1 (2026-11-30): the server applying the water's writes ("collect", ~215 ms a second at the peak) was ~160 ms of
+the multi-cell check (`parts::lone_parts`, BUGS.md #171) looking round every write; now only a cell that was or is a
+part is looked round (`parts::part_changes`). Collect ~215 → ~53 ms. The server's water work at the peak now: the water
+~360 (draw ~110, law ~127), LOD ~100, collect ~53: ~0.5 s a second (it was ~1.45 s). Test:
+`parts.rs` `only_changes_of_parts_are_looked_round`.
 
 ## Cherry-picked next (owner, 2026-11-26)
 
