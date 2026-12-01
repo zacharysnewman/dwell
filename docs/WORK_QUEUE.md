@@ -171,6 +171,10 @@ the multi-cell check (`parts::lone_parts`, BUGS.md #171) looking round every wri
 part is looked round (`parts::part_changes`). Collect ~215 → ~53 ms. The server's water work at the peak now: the water
 ~360 (draw ~110, law ~127), LOD ~100, collect ~53: ~0.5 s a second (it was ~1.45 s). Test:
 `parts.rs` `only_changes_of_parts_are_looked_round`.
+CPU step 2 (2026-11-30): the drawing's flooding of ramps (`flood_near`) walked five columns' rows at each of ~340,000
+column redraws a second; the water's copy now knows which chunks hold a ramp (`Cells::may_hold`) and the walk skips
+the rest. Draw ~107 → ~78 ms a second at the peak (the valley's sides are ramps, so many chunks still hold one); writes
+identical. Test: `cells` `the_copy_knows_which_chunks_hold_ramps`.
 
 ## Cherry-picked next (owner, 2026-11-26)
 

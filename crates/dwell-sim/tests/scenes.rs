@@ -608,7 +608,7 @@ fn measure_the_dam_playgrounds_dam_break() {
             .map(|(n, v)| format!("{n} {v:.0}"))
             .collect();
         println!(
-            "s{second:>2}: tick mean {mean:.1} max {max:.1} ms | water {water_s:.2} s run, {awake} chunks awake, {:.1} M column-steps; ms: prep {:.0}, flow {:.0} (law {:.0}, rest law {:.0}, settle {:.0}, balance {:.0}), currents {:.0}, draw {:.0}; {} writes | sent {:.0} kB, {mods} mods, {changes} chunk changes ({} distinct), {cells} cells | client mesh {mesh_ms:.0} ms | phases ms: {}",
+            "s{second:>2}: tick mean {mean:.1} max {max:.1} ms | water {water_s:.2} s run, {awake} chunks awake, {:.1} M column-steps; ms: prep {:.0}, flow {:.0} (law {:.0}, rest law {:.0}, settle {:.0}, balance {:.0}), currents {:.0}, draw {:.0} ({} cols, {} rows); {} writes | sent {:.0} kB, {mods} mods, {changes} chunk changes ({} distinct), {cells} cells | client mesh {mesh_ms:.0} ms | phases ms: {}",
             cols as f64 / 1e6,
             c.prep_ms - cost_was.prep_ms,
             c.flow_ms - cost_was.flow_ms,
@@ -618,6 +618,8 @@ fn measure_the_dam_playgrounds_dam_break() {
             c.balance_ms - cost_was.balance_ms,
             c.currents_ms - cost_was.currents_ms,
             c.draw_ms - cost_was.draw_ms,
+            c.draw_cols - cost_was.draw_cols,
+            c.draw_rows - cost_was.draw_rows,
             c.writes - cost_was.writes,
             bytes as f64 / 1000.0,
             distinct.len(),

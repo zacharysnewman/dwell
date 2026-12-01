@@ -260,6 +260,10 @@ impl ChunkCells {
 #[derive(Default, Clone, Debug)]
 pub struct Cells {
     chunks: HashMap<ChunkCoord, ChunkCells>,
+    /// Chunks that hold (or held) a block holding water in its open part (a ramp, `holds`): the
+    /// only chunks the drawing's flooding of such blocks need look in (owner, 2026-11-30: it
+    /// looked through five columns' rows at each of a flood's column redraws).
+    holding: dwell_world::hash::HashSet<ChunkCoord>,
 }
 
 fn split(c: [i32; 3]) -> (ChunkCoord, usize) {
@@ -291,15 +295,34 @@ impl Cells {
         let (cc, i) = split(c);
         if let Some(k) = self.chunks.get_mut(&cc) {
             k.set(i, b);
+            if holds(b).is_some() {
+                self.holding.insert(cc);
+            }
         }
     }
 
     pub fn insert(&mut self, at: ChunkCoord, cells: ChunkCells) {
+        let any = match &cells {
+            ChunkCells::Uniform(b) => holds(*b).is_some(),
+            ChunkCells::Mixed(v) => v.iter().any(|&b| holds(b).is_some()),
+        };
+        if any {
+            self.holding.insert(at);
+        } else {
+            self.holding.remove(&at);
+        }
         self.chunks.insert(at, cells);
     }
 
     pub fn remove(&mut self, at: ChunkCoord) {
         self.chunks.remove(&at);
+        self.holding.remove(&at);
+    }
+
+    /// Whether chunk `at` may hold a block holding water in its open part (`holds`): false only
+    /// where it holds none.
+    pub fn may_hold(&self, at: ChunkCoord) -> bool {
+        self.holding.contains(&at)
     }
 
     pub fn contains(&self, at: ChunkCoord) -> bool {
@@ -405,6 +428,24 @@ mod tests {
     use super::*;
     use dwell_blocks::require;
     use dwell_world::empty_generator;
+
+    #[test]
+    fn the_copy_knows_which_chunks_hold_ramps() {
+        // face-a-only: cells are world cells, the same on both faces. Owner, 2026-11-30: the
+        // drawing looks for ramps to flood only in chunks that hold one.
+        let mut cells = Cells::default();
+        let (a, b) = (ChunkCoord::new(0, 0, 0), ChunkCoord::new(1, 0, 0));
+        cells.insert(a, ChunkCells::Uniform(byte_of(dwell_blocks::AIR)));
+        let mut v = Box::new([byte_of(dwell_blocks::AIR); CHUNK_VOLUME]);
+        v[5] = HOLDS_DRY;
+        cells.insert(b, ChunkCells::Mixed(v));
+        assert!(!cells.may_hold(a));
+        assert!(cells.may_hold(b), "a ramp in it");
+        cells.set([3, 3, 3], HOLDS_WET);
+        assert!(cells.may_hold(a), "a ramp set in it");
+        cells.remove(b);
+        assert!(!cells.may_hold(b), "unloaded");
+    }
 
     #[test]
     fn a_states_byte_is_its_kind_and_fill() {
