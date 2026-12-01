@@ -2186,6 +2186,15 @@ impl Water {
     ) {
         for (dx, dz) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] {
             let (cx, cz) = (x + dx, z + dz);
+            // no such block in the chunks the rows run through: nothing to flood or drain
+            let (a, b) = (cell(f, cx, r0, cz), cell(f, cx, r1, cz));
+            let (ya, yb) = (a[1].min(b[1]), a[1].max(b[1]));
+            let size = dwell_world::CHUNK_SIZE;
+            if !(ya.div_euclid(size)..=yb.div_euclid(size))
+                .any(|cy| self.cells.may_hold(chunk_of(a[0], cy * size, a[2])))
+            {
+                continue;
+            }
             let mut near = None;
             for r in r0..=r1 {
                 let w = cell(f, cx, r, cz);
