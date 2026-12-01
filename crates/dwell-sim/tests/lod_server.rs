@@ -648,3 +648,40 @@ fn an_edits_sections_climb_to_the_index_ahead_of_a_floods() {
     }
     assert!(ticks <= INDEX_LEVEL as usize + 1, "{ticks} ticks");
 }
+
+#[test]
+fn a_floods_sections_hold_their_parents_longer_the_higher_they_are() {
+    // face-a-only: propagation's queue, no up.
+    // The 64-block dam break (2026-12-01): each level-1 section the water rewrote (once a 2 s
+    // hold) marked its parent dirty at once, and so up to the root, so levels 4 to 15 were each
+    // rewritten ~10 times a second, ~200 sections a second, for changes too small to see that far.
+    // A flood's sections now hold their parents too, longer the higher. Red before: every level
+    // written about as often as level 1.
+    let stone = stone();
+    let mut modified = |c: ChunkCoord| (c.y == GC).then(|| stone.voxels().to_vec());
+    let mut lod = LodPropagation::new(flat_generator(), 0);
+    let flood: Vec<ChunkCoord> = (0..16)
+        .flat_map(|x| (0..16).map(move |z| ChunkCoord::new(x, GC, z)))
+        .collect();
+    // 20 s at 60 ticks: the water marks its chunks every tick, held 2 s.
+    for _ in 0..1200 {
+        for &c in &flood {
+            lod.mark_chunk_settling(c, 120);
+        }
+        lod.step(
+            &[[0.0, 600.0, 0.0]],
+            &mut modified,
+            8,
+            Duration::from_secs(1),
+        );
+    }
+    let w = lod.written_by_level;
+    assert!(w[1] >= 20, "level 1 kept current: {w:?}");
+    for level in 5..=MAX_LEVEL as usize {
+        assert!(
+            w[level] <= 2,
+            "level {level} written {} times in 20 s: {w:?}",
+            w[level]
+        );
+    }
+}

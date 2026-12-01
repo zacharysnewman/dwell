@@ -237,6 +237,12 @@ At the 64-block dam's peak: the flow ~145 → ~95 ms a second (law 33 → 18, se
 step ~261 → ~209, the tick mean 6.8 → 6.0 ms (max 30 → 25). Left one thread: the drawing (~74 ms; each column's ramps
 read its neighbours' cells as written). Test: `the_law_shared_among_threads_moves_the_water_exactly_as_one_thread_does`
 (now covers the settle and balance too).
+Fix 3 built 2026-12-01: each level-1 section the water rewrote (once a 2 s hold) marked its parent dirty at once, up to
+the root: at the dam's peak levels 4 to 15 were each rewritten ~10 times a second (~200 sections a second). A section the
+water changed now holds its parent in turn, longer the higher (`lod_propagation::water_hold_at`: 2 s at level 2, then
+doubling, 32 s from level 6); an edit's chain still climbs at once. The server's LOD at the peak ~100 → ~30–58 ms a
+second (levels 4 and up ~0–2 a second). Test: `lod_server` `a_floods_sections_hold_their_parents_longer_the_higher_they_are`
+(red: level 5 and up written 9 times in 20 s). The dam measurement prints the sections written by level.
 
 ## Cherry-picked next (owner, 2026-11-26)
 

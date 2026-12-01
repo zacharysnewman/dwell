@@ -556,6 +556,15 @@ order as before, so a cut runs down a river in one sweep. The water moves bit fo
 dam's peak the flow went from ~145 to ~95 ms a second and the water's step from ~261 to ~209; the drawing (~74) stays on
 one thread (a column's ramps read its neighbours' cells as written).
 
+## 2f⁗. A flood's LOD held up the levels (fix 3, 2026-12-01)
+
+A chunk the water changes holds its level-1 LOD section 2 s (`WATER_LOD_HOLD_TICKS`) before it is computed; written, that
+section used to mark its parent dirty at once, and so up to the root, so a flood rewrote every level about as often as
+level 1. A section the water changed (`LodPropagation::watery`) now holds its parent in turn, longer the higher
+(`water_hold_at`: the same at level 2, then doubling, at most 16 times: 32 s from level 6). An edit's sections still climb
+at once and ahead of the water's (`urgent`). At the 64-block dam's peak the server's LOD went from ~100 to ~30–58 ms a
+second.
+
 ## 2g. Springs and sinks (built, 2026-11-30)
 
 Owner, 2026-11-30, for the aqueduct river: "A real spring", scene data only. `Water::set_sources(Vec<Source>)`
