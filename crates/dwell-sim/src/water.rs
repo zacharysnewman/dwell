@@ -447,6 +447,21 @@ pub struct Water {
     pub substeps: u64,
     pub wakes: u64,
     pub released: u64,
+    /// Where the steps' time went (ms, summed; a measurement reads and clears them): the edits,
+    /// loads and kicks taken in, the flow's substeps, the currents published, the cells drawn.
+    pub cost: StepCost,
+    /// Column-substeps run (each awake chunk's columns × the substeps), summed.
+    pub column_steps: u64,
+}
+
+/// Where [`Water::step`]'s time went (ms, summed over steps).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct StepCost {
+    pub prep_ms: f64,
+    pub flow_ms: f64,
+    pub currents_ms: f64,
+    pub draw_ms: f64,
+    pub writes: u64,
 }
 
 impl std::fmt::Debug for Water {
@@ -849,10 +864,13 @@ impl Water {
     /// applied, the free water stepped within `budget` column-substeps, its changed cells
     /// written (into the copy; the caller puts them in the world).
     pub fn step(&mut self, dt: f64, budget: usize) -> Step {
+        let t0 = host::now();
         self.scan();
         self.apply_touched();
         self.grow_ring();
         self.apply_waves();
+        self.cost.prep_ms += host::elapsed_ms(t0);
+        let t0 = host::now();
         // substeps, each as long as the deepest awake water allows; at most the step budget's
         // worth over the awake columns (water runs on game time: a tick is seconds of water, and
         // much water awake must not take a thread longer than a tick)
@@ -875,6 +893,7 @@ impl Water {
             let cfl = f64::from(self.cfg.cfl / (G * deepest).sqrt());
             let steps = (left / cfl).ceil().max(1.0);
             let sub = left / steps;
+            self.column_steps += (self.awake_chunks() * CA) as u64;
             self.substep(sub as f32);
             left -= sub;
             n += 1;
@@ -884,8 +903,14 @@ impl Water {
         // what a sleeping chunk owes) with it, so slowed water isn't taken for calm; on its own
         // thread it is owed (`host.rs`).
         self.grow_ring();
+        self.cost.flow_ms += host::elapsed_ms(t0);
+        let t0 = host::now();
         let currents = self.publish_currents();
+        self.cost.currents_ms += host::elapsed_ms(t0);
+        let t0 = host::now();
         let writes = self.draw();
+        self.cost.draw_ms += host::elapsed_ms(t0);
+        self.cost.writes += writes.len() as u64;
         Step {
             ran: if left <= 1e-9 { dt } else { dt - left },
             writes,
