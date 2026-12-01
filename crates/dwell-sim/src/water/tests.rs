@@ -1709,7 +1709,9 @@ dwell_world::both_faces!(
         // freed, as `free_water_is_conserved` frees its basin: an edit in it, then its top's air
         s.edit(&[(4, 0, 2)], stone);
         s.run(1);
-        let top: Vec<_> = (0..=9).flat_map(|x| (0..=7).map(move |z| (x, 24, z))).collect();
+        let top: Vec<_> = (0..=9)
+            .flat_map(|x| (0..=7).map(move |z| (x, 24, z)))
+            .collect();
         s.edit(&top, M.air);
         s.run(3);
         let lv0 = s.level(2, 2).expect("the pool");
@@ -1723,7 +1725,10 @@ dwell_world::both_faces!(
         let before = s.water.cost;
         s.run(30);
         let c = s.water.cost;
-        let (cols, rows) = (c.draw_cols - before.draw_cols, c.draw_rows - before.draw_rows);
+        let (cols, rows) = (
+            c.draw_cols - before.draw_cols,
+            c.draw_rows - before.draw_rows,
+        );
         let lv = s.level(2, 2).expect("the pool");
         assert!(lv > lv0 + 0.5, "it rose: {lv0} → {lv}");
         assert!(cols > 50, "the pool was drawn again: {cols} columns");
