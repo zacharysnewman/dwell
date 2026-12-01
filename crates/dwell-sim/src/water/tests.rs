@@ -1738,3 +1738,36 @@ dwell_world::both_faces!(
         );
     }
 );
+
+dwell_world::both_faces!(
+    fn a_still_lakes_rest_is_not_stepped(f: FaceFrame) {
+        // Owner, 2026-11-30, fix 3: the rest's law was ~30% of a 64-block dam break's flow, most of
+        // it a lake's rest that never moves. A basin freed and sloshing: its rest (the water as
+        // generated, flat and still) is stepped once, then skipped; the water, draining to a sink,
+        // still moves.
+        let mut s = Scene::new(f);
+        s.basin(0, 20, 0, 20, 4);
+        let stone = require("dwell:stone");
+        s.edit(&[(4, 0, 2)], stone);
+        s.run(1);
+        let top: Vec<_> = (0..=20)
+            .flat_map(|x| (0..=20).map(move |z| (x, 5, z)))
+            .collect();
+        s.edit(&top, M.air);
+        // a sink in a corner: the water runs to it the whole time
+        s.water.set_sources(vec![Source {
+            f,
+            at: [1.0, 1.0],
+            top_m: m_of_row(BASE + 6),
+            radius: 1.0,
+            rate: None,
+        }]);
+        s.run(2);
+        let (before, steps) = (s.water.cost.rest_law_chunks, s.water.substeps);
+        s.run(10);
+        let rest = s.water.cost.rest_law_chunks - before;
+        assert!(s.water.substeps > steps, "it was stepped");
+        assert!(s.water.awake_chunks() > 0, "awake");
+        assert_eq!(rest, 0, "its still rest skipped ({rest} chunk-substeps)");
+    }
+);

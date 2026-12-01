@@ -154,6 +154,12 @@ water's flow math faster). Owner should see: the dam gone on screen at once, no 
 keeping real time.
 Built 2026-11-30: the job-pool half (BUGS.md #249: urgent block re-meshes, the water's share of jobs capped). The LOD half
 was a false lead: those chunks are rock under the valley's slope.
+Fix 3 built 2026-11-30: measured first (the flow at the 64-block dam's peak, per second: the law ~128 ms, the rest's law
+~92, the balance ~57, the settle ~29). A chunk whose rest (the water as generated) is still, beside still rests, skips
+the rest's law and the balance's rest terms (`Chunk::rest_moving`); every second's writes identical. The flow ~320 →
+~235 ms a second (the rest's law ~92 → ~28, the balance ~57 → ~35). Tried and dropped: finding a column's neighbours
+once (no gain: the law's own sqrt/cbrt is the cost). Left: SIMD or threads for the law itself. Test:
+`a_still_lakes_rest_is_not_stepped` (red: 552 rest chunk-substeps; green: 0).
 
 ## Cherry-picked next (owner, 2026-11-26)
 

@@ -323,6 +323,11 @@ struct Chunk {
     drift: f64,
     /// Faces computed this substep (this chunk's own, or its edges toward awake neighbours).
     active: u8,
+    /// Its rest layer may move: some face of it carried flow at its last law, or a rest column was
+    /// set since. A chunk whose rest is still, beside neighbours whose rests are still, skips the
+    /// rest's law (its flows stay zero; owner, 2026-11-30, fix 3: the rest's law was ~30% of a
+    /// 64-block dam break's flow, most of it a held lake's rest that never moves).
+    rest_moving: bool,
 }
 
 impl Chunk {
@@ -347,6 +352,7 @@ impl Chunk {
             kept: [[0.0; 4]; CA],
             drift: 0.0,
             active: 0,
+            rest_moving: true,
         })
     }
     fn xz(&self, l: usize) -> (i32, i32) {
@@ -483,6 +489,14 @@ pub struct StepCost {
     /// Columns drawn again (their level moved past the hysteresis) and the rows they visited.
     pub draw_cols: u64,
     pub draw_rows: u64,
+    /// The flow's parts (ms, within `flow_ms`): the face law over the water as it is and over the
+    /// rest (the water as generated), the settle (both), and the balance and the rest of a substep.
+    pub law_ms: f64,
+    pub rest_law_ms: f64,
+    pub settle_ms: f64,
+    pub balance_ms: f64,
+    /// Chunks whose rest's law was computed (summed over substeps).
+    pub rest_law_chunks: u64,
 }
 
 impl std::fmt::Debug for Water {
@@ -816,6 +830,7 @@ impl Water {
                             if k.r.floor[l].is_nan() {
                                 k.r.floor[l] = fl;
                                 k.r.depth[l] = 0.0;
+                                k.rest_moving = true;
                             }
                             (c, l)
                         }
@@ -1150,6 +1165,7 @@ impl Water {
                 k.drawn[l] = level;
                 k.r.floor[l] = floor;
                 k.r.depth[l] = k.w.depth[l];
+                k.rest_moving = true;
                 k.river[l] = [0.0; 2];
                 k.flow[l] = Self::flow_of(self.flows.as_ref(), f, x, z, k.r.depth[l]);
                 if let Some(rivers) = &self.rivers
@@ -1333,6 +1349,7 @@ impl Water {
                     if k.r.floor[l].is_nan() {
                         k.r.floor[l] = fl;
                         k.r.depth[l] = 0.0;
+                        k.rest_moving = true;
                     }
                     if !k.awake {
                         self.wake(c);
@@ -1373,10 +1390,20 @@ impl Water {
 
     /// The face law over one layer (the water as it is, or as generated): this substep's flows.
     fn momentum(&mut self, rest: bool, dt: f32) {
+        let skips = |w: &Self, c: usize| {
+            rest && !w.chunks[c].rest_moving
+                && w.chunks[c]
+                    .nbr
+                    .iter()
+                    .all(|&n| n == NONE || !w.chunks[n as usize].rest_moving)
+        };
         for c in 0..self.chunks.len() {
             let a = self.chunks[c].active;
-            if a == 0 {
+            if a == 0 || skips(self, c) {
                 continue;
+            }
+            if rest {
+                self.cost.rest_law_chunks += 1;
             }
             for l in 0..CA {
                 for (zf, d) in [(false, 0usize), (true, 2usize)] {
@@ -1458,7 +1485,7 @@ impl Water {
         }
         // the outflow limiter, for awake free columns
         for c in 0..self.chunks.len() {
-            if self.chunks[c].active & 1 == 0 {
+            if self.chunks[c].active & 1 == 0 || skips(self, c) {
                 continue;
             }
             for l in 0..CA {
@@ -1488,6 +1515,17 @@ impl Water {
                 let k = &mut self.chunks[c];
                 let k = if rest { &mut k.r } else { &mut k.w };
                 k.scale[l] = if out > d { d / out } else { 1.0 };
+            }
+        }
+        // a rest whose law gave no flow anywhere in its chunk is still (until a rest column is set)
+        if rest {
+            for k in self.chunks.iter_mut() {
+                if k.active != 0 {
+                    let r = &k.r;
+                    k.rest_moving = (0..CA).any(|l| {
+                        r.nqx[l] != 0.0 || r.nqz[l] != 0.0 || r.npx[l] != 0.0 || r.npz[l] != 0.0
+                    });
+                }
             }
         }
     }
@@ -1769,10 +1807,17 @@ impl Water {
             }
             self.chunks[c].active = a;
         }
+        let t0 = host::now();
         self.momentum(false, dt);
+        self.cost.law_ms += host::elapsed_ms(t0);
+        let t0 = host::now();
         self.momentum(true, dt);
+        self.cost.rest_law_ms += host::elapsed_ms(t0);
+        let t0 = host::now();
         let edges = self.settle(false);
         let rest_edges = self.settle(true);
+        self.cost.settle_ms += host::elapsed_ms(t0);
+        let t_balance = host::now();
         // across an awake and a sleeping chunk: the sleeper's account, by the same difference
         for ((c, l, zf, nq, jump), (_, _, _, rq, _)) in edges.into_iter().zip(rest_edges) {
             let d = if zf { 2 } else { 0 };
@@ -1811,15 +1856,34 @@ impl Water {
             }
             let mut moved = 0.0f32;
             let mut bal = 0.0f64;
+            // its rest and its neighbours' still: every rest flow it reads is zero (`share` keeps
+            // its latch, the rest's net is nothing)
+            let still = !self.chunks[c].rest_moving
+                && self.chunks[c]
+                    .nbr
+                    .iter()
+                    .all(|&m| m == NONE || !self.chunks[m as usize].rest_moving);
             for l in 0..CA {
                 let k = &self.chunks[c];
                 if k.w.floor[l].is_nan() || k.held[l] {
                     continue;
                 }
-                let share = self.share(c, l);
+                let share = if still {
+                    if Self::out_of_rest(k, l) {
+                        0.0
+                    } else {
+                        k.share[l]
+                    }
+                } else {
+                    self.share(c, l)
+                };
                 let net = self.net(c, l, false)
                     - if share > 0.0 {
-                        share * self.net(c, l, true)
+                        if still {
+                            0.0
+                        } else {
+                            share * self.net(c, l, true)
+                        }
                     } else {
                         self.runs_on(c, l)
                     };
@@ -1982,6 +2046,7 @@ impl Water {
             }
         }
         self.t = t;
+        self.cost.balance_ms += host::elapsed_ms(t_balance);
     }
 
     /// Writes changed free columns as blocks: full cells to the level, the top cell in eighths,
@@ -2227,6 +2292,7 @@ impl Water {
                     k.w.qz[l] = v[3];
                     k.r.floor[l] = v[4];
                     k.r.depth[l] = v[5];
+                    k.rest_moving = true;
                     k.r.qx[l] = v[6];
                     k.r.qz[l] = v[7];
                     k.held[l] = false;

@@ -518,6 +518,14 @@ added: the water is conserved, and the face law carries, reflects and damps it. 
 kicks, and the held columns within `free`, are freed and their chunks woken; held water left beyond
 `free` takes the wave in (it stays at its level). Its user is a blast (docs/EXPLOSIVES.md §3.5).
 
+## 2f′. A still rest is not stepped (fix 3, 2026-11-30)
+
+The rest layer (the water as generated) is stepped beside the water each substep. A chunk whose rest carried no flow at
+its last law (`Chunk::rest_moving` false; set again whenever a rest column is written: a scan, the ring's new columns,
+a restore), beside neighbours whose rests are still, skips the rest's law and limiter, and the balance reads its rest
+terms as zero (its share kept as latched). The water moves the same, bit for bit (the 64-block dam break's writes each
+second unchanged); the rest's law at that dam's peak went from ~92 to ~28 ms a second.
+
 ## 2g. Springs and sinks (built, 2026-11-30)
 
 Owner, 2026-11-30, for the aqueduct river: "A real spring", scene data only. `Water::set_sources(Vec<Source>)`
