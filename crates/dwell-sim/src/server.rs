@@ -3850,7 +3850,9 @@ impl Server {
         // A multi-cell block is whole or gone (BUGS.md #171, dwell_world::parts): whatever took or
         // replaced one of its cells this tick (a break, a blast, a fill, a falling piece, water),
         // its other cells go too, in the same modification.
-        let lone = dwell_world::parts::lone_parts(&self.world, &changes.cells());
+        // Only a cell that was a part or is one now can leave a part alone (`part_changes`).
+        let parts = dwell_world::parts::part_changes(&self.world, &changes.before);
+        let lone = dwell_world::parts::lone_parts(&self.world, &parts);
         for (c, m) in lone {
             changes.set(&mut self.world, c, m);
         }

@@ -182,6 +182,19 @@ fn left_by(m: StateId) -> StateId {
 /// The lone cells of multi-cell blocks at or beside (above, below) the `changed` cells, each with
 /// what clearing it leaves: what a write that took or replaced one cell of a torch must also clear.
 /// Read against `world` as it is (after the writes); unloaded cells are never judged.
+/// The changed cells that can leave a multi-cell block's part alone: one that was a part (`was`,
+/// what it held before) or is one now. Any other change (water rising or falling, air to stone)
+/// takes no part of a block and places none, so [`lone_parts`] need not look round it (owner,
+/// 2026-11-30: it looked round each of a flood's ~50,000 writes a tick, ~160 ms a second at a
+/// 64-block dam's break).
+pub fn part_changes(world: &VoxelWorld, changed: &[([i32; 3], StateId)]) -> Vec<[i32; 3]> {
+    changed
+        .iter()
+        .filter(|&&(c, was)| multi_cell(was) || world.voxel_if_held(c).is_some_and(multi_cell))
+        .map(|&(c, _)| c)
+        .collect()
+}
+
 pub fn lone_parts(world: &VoxelWorld, changed: &[[i32; 3]]) -> Vec<([i32; 3], StateId)> {
     let get = |p: [i32; 3]| world.voxel_if_held(p);
     let mut out: Vec<([i32; 3], StateId)> = Vec::new();
