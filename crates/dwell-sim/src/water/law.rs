@@ -43,24 +43,24 @@ impl Halo {
 #[derive(Clone)]
 /// A chunk's faces this substep: the law's flows, the slosh clocks and the river's carried flows.
 pub(super) struct Faces {
-    pub nqx: [f32; CA],
-    pub nqz: [f32; CA],
-    pub tqx: [f32; CA],
-    pub tqz: [f32; CA],
+    pub nqx: Box<[f32; CA]>,
+    pub nqz: Box<[f32; CA]>,
+    pub tqx: Box<[f32; CA]>,
+    pub tqz: Box<[f32; CA]>,
     /// The river's carried flow (`Water::carried`), one face at a time.
-    pub npx: [f32; CA],
-    pub npz: [f32; CA],
+    pub npx: Box<[f32; CA]>,
+    pub npz: Box<[f32; CA]>,
 }
 
 impl Faces {
     pub fn new() -> Self {
         Faces {
-            nqx: [0.0; CA],
-            nqz: [0.0; CA],
-            tqx: [0.0; CA],
-            tqz: [0.0; CA],
-            npx: [0.0; CA],
-            npz: [0.0; CA],
+            nqx: Box::new([0.0; CA]),
+            nqz: Box::new([0.0; CA]),
+            tqx: Box::new([0.0; CA]),
+            tqz: Box::new([0.0; CA]),
+            npx: Box::new([0.0; CA]),
+            npz: Box::new([0.0; CA]),
         }
     }
 }

@@ -229,6 +229,14 @@ page asks the largest on screen first (`LodSystem::ask_order`). The dam's middle
 Tests: `lod_server` `an_edits_sections_climb_to_the_index_ahead_of_a_floods` (red: 41+ ticks), `system` tests
 `a_stale_section_by_the_eye_is_asked_before_far_ones_above_it` (red: the far level-5 first). The streaming report's
 section entries show revision, stale and asked.
+Fix 2 built 2026-12-01: rayon's kept pool natively (none in the browser's module) for the law, the outflow limiter, the
+settle and the balance's flow sums, each chunk's work read-only into its own output, then taken in chunk order (boxed
+arrays swapped, not copied). The balance's shares are worked out with the flows and kept unless one changes that substep
+(then taken in order as before, so a cut still runs down a river in one sweep). Every second's writes identical (checksum).
+At the 64-block dam's peak: the flow ~145 → ~95 ms a second (law 33 → 18, settle 35 → 13, balance 43 → 34), the water's
+step ~261 → ~209, the tick mean 6.8 → 6.0 ms (max 30 → 25). Left one thread: the drawing (~74 ms; each column's ramps
+read its neighbours' cells as written). Test: `the_law_shared_among_threads_moves_the_water_exactly_as_one_thread_does`
+(now covers the settle and balance too).
 
 ## Cherry-picked next (owner, 2026-11-26)
 
