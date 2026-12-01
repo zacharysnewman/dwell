@@ -8,7 +8,8 @@ use dwell_blocks::require;
 use dwell_physics::Vec3;
 
 /// A ledge 4 m high (x −6..=0, z 0..=2) carrying a river 1 m deep toward +x at `current` m/s, walled
-/// along its sides; the floor below at 0 m. With `pool`, water 2 m deep below it (x 1..=6).
+/// along its sides; the floor below at 0 m. With `pool`, water 2 m deep below it (x 1..=6); else a
+/// film a row deep (½ m, wading), as a fall lands in water (owner, 2026-12-01: "Must land in water").
 fn ledge(current: f32, pool: bool) -> PlayerTestWorld {
     let mut w = PlayerTestWorld::new();
     w.fill(-10, -1, -6, 10, -1, 8, cube_block());
@@ -22,6 +23,8 @@ fn ledge(current: f32, pool: bool) -> PlayerTestWorld {
         w.fill(1, 0, 3, 7, 1, 3, cube_block());
         w.fill(7, 0, 0, 7, 1, 2, cube_block());
         w.fill(1, 0, 0, 6, 1, 2, require("dwell:water"));
+    } else {
+        w.fill(1, 0, 0, 6, 0, 2, require("dwell:water"));
     }
     let face = dwell_world::FaceFrame::at_height(to_world(Vec3::ZERO).y - 1.0);
     for x in -6..=0 {

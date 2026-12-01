@@ -5,8 +5,8 @@
 //!
 //! A **fall face** is a face between two columns where the current at the high column crosses the
 //! face (at least `min_speed_ms`, carrying at least `min_flow_m2s` per metre), the cell beside the
-//! lip is open and the far column's surface (its water, or its floor if dry) lies more than
-//! `min_drop_m` below the near water's level. Faces side by side along one lip make one [`Fall`].
+//! lip is open and the far column's water (a fall lands in water: none onto dry ground) lies more
+//! than `min_drop_m` below the near water's level. Faces side by side along one lip make one [`Fall`].
 //! Its sheet's volume is beyond the face (`reach_m` out), from the landing up to the lip; what is in
 //! it is pushed down and out ([`push_at`], [`push_velocity`]).
 //!
@@ -175,7 +175,12 @@ pub fn fall_face(
         match at(world, f, nx, r, nz)? {
             (Kind::Open, _) => r -= 1,
             (Kind::Liquid, m) => break m_of_row(r) + fill_of(m) * CELL_H,
-            (Kind::Solid, _) => break m_of_row(r + 1),
+            // Dry ground under it: no fall. A flood's front spilling over dry land was a crowd of
+            // moving waterfalls (owner, 2026-12-01: "Must land in water"); a real one shows once
+            // its pool forms.
+            // A flooded block (a ramp with water in it) holds water to its top.
+            (Kind::Solid, m) if try_info(m).is_some_and(|s| s.flooded) => break m_of_row(r + 1),
+            (Kind::Solid, _) => return None,
         }
     };
     (col.level - land > d.min_drop_m).then_some(FallFace {
