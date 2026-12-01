@@ -1,0 +1,64 @@
+{
+  "$comment": "One of the Dam playground's four dams (owner, 2026-11-30: \"Let's do 8/16/32/64\"), built with dam_playground.json (its `also`): a valley 600 m long down +z from (-100, 0), its floor 16 m wide. The floor 12 m up at the head, falling 1.5 cm a metre to 3 m at 600 m (above the midplane); the land 20 m; a stone dam 8 blocks high and 6 m thick 250 m down, its lake one metre under its top; a weir 4 blocks high at 590 m holding a river below. Prototype content.",
+  "formatVersion": 1,
+  "name": "dam_playground_8",
+  "description": "The Dam playground's 8-block dam.",
+  "world": "flat",
+  "face": "a",
+  "origin": [
+    -100,
+    0
+  ],
+  "axis": "+z",
+  "waterClock": "real",
+  "terrain": {
+    "kind": "valley",
+    "landM": 20,
+    "lengthM": 600,
+    "floorWidthM": 16,
+    "depthM": 8,
+    "floorFall": 0.015,
+    "sideSlope": 1,
+    "clearM": 2,
+    "surface": "dwell:grass",
+    "under": "dwell:dirt",
+    "underDepthM": 1.5,
+    "rock": "dwell:stone",
+    "bed": "dwell:sand"
+  },
+  "structures": [
+    {
+      "name": "dam",
+      "kind": "wall",
+      "atM": 250,
+      "heightBlocks": 8,
+      "blockM": 1,
+      "thicknessM": 6,
+      "material": "dwell:stone"
+    },
+    {
+      "name": "weir",
+      "kind": "wall",
+      "atM": 590,
+      "heightBlocks": 4,
+      "blockM": 1,
+      "thicknessM": 4,
+      "material": "dwell:stone"
+    }
+  ],
+  "water": [
+    {
+      "name": "reservoir",
+      "kind": "lake",
+      "behind": "dam",
+      "belowTopM": 1
+    },
+    {
+      "name": "river",
+      "kind": "lake",
+      "behind": "weir",
+      "belowTopM": 1
+    }
+  ],
+  "events": []
+}

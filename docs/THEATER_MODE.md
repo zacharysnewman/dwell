@@ -371,7 +371,8 @@ into the page's local world before a take and run on the take's clock:
   water behind it, leading into a lower river"): a scene with `newWorld` (`label`, `description`) and `spawn` (face-local
   m) is offered in New world → World (`ui/worldChoices.ts`, `scene:<name>`); the world is flat, its record keeps
   `scene` and `sceneBuilt`, and the scene is built once at its first open and the player stood at its spawn. The first
-  is `dam_playground.json`.
+  is `dam_playground.json`; a scene's `also` names other scenes built into the same world at their own origins (its
+  8-, 32- and 64-block dams beside its 16, owner 2026-11-30: "Let's do 8/16/32/64").
 
 ## 7. Multiplayer, permissions and the simulation viewpoint
 

@@ -23,7 +23,8 @@ fn water_level(f: &Fixture, x: i32, z: i32) -> Option<f64> {
 /// The topmost water cell's top (m) in column (x, z) of the world, if any.
 fn water_top(f: &mut Fixture, x: i32, z: i32) -> Option<f64> {
     let w = f.server.world();
-    (0..128)
+    // Up to 128 m: the playground's 64-block dam's lake stands 71 m up.
+    (0..256)
         .rev()
         .find(|&r| dwell_blocks::info(w.get_voxel(x, r, z)).liquid)
         .map(|r| dwell_world::m_of_row(r + 1))
@@ -374,39 +375,57 @@ fn measure_a_20_m_dam_blown_with_12_yellow_dynamite() {
 }
 
 #[test]
-fn the_dam_playground_holds_a_big_lake_over_a_dry_valley_and_a_lower_river() {
-    // face-a-only: the flat world the scene builds on is face A's. Owner, 2026-11-30: "a dam with
-    // a lot of water behind it, leading into a lower river".
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../shared/theater/scenes/dam_playground.json"
-    );
-    let scene =
-        Scene::parse(&std::fs::read_to_string(path).expect("the scene file")).expect("valid");
-    assert_eq!(scene.new_world.as_deref(), Some("Dam playground"));
+fn the_dam_playground_holds_four_dams_8_16_32_and_64_blocks_high_over_lower_rivers() {
+    // face-a-only: the flat world the scenes build on is face A's. Owner, 2026-11-30: "a dam with a
+    // lot of water behind it, leading into a lower river", then "Let's do 8/16/32/64".
+    let read = |name: &str| {
+        let path = format!(
+            "{}/../../shared/theater/scenes/{name}.json",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        Scene::parse(&std::fs::read_to_string(path).expect("the scene file")).expect("valid")
+    };
+    let main = read("dam_playground");
+    assert_eq!(main.new_world.as_deref(), Some("Dam playground"));
     let mut f = Fixture::new(flat());
     let t0 = std::time::Instant::now();
-    let report = f.server.build_scene(&scene);
-    eprintln!(
-        "built in {:.0} ms: {report}",
-        t0.elapsed().as_secs_f64() * 1000.0
-    );
-    let r: serde_json::Value = serde_json::from_str(&report).expect("JSON");
-    assert!(
-        r["waterCells"].as_u64().unwrap() > 200_000,
-        "a lot of water: {report}"
-    );
-    // Water behind the dam (240 m down), none just below it (270 m), the river near the end (580 m),
-    // lower than the lake.
-    let lake = water_top(&mut f, 0, 240).expect("the lake behind the dam");
-    assert!(water_top(&mut f, 0, 270).is_none(), "dry below the dam");
-    let river = water_top(&mut f, 0, 580).expect("the river behind the weir");
-    assert!(
-        river + 10.0 < lake,
-        "the river {river} m well below the lake {lake} m"
-    );
-    // The spawn stands on the land beside the dam: ground under its feet, air at them.
-    let [x, y, z] = scene.spawn.expect("a spawn");
+    let mut scenes = vec![main.clone()];
+    scenes.extend(main.also.iter().map(|n| read(n)));
+    for s in &scenes {
+        let report = f.server.build_scene(s);
+        eprintln!("{:>5.0} ms {report}", t0.elapsed().as_secs_f64() * 1000.0);
+    }
+    let mut heights = Vec::new();
+    for s in &scenes {
+        let x = s.origin[0] as i32;
+        let dam = &s.walls[0];
+        heights.push(dam.height_blocks);
+        // Water behind its dam, dry just below it, a river at its end well below the lake.
+        let lake = water_top(&mut f, x, 240).unwrap_or_else(|| panic!("{}: a lake", s.name));
+        assert!(
+            water_top(&mut f, x, 270).is_none(),
+            "{}: dry below the dam",
+            s.name
+        );
+        let river = water_top(&mut f, x, 580).unwrap_or_else(|| panic!("{}: a river", s.name));
+        assert!(
+            river + 4.0 < lake,
+            "{}: river {river} m under the lake {lake} m",
+            s.name
+        );
+        // The lake's top one metre under the dam's.
+        let floor = s.valley.floor_m(dam.at_m);
+        let top = floor + f64::from(dam.height_blocks) * dam.block_m;
+        assert!(
+            (lake - (top - 1.0)).abs() <= 1.0,
+            "{}: lake {lake} m, dam top {top} m",
+            s.name
+        );
+    }
+    heights.sort_unstable();
+    assert_eq!(heights, [8, 16, 32, 64]);
+    // The spawn stands on the land beside the 16-block dam: ground under its feet, air at them.
+    let [x, y, z] = main.spawn.expect("a spawn");
     let w = f.server.world();
     let (x, z) = (x.floor() as i32, z.floor() as i32);
     assert_eq!(

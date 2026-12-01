@@ -1,12 +1,13 @@
 {
-  "$comment": "The dam playground (owner, 2026-11-30: \"a test world playground selectable from the dropdown that has a dam with a lot of water behind it, leading into a lower river. So I can check performance of a dam break with lots of water flow.\"). Built once on a new flat world chosen in New world → World (`newWorld`): a valley 600 m long down +z from (0, 0), its floor 30 m wide, 20 m under the land at the head and falling 1.5 cm a metre (3 m over the midplane at its end); a stone dam 14 blocks high and 6 m thick across it 250 m down, a lake behind it one metre under its top (13 m deep at the dam, 9 m at the head, 250 m long); below it the dry valley falls to a low weir 4 blocks high at 590 m holding a river up to 3 m deep along its last 200 m, 15 m below the lake. Nothing breaks the dam: break it yourself (dynamite, or by hand). `spawn`: where the player stands once it is built (face-local m: on the land beside the dam). Prototype content.",
+  "$comment": "The dam playground (owner, 2026-11-30: \"a test world playground selectable from the dropdown that has a dam with a lot of water behind it, leading into a lower river. So I can check performance of a dam break with lots of water flow.\"). Built once on a new flat world chosen in New world → World (`newWorld`): a valley 600 m long down +z from (0, 0), its floor 30 m wide, 20 m under the land at the head and falling 1.5 cm a metre (3 m over the midplane at its end); a stone dam 16 blocks high (14 before 2026-11-30: \"Let's do 8/16/32/64\") and 6 m thick across it 250 m down, a lake behind it one metre under its top (15 m deep at the dam, 250 m long); below it the dry valley falls to a low weir 4 blocks high at 590 m holding a river up to 3 m deep along its last 200 m, 15 m below the lake. `also`: the three other dams built beside it (8 blocks at x −100, 32 at x 130, 64 at x 310). Nothing breaks a dam: break it yourself (dynamite, or by hand). `spawn`: where the player stands once it is built (face-local m: on the land beside the dam). Prototype content.",
   "formatVersion": 1,
   "name": "dam_playground",
   "description": "A high dam holding back a big lake over a valley falling to a lower river; break it yourself.",
   "newWorld": {
     "label": "Dam playground",
-    "description": "A high dam with a big lake behind it and a lower river below. For timing a dam break."
+    "description": "Four dams side by side, 8, 16, 32 and 64 blocks high, each with a lake behind it and a lower river below. For timing dam breaks."
   },
+  "also": ["dam_playground_8", "dam_playground_32", "dam_playground_64"],
   "spawn": [42, 33, 248],
   "world": "flat",
   "face": "a",
@@ -33,7 +34,7 @@
       "name": "dam",
       "kind": "wall",
       "atM": 250,
-      "heightBlocks": 14,
+      "heightBlocks": 16,
       "blockM": 1,
       "thicknessM": 6,
       "material": "dwell:stone"

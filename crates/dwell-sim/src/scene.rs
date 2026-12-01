@@ -172,6 +172,9 @@ pub struct Scene {
     pub spawn: Option<[f64; 3]>,
     /// Offered in New world → World (its label): built once on a new flat world.
     pub new_world: Option<String>,
+    /// Other scenes (by name) built into the same world with it, each at its own origin (owner,
+    /// 2026-11-30: the playground's four dams).
+    pub also: Vec<String>,
 }
 
 /// The validation's reader: every problem found, each with its path.
@@ -290,6 +293,7 @@ impl Scene {
             "events",
             "newWorld",
             "spawn",
+            "also",
         ];
         let Some(m) = r.obj(Some(&v), "scene", &top) else {
             return Err(r.errs.join("\n"));
@@ -564,7 +568,24 @@ impl Scene {
         if !r.errs.is_empty() {
             return Err(format!("scene {name:?}:\n  {}", r.errs.join("\n  ")));
         }
+        let also = match m.get("also") {
+            None => Vec::new(),
+            Some(Value::Array(a))
+                if a.iter().all(|n| n.as_str().is_some_and(|s| !s.is_empty())) =>
+            {
+                a.iter()
+                    .filter_map(Value::as_str)
+                    .map(str::to_string)
+                    .collect()
+            }
+            Some(_) => {
+                r.errs
+                    .push("scene.also: expected a list of scene names".into());
+                Vec::new()
+            }
+        };
         Ok(Self {
+            also,
             spawn,
             new_world,
             name,
@@ -1034,6 +1055,13 @@ mod tests {
                     Some(s.name.as_str()),
                     "a scene's file is named after it"
                 );
+                for a in &s.also {
+                    assert!(
+                        dir.join(format!("{a}.json")).exists(),
+                        "{}: also {a:?} is no scene file",
+                        p.display()
+                    );
+                }
                 n += 1;
             }
         }
