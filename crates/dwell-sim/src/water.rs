@@ -36,6 +36,7 @@ use dwell_world::{CELL_H, ChunkCoord, FaceFrame, M, VoxelWorld, chunk_of, m_of_r
 
 pub mod cells;
 pub mod host;
+mod law;
 
 use cells::{Cells, ChunkCells, Kind, Mirror};
 
@@ -214,16 +215,18 @@ fn face(
         return 0.0;
     }
     let speed = (q * q + qp * qp).sqrt();
-    let friction = 1.0 + G * dt * s.manning * s.manning * speed / (h * h * h.cbrt());
+    // The friction's divisor 1 + c·speed / (h²·∛h), folded into one division (`water/law.rs`
+    // computes the same, eight faces at a time).
+    let d = h * h * h.cbrt();
     let qt = s.theta * q + (1.0 - s.theta) * 0.5 * (qa + qb);
-    let mut nq = (qt - G * h * dt * (eb - ea)) / friction;
+    let mut nq = (qt - G * h * dt * (eb - ea)) * d / (d + G * dt * s.manning * s.manning * speed);
     // The slosh's drag: a face whose flow went back and forth lately is pulled toward still, the
     // more the slower it runs, so a flow one way is never dragged and a big wave hardly (BUGS.md
-    // #41b).
+    // #41b): nq / (1 + w·dt/damp), w = 1 / (1 + u²), u = |nq| / (h·speed), in one division.
     if sloshing && s.slosh_damp > 0.0 {
-        let u = nq.abs() / h / s.slosh_speed;
-        let w = 1.0 / (1.0 + u * u);
-        nq /= 1.0 + w * dt / s.slosh_damp;
+        let a2 = (h * s.slosh_speed) * (h * s.slosh_speed);
+        let e = a2 + nq * nq;
+        nq = nq * e / (e + a2 * dt / s.slosh_damp);
     }
     let limit = h * (G * h).sqrt();
     nq.clamp(-limit, limit)
@@ -1397,6 +1400,7 @@ impl Water {
                     .iter()
                     .all(|&n| n == NONE || !w.chunks[n as usize].rest_moving)
         };
+        let (mut halo, mut faces) = (Box::new(law::Halo::new()), Box::new(law::Faces::new()));
         for c in 0..self.chunks.len() {
             let a = self.chunks[c].active;
             if a == 0 || skips(self, c) {
@@ -1405,80 +1409,27 @@ impl Water {
             if rest {
                 self.cost.rest_law_chunks += 1;
             }
+            // an awake chunk: every face at once, eight to a vector (`law`)
+            if a & 1 != 0 {
+                self.law_chunk(c, rest, dt, &mut halo, &mut faces);
+                continue;
+            }
             for l in 0..CA {
                 for (zf, d) in [(false, 0usize), (true, 2usize)] {
                     if !Self::computes(a, l, zf) {
                         continue;
                     }
-                    let np = self.carried(c, l, d, zf, rest);
-                    // the face's flow before this substep, and whether it is sloshing (the
-                    // water as it is only; the rest layer is generated, never stirred)
-                    let mut before = 0.0f32;
-                    let mut sloshing = false;
-                    let nq = {
-                        let q_of = |cc: usize, ll: usize, z: bool| -> f32 {
-                            let k = lay(&self.chunks[cc], rest);
-                            if z { k.qz[ll] } else { k.qx[ll] }
-                        };
-                        match self.step_col(c, l, d) {
-                            Some((c2, l2)) => {
-                                let (ka, kb) =
-                                    (lay(&self.chunks[c], rest), lay(&self.chunks[c2], rest));
-                                let (ga, gb) = (ka.floor[l], kb.floor[l2]);
-                                if ga.is_nan()
-                                    || gb.is_nan()
-                                    || (ka.depth[l] <= 0.0 && kb.depth[l2] <= 0.0)
-                                {
-                                    0.0
-                                } else {
-                                    let q = q_of(c, l, zf);
-                                    let qa = self
-                                        .step_col(c, l, d ^ 1)
-                                        .map_or(q, |(c3, l3)| q_of(c3, l3, zf));
-                                    let qb = q_of(c2, l2, zf);
-                                    // the cross-direction faces about this one: each column's own
-                                    // and the one before it
-                                    let perp = |cc: usize, ll: usize| -> f32 {
-                                        let own = q_of(cc, ll, !zf);
-                                        let before = self
-                                            .step_col(cc, ll, if zf { 1 } else { 3 })
-                                            .map_or(0.0, |(c4, l4)| q_of(c4, l4, !zf));
-                                        0.5 * (own + before)
-                                    };
-                                    let qp = 0.5 * (perp(c, l) + perp(c2, l2));
-                                    before = q;
-                                    if !rest {
-                                        let t = if zf { ka.tqz[l] } else { ka.tqx[l] };
-                                        sloshing = t <= self.cfg.slosh_window;
-                                    }
-                                    face(
-                                        &self.cfg,
-                                        ga,
-                                        ka.depth[l],
-                                        gb,
-                                        kb.depth[l2],
-                                        q,
-                                        qa,
-                                        qb,
-                                        qp,
-                                        sloshing,
-                                        dt,
-                                    )
-                                }
-                            }
-                            None => 0.0,
-                        }
-                    };
+                    let (nq, np, t) = self.face_at(c, l, d, zf, rest, dt);
                     let k = &mut self.chunks[c];
                     let k = if rest { &mut k.r } else { &mut k.w };
-                    let t = if zf { &mut k.tqz[l] } else { &mut k.tqx[l] };
-                    *t = if before * nq < 0.0 { 0.0 } else { *t + dt };
                     if zf {
                         k.nqz[l] = nq;
                         k.npz[l] = np;
+                        k.tqz[l] = t;
                     } else {
                         k.nqx[l] = nq;
                         k.npx[l] = np;
+                        k.tqx[l] = t;
                     }
                 }
             }
@@ -1528,6 +1479,152 @@ impl Water {
                 }
             }
         }
+    }
+
+    /// One face's law, one face at a time (a sleeping chunk's faces toward an awake one; an awake
+    /// chunk's go eight at a time by `law_chunk`): the face of column (c, l) toward `d` (E or S)
+    /// in one layer, as (its flow, the river's carried flow, its slosh clock).
+    fn face_at(
+        &self,
+        c: usize,
+        l: usize,
+        d: usize,
+        zf: bool,
+        rest: bool,
+        dt: f32,
+    ) -> (f32, f32, f32) {
+        let np = self.carried(c, l, d, zf, rest);
+        // the face's flow before this substep, and whether it is sloshing (the
+        // water as it is only; the rest layer is generated, never stirred)
+        let mut before = 0.0f32;
+        let mut sloshing = false;
+        let nq = {
+            let q_of = |cc: usize, ll: usize, z: bool| -> f32 {
+                let k = lay(&self.chunks[cc], rest);
+                if z { k.qz[ll] } else { k.qx[ll] }
+            };
+            match self.step_col(c, l, d) {
+                Some((c2, l2)) => {
+                    let (ka, kb) = (lay(&self.chunks[c], rest), lay(&self.chunks[c2], rest));
+                    let (ga, gb) = (ka.floor[l], kb.floor[l2]);
+                    if ga.is_nan() || gb.is_nan() || (ka.depth[l] <= 0.0 && kb.depth[l2] <= 0.0) {
+                        0.0
+                    } else {
+                        let q = q_of(c, l, zf);
+                        let qa = self
+                            .step_col(c, l, d ^ 1)
+                            .map_or(q, |(c3, l3)| q_of(c3, l3, zf));
+                        let qb = q_of(c2, l2, zf);
+                        // the cross-direction faces about this one: each column's own
+                        // and the one before it
+                        let perp = |cc: usize, ll: usize| -> f32 {
+                            let own = q_of(cc, ll, !zf);
+                            let before = self
+                                .step_col(cc, ll, if zf { 1 } else { 3 })
+                                .map_or(0.0, |(c4, l4)| q_of(c4, l4, !zf));
+                            0.5 * (own + before)
+                        };
+                        let qp = 0.5 * (perp(c, l) + perp(c2, l2));
+                        before = q;
+                        if !rest {
+                            let t = if zf { ka.tqz[l] } else { ka.tqx[l] };
+                            sloshing = t <= self.cfg.slosh_window;
+                        }
+                        face(
+                            &self.cfg,
+                            ga,
+                            ka.depth[l],
+                            gb,
+                            kb.depth[l2],
+                            q,
+                            qa,
+                            qb,
+                            qp,
+                            sloshing,
+                            dt,
+                        )
+                    }
+                }
+                None => 0.0,
+            }
+        };
+        let k = lay(&self.chunks[c], rest);
+        let t = if zf { k.tqz[l] } else { k.tqx[l] };
+        (nq, np, if before * nq < 0.0 { 0.0 } else { t + dt })
+    }
+
+    /// The face law over every face of awake chunk `c` in one layer, by `law::faces`: its halo
+    /// gathered (its columns and one round it from its neighbours, as `step_col` finds them), the
+    /// faces computed eight at a time, then written with the river's carried flow.
+    fn law_chunk(
+        &mut self,
+        c: usize,
+        rest: bool,
+        dt: f32,
+        h: &mut law::Halo,
+        out: &mut law::Faces,
+    ) {
+        self.law_faces(c, rest, dt, h, out);
+        let k = &mut self.chunks[c];
+        let k = if rest { &mut k.r } else { &mut k.w };
+        k.nqx = out.nqx;
+        k.nqz = out.nqz;
+        k.tqx = out.tqx;
+        k.tqz = out.tqz;
+        k.npx = out.npx;
+        k.npz = out.npz;
+    }
+
+    /// [`Self::law_chunk`]'s faces, not written.
+    fn law_faces(&self, c: usize, rest: bool, dt: f32, h: &mut law::Halo, out: &mut law::Faces) {
+        self.halo(c, rest, h);
+        let k = lay(&self.chunks[c], rest);
+        law::faces(&self.cfg, h, &k.tqx, &k.tqz, !rest, dt, out);
+        for l in 0..CA {
+            out.npx[l] = self.carried(c, l, 0, false, rest);
+            out.npz[l] = self.carried(c, l, 2, true, rest);
+        }
+    }
+
+    /// Chunk `c`'s layer with one column round it (`law::Halo`): its neighbours' edge columns and
+    /// the two corners the law reads (the east's north, the south's west).
+    fn halo(&self, c: usize, rest: bool, h: &mut law::Halo) {
+        *h = law::Halo::new();
+        let cs = CS as usize;
+        let put = |h: &mut law::Halo, n: u32, l: usize, x: i32, z: i32| {
+            if n == NONE {
+                return;
+            }
+            let k = lay(&self.chunks[n as usize], rest);
+            let i = law::Halo::at(x, z);
+            h.floor[i] = k.floor[l];
+            h.depth[i] = k.depth[l];
+            h.qx[i] = k.qx[l];
+            h.qz[i] = k.qz[l];
+        };
+        let me = c as u32;
+        for z in 0..CS {
+            for x in 0..CS {
+                put(h, me, (z * CS + x) as usize, x, z);
+            }
+        }
+        let nbr = self.chunks[c].nbr;
+        for j in 0..CS {
+            let ju = j as usize;
+            put(h, nbr[0], ju * cs, CS, j);
+            put(h, nbr[1], ju * cs + cs - 1, -1, j);
+            put(h, nbr[2], ju, j, CS);
+            put(h, nbr[3], (cs - 1) * cs + ju, j, -1);
+        }
+        let of = |n: u32, d: usize| {
+            if n == NONE {
+                NONE
+            } else {
+                self.chunks[n as usize].nbr[d]
+            }
+        };
+        put(h, of(nbr[0], 3), (cs - 1) * cs, CS, -1);
+        put(h, of(nbr[2], 1), cs - 1, -1, CS);
     }
 
     /// The river's flow carried across the face of column (c, l) toward `d` (E or S) in one layer

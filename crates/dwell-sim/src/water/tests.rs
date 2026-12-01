@@ -1771,3 +1771,66 @@ dwell_world::both_faces!(
         assert_eq!(rest, 0, "its still rest skipped ({rest} chunk-substeps)");
     }
 );
+
+dwell_world::both_faces!(
+    fn an_awake_chunks_faces_eight_at_a_time_match_the_law_one_at_a_time(f: FaceFrame) {
+        // CPU step 3 (owner, 2026-12-01: "Let's do SIMD"): an awake chunk's faces go eight at a
+        // time from its halo (`law.rs`); each must be the face law one face at a time (`face_at`),
+        // its neighbours' columns and the halo's corners included. A lake over four chunks, cut
+        // open on two sides, mid-flood.
+        let mut s = Scene::new(f);
+        s.basin(-12, 27, -12, 27, 4);
+        s.run(2);
+        let mut cut = Vec::new();
+        for r in 0..=4 {
+            for j in -4..=20 {
+                cut.push((28, r, j));
+                cut.push((j, r, 28));
+            }
+        }
+        s.edit(&cut, M.air);
+        s.run(3);
+        let w = &s.water;
+        let dt = 0.05;
+        let (mut h, mut out) = (Box::new(law::Halo::new()), Box::new(law::Faces::new()));
+        let (mut faces, mut flowing, mut edges) = (0, 0, 0);
+        for c in 0..w.chunks.len() {
+            if !w.chunks[c].awake {
+                continue;
+            }
+            for rest in [false, true] {
+                w.law_faces(c, rest, dt, &mut h, &mut out);
+                for l in 0..CA {
+                    for (zf, d) in [(false, 0), (true, 2)] {
+                        let (nq, np, t) = w.face_at(c, l, d, zf, rest, dt);
+                        let (vq, vp, vt) = if zf {
+                            (out.nqz[l], out.npz[l], out.tqz[l])
+                        } else {
+                            (out.nqx[l], out.npx[l], out.tqx[l])
+                        };
+                        let close = |a: f32, b: f32| {
+                            a == b || (a - b).abs() <= 1e-5 * a.abs().max(b.abs()).max(1e-3)
+                        };
+                        assert!(
+                            close(vq, nq) && vp == np && (vt == t || close(vt, t)),
+                            "chunk {c} column {l} {} (rest {rest}): eight at a time {vq} {vp} \
+                             {vt}, one at a time {nq} {np} {t}",
+                            if zf { "+z" } else { "+x" }
+                        );
+                        faces += 1;
+                        if nq != 0.0 {
+                            flowing += 1;
+                            let (x, z) = (l % 16, l / 16);
+                            edges += usize::from(if zf { z == 15 } else { x == 15 });
+                        }
+                    }
+                }
+            }
+        }
+        assert!(
+            flowing > 500,
+            "the flood runs: {flowing} of {faces} faces flow"
+        );
+        assert!(edges > 20, "across chunk edges too: {edges}");
+    }
+);
