@@ -6,6 +6,21 @@ pins it.
 
 ## Open
 
+### 251. Gaps between water columns at different heights: you see inside the water (owner, 2026-12-01)
+
+"There's also gaps between columns visually where you can see inside the water when vertically displaced. So with any
+water vertical displacement motion, there's gaps." Restated to the owner (to confirm): where neighbouring water columns
+stand at different levels (a flood's front, a wave, a column rising beside one falling), the step between their tops
+isn't closed, so you see through the slit into the water body. Not waterfalls alone: any vertical motion of the water.
+
+Confirmed by the owner ("Yes, that's it"). Found 2026-12-01: the step cells' slopes (BUGS.md #92, an open cell's water
+sloping up to a neighbour up to 1½ cells higher) left the water open in three places: a strip under a slope was
+skipped as inside it though the slope rose across the face (a wedge over its low end); a slope's side beside lower water
+was skipped as if that water reached the slope; and two step cells over pools at different levels disagreed at their
+shared corners. Mostly fixed (`fluid_side`'s floor line, `step_water`'s band toward the surface beside it): a test meshing
+water at many heights finds no sightline through the surface (239 of 20000 before). Left: a few slits where the
+flood meets the banks' slopes (flooded ramps), seen in a close-up after.
+
 ### 249. A piece of the 64-block dam hangs in the air after its removal (2026-11-30)
 
 The Dam playground's 64-block dam deleted by its scene event (the dam-break-64 recordings): a grey slab of the dam

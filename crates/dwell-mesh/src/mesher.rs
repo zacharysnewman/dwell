@@ -2054,12 +2054,15 @@ fn fluid_side(
     bottom: f64,
     top: f64,
     flood: [f32; 2],
+    floor_line: Option<[f64; 2]>,
 ) {
     let (axis, sign) = FACES[face];
     // The neighbour's profile on the face it turns toward this cell (quarters of a cell, along
-    // the running coordinate: z on ±X faces, x on ±Z).
-    let profile = match cover(kn) {
-        Some(def) if !def.inverted => {
+    // the running coordinate: z on ±X faces, x on ±Z); or a line given (a step cell's slope along
+    // the face, at its two ends): only the part above it shows.
+    let profile = match (floor_line, cover(kn)) {
+        (Some([a, b]), _) => [a, 0.5 * (a + b), b],
+        (None, Some(def)) if !def.inverted => {
             let side = SIDE_OF_TAG[face ^ 1] as usize;
             def.sides[side].map(|q| f64::from(q) / 4.0)
         }
@@ -2221,6 +2224,19 @@ fn step_cell(cells: &Cells<'_>, [x, y, z]: [i32; 3]) -> Option<(Kind, f64, [f64;
     any.then_some((water, low, corners))
 }
 
+/// A step cell's slope along the side it turns toward a neighbour (`axis`, `sign`: the neighbour's
+/// face toward the step cell), at that side's two ends (run 0 and 1: z on ±X faces, x on ±Z), from
+/// its corner heights ([`step_cell`]'s, in cells above the floor of the row below).
+fn step_face_line(h: [f64; 4], axis: usize, sign: i32) -> [f64; 2] {
+    // corners (x, z): 0 (0, 0), 1 (1, 0), 2 (1, 1), 3 (0, 1)
+    match (axis, sign > 0) {
+        (0, true) => [h[0], h[3]],
+        (0, false) => [h[1], h[2]],
+        (_, true) => [h[0], h[1]],
+        (_, false) => [h[3], h[2]],
+    }
+}
+
 /// Whether the cell `over` (over a pool's water `water`) is a step cell of that water, whose
 /// slope stands in for the pool's top under it.
 fn under_step(cells: &Cells<'_>, water: &Kind, over: [i32; 3]) -> bool {
@@ -2289,10 +2305,68 @@ fn step_water(b: &mut Builder, cells: &Cells<'_>, [x, y, z]: [i32; 3]) {
         }
         let [nx, ny, nz] = neighbour_of(x, y, z, axis, sign);
         let kn = cells.kind(nx, ny, nz);
+        // The same water beside, lower than this slope along this side: its surface (a level, or
+        // a step cell's own slope, whose corners may stand lower) up to this slope shows, or the
+        // band between them is a slit into the water (BUGS.md #251).
+        let run = if axis == 0 { 2 } else { 0 };
+        let beside: Option<[f64; 2]> = if kn.liquid && same_fluid(&water, &kn) {
+            let t = 1.0 + fluid_side_top(cells, &kn, cells.state(nx, ny, nz), nx, ny, nz);
+            Some([t, t])
+        } else {
+            step_cell(cells, [nx, ny, nz])
+                .filter(|(w, _, _)| w.base == water.base)
+                .map(|(_, _, hn)| step_face_line(hn, axis, sign))
+        };
+        if let Some([ba, bb]) = beside {
+            let (pi, pj) = (p(i), p(j));
+            let under = |q: [f64; 3]| ba + (bb - ba) * q[run];
+            if pi[1] > under(pi) + 1e-9 || pj[1] > under(pj) + 1e-9 {
+                // the side's quad from the surface beside up to the slope, cut where the slope
+                // dips under it
+                let quad = [[pi[0], under(pi), pi[2]], [pj[0], under(pj), pj[2]], pj, pi];
+                let above = |q: [f64; 3]| q[1] - under(q);
+                let mut pts: Vec<[f64; 3]> = Vec::with_capacity(5);
+                for k in 0..4 {
+                    let (a, c) = (quad[k], quad[(k + 1) % 4]);
+                    let (fa, fc) = (above(a), above(c));
+                    if fa >= -1e-12 {
+                        pts.push(a);
+                    }
+                    if (fa > 1e-12 && fc < -1e-12) || (fa < -1e-12 && fc > 1e-12) {
+                        let t = fa / (fa - fc);
+                        pts.push([0, 1, 2].map(|m| a[m] + (c[m] - a[m]) * t));
+                    }
+                }
+                pts.dedup_by(|a, b| (0..3).all(|m| (a[m] - b[m]).abs() < 1e-9));
+                if pts.len() >= 3 {
+                    if polygon_normal(&pts)[axis] * f64::from(sign) < 0.0 {
+                        pts.reverse();
+                    }
+                    let normal = polygon_normal(&pts);
+                    if normal[axis].abs() > 0.5 {
+                        let (color, tile) = surface(&water.style, axis, sign);
+                        let n = pts.len();
+                        b.polygon(
+                            &pts,
+                            at,
+                            normal,
+                            face_tint(axis, sign),
+                            color,
+                            &tile,
+                            None,
+                            Some((&vec![1.0; n], &vec![cells.flood.cell([nx, ny, nz]); n])),
+                        );
+                    }
+                }
+            }
+            continue;
+        }
+        // Beside another step cell of the water, its slope meets this one; beside a cell merely
+        // open over lower water (no slope of its own), this side shows (BUGS.md #251).
         if kn.liquid
             || kn.flooded
             || face_covered(cube(), face, cover(&kn))
-            || step_lower(cells, [nx, ny, nz]).is_some_and(|(w, _)| w.base == water.base)
+            || step_cell(cells, [nx, ny, nz]).is_some_and(|(w, _, _)| w.base == water.base)
         {
             continue;
         }
@@ -2362,6 +2436,7 @@ fn fall_into(b: &mut Builder, cells: &Cells<'_>, k: &Kind, x: i32, y: i32, z: i3
             bottom,
             1.0,
             lit,
+            None,
         );
     }
 }
@@ -2420,7 +2495,18 @@ fn flooded_water(b: &mut Builder, cells: &Cells<'_>, x: i32, y: i32, z: i32) {
                     FLOOD_INSET
                 };
             let lit = cells.flood.cell([nx, ny, nz]);
-            fluid_side(b, &water.style, &kn, [x, y, z], face, plane, 0.0, top, lit);
+            fluid_side(
+                b,
+                &water.style,
+                &kn,
+                [x, y, z],
+                face,
+                plane,
+                0.0,
+                top,
+                lit,
+                None,
+            );
             continue;
         }
         let u = (axis + 1) % 3;
@@ -3328,11 +3414,21 @@ fn mesh_cells(
                         }
                         let own = fluid_side_top(&cells, &k, m, cx, cy, cz);
                         let theirs = fluid_side_top(&cells, &kn, m, nx, ny, nz);
-                        // Under the water's slope over a step cell, the strip is inside it.
+                        // Under the water's slope over a step cell, the strip is inside it as far
+                        // up as the slope reaches along this face: the part above shows (BUGS.md
+                        // #251: a slope rising across the face left a wedge open over its low end,
+                        // a slit into the water all over a moving flood).
                         let inside = theirs < 1.0
                             && same_fluid(&k, &cells.kind(cx, cy + 1, cz))
                             && under_step(&cells, &kn, [nx, ny + 1, nz]);
-                        if own > theirs + 1e-9 && !inside {
+                        let line = if inside {
+                            step_cell(&cells, [nx, ny + 1, nz])
+                                .map(|(_, _, h)| step_face_line(h, axis, sign))
+                        } else {
+                            None
+                        };
+                        let covered = line.is_some_and(|[a, b]| a >= own - 1e-9 && b >= own - 1e-9);
+                        if own > theirs + 1e-9 && !covered {
                             let plane = f64::from(if sign > 0 { d + 1 } else { d });
                             let lit = cells.flood.cell([cx, cy, cz]);
                             fluid_side(
@@ -3345,6 +3441,7 @@ fn mesh_cells(
                                 theirs,
                                 own,
                                 lit,
+                                line,
                             );
                         }
                         continue;
@@ -3399,6 +3496,7 @@ fn mesh_cells(
                                 0.0,
                                 top,
                                 lit,
+                                None,
                             );
                             continue;
                         }
