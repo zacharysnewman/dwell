@@ -290,6 +290,8 @@ struct WaterLink {
     reports: std::collections::VecDeque<String>,
     /// Writes dropped because the world had overtaken them (a diagnostic).
     overtaken: u64,
+    /// Each scene's springs and sinks, by its name (`Server::scene_sources`).
+    sources: BTreeMap<String, Vec<crate::water::Source>>,
 }
 
 /// The most cells a scene's build sends in one modification (`Server::build_scene`): a
@@ -5918,6 +5920,7 @@ impl Server {
         if let Some(speed) = scene.water_speed(self.settings.clock.day_length_s()) {
             self.settings.water_speed = speed as f32;
         }
+        self.scene_sources(scene);
         let structures: Vec<String> = plan
             .structures
             .iter()
@@ -5932,6 +5935,23 @@ impl Server {
             self.settings.water_speed,
             structures.join(",")
         )
+    }
+
+    /// Scene `scene`'s springs and sinks given to the water, beside other scenes' (a scene built,
+    /// or its world opened again: they aren't saved with the world, its scene file holds them).
+    pub fn scene_sources(&mut self, scene: &crate::scene::Scene) -> usize {
+        let mine = scene.sources();
+        let n = mine.len();
+        self.water_link.sources.insert(scene.name.clone(), mine);
+        let all = self
+            .water_link
+            .sources
+            .values()
+            .flatten()
+            .copied()
+            .collect();
+        self.water_link.pending.push(WaterIn::Sources(all));
+        n
     }
 
     /// Runs scene event `i` (`crate::scene::Event`): `remove` sets the named structure's cells

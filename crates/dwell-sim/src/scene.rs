@@ -94,6 +94,91 @@ pub struct Valley {
     pub rock: String,
     /// The floor's top cell (None: the surface's).
     pub bed: Option<String>,
+    /// The `channels` terrain's channels (owner, 2026-11-30: the aqueduct river): the land is
+    /// level and each channel is carved into it along its path. Empty for the `valley`.
+    pub channels: Vec<Channel>,
+}
+
+/// A channel carved along a path: each point (u along the scene's axis, v across it, the floor's
+/// height there, face-local m), the floor `floor_width_m` wide between them and its banks rising
+/// at `side_slope` to the land; its ends close the same way. With a `trough`, where the ground
+/// under it was carved lower (another channel's cut) it is carried over it in a trough.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Channel {
+    pub name: String,
+    pub path: Vec<[f64; 3]>,
+    pub floor_width_m: f64,
+    pub side_slope: f64,
+    pub trough: Option<Trough>,
+}
+
+/// A channel's raised part (an aqueduct): a `slab_m` floor under the channel's, walls `wall_m`
+/// thick either side rising `wall_height_m` over its floor, all of `material`; under it piers
+/// `pier_m` long every `pier_every_m` along the path, down to the ground, wherever they stand
+/// clear of another channel's floor.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Trough {
+    pub material: String,
+    pub slab_m: f64,
+    pub wall_m: f64,
+    pub wall_height_m: f64,
+    pub pier_every_m: f64,
+    pub pier_m: f64,
+}
+
+/// Where along a channel's path a point is nearest: its distance (m) across, how far along the
+/// path (m) and the floor's height there.
+#[derive(Clone, Copy, Debug)]
+struct Near {
+    d: f64,
+    s: f64,
+    floor: f64,
+}
+
+impl Channel {
+    fn near(&self, u: f64, v: f64) -> Near {
+        let mut best = Near {
+            d: f64::INFINITY,
+            s: 0.0,
+            floor: 0.0,
+        };
+        let mut along = 0.0;
+        for w in self.path.windows(2) {
+            let ([au, av, af], [bu, bv, bf]) = (w[0], w[1]);
+            let (du, dv) = (bu - au, bv - av);
+            let len2 = du * du + dv * dv;
+            let len = len2.sqrt();
+            let t = if len2 > 0.0 {
+                (((u - au) * du + (v - av) * dv) / len2).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let d = (u - (au + t * du)).hypot(v - (av + t * dv));
+            if d < best.d {
+                best = Near {
+                    d,
+                    s: along + t * len,
+                    floor: af + t * (bf - af),
+                };
+            }
+            along += len;
+        }
+        best
+    }
+
+    /// Its own ground at (u, v): its floor, or its bank (none past the land).
+    fn ground_m(&self, n: Near) -> f64 {
+        n.floor + self.side_slope * (n.d - self.floor_width_m / 2.0).max(0.0)
+    }
+}
+
+/// A spring or a sink (owner, 2026-11-30: "A real spring"): at (u, v) on the scene's axis, its
+/// columns within `radius_m`; a spring pours `rate_m3s`, a sink (`rate_m3s` None) takes all.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Spring {
+    pub at: [f64; 2],
+    pub radius_m: f64,
+    pub rate_m3s: Option<f64>,
 }
 
 /// A wall across the valley (a dam): its upstream face `at_m` along the valley, `height_blocks`
@@ -167,6 +252,8 @@ pub struct Scene {
     pub walls: Vec<Wall>,
     pub lakes: Vec<Lake>,
     pub events: Vec<Event>,
+    /// The springs and sinks (`springs`, `sinks`), given to the water when built.
+    pub springs: Vec<Spring>,
     /// Where the player stands once it is built (face-local m), for a scene offered as a new
     /// world (`newWorld`; owner, 2026-11-30: the dam playground).
     pub spawn: Option<[f64; 3]>,
@@ -294,6 +381,8 @@ impl Scene {
             "newWorld",
             "spawn",
             "also",
+            "springs",
+            "sinks",
         ];
         let Some(m) = r.obj(Some(&v), "scene", &top) else {
             return Err(r.errs.join("\n"));
@@ -565,6 +654,45 @@ impl Scene {
                 label
             }
         };
+        let mut springs = Vec::new();
+        for key in ["springs", "sinks"] {
+            let sink = key == "sinks";
+            for (i, e) in r.list(m, key, "scene").iter().enumerate() {
+                let at = format!("scene.{key}[{i}]");
+                let known: &[&str] = if sink {
+                    &["at", "radiusM"]
+                } else {
+                    &["at", "radiusM", "rateM3s"]
+                };
+                let Some(e) = r.obj(Some(e), &at, known) else {
+                    continue;
+                };
+                let uv = e
+                    .get("at")
+                    .and_then(Value::as_array)
+                    .filter(|a| a.len() == 2)
+                    .and_then(|a| a.iter().map(Value::as_f64).collect::<Option<Vec<f64>>>())
+                    .filter(|a| a.iter().all(|n| n.is_finite()));
+                let Some(uv) = uv else {
+                    r.errs
+                        .push(format!("{at}.at: expected [along m, across m]"));
+                    continue;
+                };
+                let radius_m = r.num(e, "radiusM", &at, 0.5, 64.0);
+                let rate_m3s = (!sink).then(|| r.num(e, "rateM3s", &at, 0.0, 1000.0));
+                springs.push(Spring {
+                    at: [uv[0], uv[1]],
+                    radius_m,
+                    rate_m3s,
+                });
+            }
+        }
+        if !valley.channels.is_empty() && (!walls.is_empty() || !lakes.is_empty()) {
+            r.errs.push(
+                "scene: the channels terrain takes springs and sinks, not structures or lakes"
+                    .into(),
+            );
+        }
         if !r.errs.is_empty() {
             return Err(format!("scene {name:?}:\n  {}", r.errs.join("\n  ")));
         }
@@ -598,6 +726,7 @@ impl Scene {
             walls,
             lakes,
             events,
+            springs,
         })
     }
 
@@ -616,14 +745,19 @@ impl Scene {
             "underDepthM",
             "rock",
             "bed",
+            "channels",
         ];
         let at = "scene.terrain";
         let Some(t) = r.obj(v, at, &known) else {
             return Valley::default_for_errors();
         };
-        if t.get("kind").and_then(Value::as_str) != Some("valley") {
+        let kind = t.get("kind").and_then(Value::as_str);
+        if kind == Some("channels") {
+            return Self::parse_channels(r, t);
+        }
+        if kind != Some("valley") {
             r.errs.push(format!(
-                "{at}.kind: expected \"valley\" (the terrain a scene builds)"
+                "{at}.kind: expected \"valley\" or \"channels\" (the terrains a scene builds)"
             ));
         }
         let valley = Valley {
@@ -639,6 +773,7 @@ impl Scene {
             under_depth_m: r.num_or(t, "underDepthM", at, 0.0, 64.0, 1.5),
             rock: r.block(t, "rock", at),
             bed: t.contains_key("bed").then(|| r.block(t, "bed", at)),
+            channels: Vec::new(),
         };
         if valley.land_m - valley.floor_m(valley.length_m) < 1.0 {
             r.errs.push(format!(
@@ -646,6 +781,92 @@ impl Scene {
             ));
         }
         valley
+    }
+}
+
+impl Scene {
+    /// The `channels` terrain: level land at `landM` with its channels carved into it.
+    fn parse_channels(r: &mut Reader, t: &Map<String, Value>) -> Valley {
+        let at = "scene.terrain";
+        let land_m = r.num(t, "landM", at, 2.0, 1000.0);
+        let mut channels: Vec<Channel> = Vec::new();
+        for (i, c) in r.list(t, "channels", at).iter().enumerate() {
+            let cat = format!("{at}.channels[{i}]");
+            let Some(c) = r.obj(
+                Some(c),
+                &cat,
+                &["name", "path", "floorWidthM", "sideSlope", "trough"],
+            ) else {
+                continue;
+            };
+            let name = r.text(c, "name", &cat);
+            if channels.iter().any(|o| o.name == name) {
+                r.errs.push(format!("{cat}.name: \"{name}\" is used twice"));
+            }
+            let mut path = Vec::new();
+            for (k, p) in r.list(c, "path", &cat).iter().enumerate() {
+                let xyz: Option<Vec<f64>> = p
+                    .as_array()
+                    .filter(|a| a.len() == 3)
+                    .and_then(|a| a.iter().map(Value::as_f64).collect());
+                match xyz.filter(|v| v.iter().all(|n| n.is_finite() && n.abs() <= 2048.0)) {
+                    Some(v) if v[2] < land_m - 0.5 => path.push([v[0], v[1], v[2]]),
+                    Some(v) => r.errs.push(format!(
+                        "{cat}.path[{k}]: its floor {} m is not under the land ({land_m} m)",
+                        v[2]
+                    )),
+                    None => r.errs.push(format!(
+                        "{cat}.path[{k}]: expected [along m, across m, floor m]"
+                    )),
+                }
+            }
+            if path.len() < 2 {
+                r.errs.push(format!("{cat}.path: at least two points"));
+            }
+            let floor_width_m = r.num(c, "floorWidthM", &cat, 1.0, 128.0);
+            let side_slope = r.num(c, "sideSlope", &cat, 0.05, 8.0);
+            let trough = c.get("trough").map(|v| {
+                let tat = format!("{cat}.trough");
+                let known = [
+                    "material",
+                    "slabM",
+                    "wallM",
+                    "wallHeightM",
+                    "pierEveryM",
+                    "pierM",
+                ];
+                let o = r.obj(Some(v), &tat, &known)?;
+                Some(Trough {
+                    material: r.block(o, "material", &tat),
+                    slab_m: r.num(o, "slabM", &tat, 0.5, 8.0),
+                    wall_m: r.num(o, "wallM", &tat, 0.5, 8.0),
+                    wall_height_m: r.num(o, "wallHeightM", &tat, 0.5, 16.0),
+                    pier_every_m: r.num(o, "pierEveryM", &tat, 1.0, 256.0),
+                    pier_m: r.num(o, "pierM", &tat, 0.5, 64.0),
+                })
+            });
+            channels.push(Channel {
+                name,
+                path,
+                floor_width_m,
+                side_slope,
+                trough: trough.flatten(),
+            });
+        }
+        if channels.is_empty() {
+            r.errs.push(format!("{at}.channels: at least one"));
+        }
+        Valley {
+            land_m,
+            clear_m: r.num_or(t, "clearM", at, 0.0, 64.0, 2.0),
+            surface: r.block(t, "surface", at),
+            under: r.block(t, "under", at),
+            under_depth_m: r.num_or(t, "underDepthM", at, 0.0, 64.0, 1.5),
+            rock: r.block(t, "rock", at),
+            bed: t.contains_key("bed").then(|| r.block(t, "bed", at)),
+            channels,
+            ..Valley::default_for_errors()
+        }
     }
 }
 
@@ -664,6 +885,7 @@ impl Valley {
             under_depth_m: 0.0,
             rock: String::new(),
             bed: None,
+            channels: Vec::new(),
         }
     }
 
@@ -674,11 +896,40 @@ impl Valley {
 
     /// The ground's height at (u, v), and whether it is the floor (no slope).
     fn ground_m(&self, u: f64, v: f64) -> (f64, bool) {
+        if !self.channels.is_empty() {
+            let mut best = (self.land_m, false);
+            for c in &self.channels {
+                let n = c.near(u, v);
+                let g = c.ground_m(n);
+                if g < best.0 {
+                    best = (g, n.d <= c.floor_width_m / 2.0);
+                }
+            }
+            return best;
+        }
         let du = (-u).max(u - self.length_m).max(0.0);
         let dv = (v.abs() - self.floor_width_m / 2.0).max(0.0);
         let off = du.hypot(dv);
         let s = (self.floor_m(u) + self.side_slope * off).min(self.land_m);
         (s, off == 0.0)
+    }
+
+    /// The `channels` terrain's reach: its paths' (u, v) bounds widened by their banks.
+    fn channel_bounds(&self) -> Option<([f64; 2], [f64; 2])> {
+        let mut out: Option<([f64; 2], [f64; 2])> = None;
+        for c in &self.channels {
+            let low = c.path.iter().map(|p| p[2]).fold(f64::INFINITY, f64::min);
+            let wall = c.trough.as_ref().map_or(0.0, |t| t.wall_m);
+            let reach = c.floor_width_m / 2.0 + (self.land_m - low) / c.side_slope + wall + 2.0;
+            for p in &c.path {
+                let (lo, hi) = out.get_or_insert(([p[0], p[1]], [p[0], p[1]]));
+                lo[0] = lo[0].min(p[0] - reach);
+                lo[1] = lo[1].min(p[1] - reach);
+                hi[0] = hi[0].max(p[0] + reach);
+                hi[1] = hi[1].max(p[1] + reach);
+            }
+        }
+        out
     }
 
     /// How far the valley reaches past its floor's edge (m).
@@ -723,6 +974,8 @@ struct Column {
     wall: Option<(i32, StateId, usize)>,
     /// A lake's water up to this row (exclusive).
     lake: Option<i32>,
+    /// A trough's rows `[lo, hi)` (an aqueduct's slab, wall or pier) and its material.
+    trough: Option<(i32, i32, StateId)>,
 }
 
 /// What a build changes: the cells (world, with their new states) and its parts' cells.
@@ -741,12 +994,15 @@ impl Scene {
         let v = &self.valley;
         let reach = v.reach_m();
         let half = v.floor_width_m / 2.0 + reach;
-        let corners = [
-            (-reach, -half),
-            (-reach, half),
-            (v.length_m + reach, -half),
-            (v.length_m + reach, half),
-        ];
+        let corners = match v.channel_bounds() {
+            Some(([u0, v0], [u1, v1])) => [(u0, v0), (u0, v1), (u1, v0), (u1, v1)],
+            None => [
+                (-reach, -half),
+                (-reach, half),
+                (v.length_m + reach, -half),
+                (v.length_m + reach, half),
+            ],
+        };
         let (mut lo, mut hi) = ([i32::MAX; 2], [i32::MIN; 2]);
         for (u, w) in corners {
             let (x, z) = self.axis.xz(self.origin, u, w);
@@ -799,7 +1055,15 @@ impl Scene {
             ramp: (t < land).then(|| self.ramp_of(x, z, t)).flatten(),
             wall: None,
             lake: None,
+            trough: None,
         };
+        if !self.valley.channels.is_empty() {
+            let (u, v) = self
+                .axis
+                .uv(self.origin, f64::from(x) + 0.5, f64::from(z) + 0.5);
+            c.trough = self.trough_at(u, v, t);
+            return c;
+        }
         if t >= land {
             return c;
         }
@@ -825,9 +1089,54 @@ impl Scene {
         c
     }
 
+    /// A trough's rows at (u, v) over ground of `t` rows: under its floor a slab where the ground
+    /// was carved under it, beside it a wall where the ground was carved under its own bank, and
+    /// under both a pier down to the ground every `pier_every_m` clear of the other channels'
+    /// floors.
+    fn trough_at(&self, u: f64, v: f64, t: i32) -> Option<(i32, i32, StateId)> {
+        let chans = &self.valley.channels;
+        for (i, c) in chans.iter().enumerate() {
+            let Some(tr) = &c.trough else { continue };
+            let n = c.near(u, v);
+            let half = c.floor_width_m / 2.0;
+            if n.d > half + tr.wall_m {
+                continue;
+            }
+            let own = rows(c.ground_m(n));
+            if t >= own {
+                continue; // its own ground: carved, not raised
+            }
+            let floor = rows(n.floor);
+            let top = if n.d <= half {
+                floor
+            } else {
+                rows(n.floor + tr.wall_height_m)
+            };
+            let slab = rows(n.floor - tr.slab_m);
+            let clear = chans.iter().enumerate().all(|(k, o)| {
+                k == i || {
+                    let m = o.near(u, v);
+                    m.d > o.floor_width_m / 2.0 + 1.0
+                }
+            });
+            let pier = clear && n.s.rem_euclid(tr.pier_every_m) < tr.pier_m;
+            let lo = if pier { t } else { t.max(slab) };
+            if lo < top {
+                return Some((lo, top, dwell_blocks::require(&tr.material)));
+            }
+        }
+        None
+    }
+
     /// The face-local state of local row `r` in column `c`.
     fn state_at(&self, c: &Column, r: i32) -> StateId {
         let v = &self.valley;
+        if let Some((lo, hi, m)) = c.trough
+            && r >= lo
+            && r < hi
+        {
+            return m;
+        }
         if let Some((top, m, _)) = c.wall
             && r >= c.t
             && r < top
@@ -917,6 +1226,9 @@ impl Scene {
                 if let Some((top, _, _)) = c.wall {
                     hi = hi.max(top);
                 }
+                if let Some((_, top, _)) = c.trough {
+                    hi = hi.max(top);
+                }
                 for r in lo..hi {
                     let want = self.state_at(&c, r);
                     let cell = f.cell([x, r, z]);
@@ -937,6 +1249,25 @@ impl Scene {
             }
         }
         plan
+    }
+
+    /// Its springs and sinks as the water takes them (world x, z; floors found under 4 m over
+    /// the ground at each).
+    pub fn sources(&self) -> Vec<crate::water::Source> {
+        self.springs
+            .iter()
+            .map(|s| {
+                let (x, z) = self.axis.xz(self.origin, s.at[0], s.at[1]);
+                let (g, _) = self.valley.ground_m(s.at[0], s.at[1]);
+                crate::water::Source {
+                    f: self.frame,
+                    at: [x, z],
+                    top_m: g + 4.0,
+                    radius: s.radius_m,
+                    rate: s.rate_m3s,
+                }
+            })
+            .collect()
     }
 
     /// How much faster than game time the water runs in this scene's world, given the world's day
@@ -972,6 +1303,56 @@ mod tests {
         let mut v: Value = serde_json::from_str(&fixture("a")).unwrap();
         edit(&mut v);
         v.to_string()
+    }
+
+    #[test]
+    fn a_channels_terrain_parses_and_its_bad_entries_fail() {
+        let text = |chan: &str, extra: &str| {
+            format!(
+                r#"{{"formatVersion": 1, "name": "c", "world": "flat", "origin": [0, 0], "axis": "+z",
+                "terrain": {{"kind": "channels", "landM": 20, "surface": "dwell:grass",
+                "under": "dwell:dirt", "rock": "dwell:stone", "channels": [{chan}]}}{extra}}}"#
+            )
+        };
+        let good =
+            r#"{"name": "a", "path": [[0, 0, 17], [40, 0, 16]], "floorWidthM": 4, "sideSlope": 2}"#;
+        let s = Scene::parse(&text(
+            good,
+            r#", "springs": [{"at": [2, 0], "radiusM": 2, "rateM3s": 3}], "sinks": [{"at": [38, 0], "radiusM": 2}]"#,
+        ))
+        .expect("valid");
+        assert_eq!(s.valley.channels.len(), 1);
+        assert_eq!(s.springs.len(), 2);
+        assert_eq!(s.sources()[0].rate, Some(3.0));
+        assert_eq!(s.sources()[1].rate, None);
+        // Its floor carved, its land level beside it.
+        assert_eq!(s.valley.ground_m(20.0, 0.0).0, 16.5);
+        assert_eq!(s.valley.ground_m(20.0, 30.0).0, 20.0);
+        for (chan, extra, says) in [
+            (
+                r#"{"name": "a", "path": [[0, 0, 17]], "floorWidthM": 4, "sideSlope": 2}"#,
+                "",
+                "at least two points",
+            ),
+            (
+                r#"{"name": "a", "path": [[0, 0, 17], [9, 0, 21]], "floorWidthM": 4, "sideSlope": 2}"#,
+                "",
+                "not under the land",
+            ),
+            (
+                good,
+                r#", "sinks": [{"at": [1], "radiusM": 2}]"#,
+                "scene.sinks[0].at",
+            ),
+            (
+                good,
+                r#", "springs": [{"at": [1, 0], "radiusM": 2}]"#,
+                "rateM3s",
+            ),
+        ] {
+            let e = Scene::parse(&text(chan, extra)).unwrap_err();
+            assert!(e.contains(says), "{says:?} in {e}");
+        }
     }
 
     #[test]

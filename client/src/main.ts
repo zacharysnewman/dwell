@@ -1064,7 +1064,7 @@ let maps: MapDeps | null = null;
  */
 let worldgenConfig = '';
 /** A playground world's scene to build once it is joined (its first open). */
-let sceneToBuild: { id: string; name: string } | null = null;
+let sceneToBuild: { id: string; name: string; built: boolean } | null = null;
 
 /** How this page gets a terrain world's maps (ADR 0049; `world/worldMaps.ts`). */
 function mapDeps(): MapDeps {
@@ -2065,16 +2065,17 @@ function teleport(app: App, feet: Vec3): boolean {
 async function buildPlayground(
   app: App,
   index: WorldIndex,
-  scene: { id: string; name: string },
+  scene: { id: string; name: string; built: boolean },
 ): Promise<void> {
   const file = SCENES[scene.name] as { spawn?: Vec3; also?: string[] } | undefined;
   if (!file || !app.loopback) return;
   // The scene, then the others it names (`also`: the playground's other dams), each at its origin.
   for (const s of [file, ...(file.also ?? []).map((n) => SCENES[n])]) {
     if (!s) continue;
-    const r = await app.loopback.sceneDev('build', JSON.stringify(s));
-    console.info('Dwell: playground built', r);
+    const r = await app.loopback.sceneDev(scene.built ? 'sources' : 'build', JSON.stringify(s));
+    console.info(scene.built ? 'Dwell: playground springs' : 'Dwell: playground built', r);
   }
+  if (scene.built) return;
   if (file.spawn) await teleportAnswered(app, file.spawn).catch(() => false);
   const meta = index.get(scene.id);
   if (meta) index.put({ ...meta, sceneBuilt: true });
@@ -2760,8 +2761,10 @@ async function connect(app: App): Promise<void> {
       openMainMenu(app, access.message);
       return;
     }
-    // A playground's scene, built once at its first open (after the join).
-    if (playing.scene && !playing.sceneBuilt) sceneToBuild = { id: playing.id, name: playing.scene };
+    // A playground's scene, built once at its first open (after the join); opened again, its
+    // springs and sinks are given to the water again (they aren't saved with the world).
+    if (playing.scene)
+      sceneToBuild = { id: playing.id, name: playing.scene, built: playing.sceneBuilt === true };
     // The world file is opened from here to the local world's worker (which ends the stage).
     app.loading.stages.begin('worldFile', performance.now());
     // The world's chosen spawn is its first one: read only when its file is created.

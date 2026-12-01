@@ -7,7 +7,7 @@
     "label": "Dam playground",
     "description": "Four dams side by side, 8, 16, 32 and 64 blocks high, each with a lake behind it and a lower river below. For timing dam breaks."
   },
-  "also": ["dam_playground_8", "dam_playground_32", "dam_playground_64"],
+  "also": ["dam_playground_8", "dam_playground_32", "dam_playground_64", "dam_playground_aqueduct"],
   "spawn": [42, 33, 248],
   "world": "flat",
   "face": "a",

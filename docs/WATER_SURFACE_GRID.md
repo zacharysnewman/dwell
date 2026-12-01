@@ -518,6 +518,17 @@ added: the water is conserved, and the face law carries, reflects and damps it. 
 kicks, and the held columns within `free`, are freed and their chunks woken; held water left beyond
 `free` takes the wave in (it stays at its level). Its user is a blast (docs/EXPLOSIVES.md §3.5).
 
+## 2g. Springs and sinks (built, 2026-11-30)
+
+Owner, 2026-11-30, for the aqueduct river: "A real spring", scene data only. `Water::set_sources(Vec<Source>)`
+(through the host as `In::Sources`, tag 10, replacing the list) gives springs and sinks: each the free columns within
+`radius` of `at` (world x, z) on its face, their floors found under `top_m` where the grid has no column there (dry
+ground gets one; a column whose world isn't loaded is left). Each step they are freed and their chunks woken; each
+substep a spring adds `rate` m³/s shared evenly over its columns, and a sink empties its columns (`poured`, `sunk`
+count them, so the volume balances). They aren't saved in the water's record: their scene gives them again
+(docs/THEATER_MODE.md §6.3). The grid still holds one water surface per column, so a source can't feed water running
+under other water (BUGS.md #248).
+
 ## 3. Generation
 
 - **Kept:** the world map (ADR 0049): uplift, stream-power erosion (the valleys), fill-and-spill lakes,

@@ -6,6 +6,16 @@ pins it.
 
 ## Open
 
+### 248. Water can't run under water: the aqueduct's steep branch stops at its trough (2026-11-30)
+
+The owner's aqueduct river (`dam_playground_aqueduct.json`, 2026-11-30): the steep branch "goes under the other". It
+doesn't: the water is one surface per 1 m column (docs/WATER_SURFACE_GRID.md), and in the columns under the trough the
+column's water is the trough's, so the steep branch's water stops where the trough starts (it stood 9.6 m up 20 m
+before the crossing after six minutes; the shallow branch crossed over and reached its sink). Repro: `cargo test -p
+dwell-sim --test scenes the_aqueduct_rivers_steep -- --ignored` (red). Suspect: by design of the 2.5D grid; a fix
+needs columns holding more than one water span (layers), which is the owner's water step 4 territory (dynamic objects
+over and in water). Not started: the owner decides.
+
 ### 247. The desktop app runs at ~30 fps where Chrome runs smoothly; its GPU time shows "-" (owner, 2026-11-26)
 
 "I notice it runs at ~30fps even on mobile settings mostly held up by the GPU (wait frames maybe?). Why does it run worst

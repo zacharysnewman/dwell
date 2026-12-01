@@ -1,0 +1,49 @@
+{
+  "$comment": "The Dam playground's aqueduct river (owner, 2026-11-30: \"a new test river where it splits and crosses over itself, one is steeper and then goes under the other, the other is shallower and crosses over, like an aquaduct\"), built with dam_playground.json (its `also`) 200 m west of the 8-block dam. Level land at 20 m; a spring (10 m3/s, the owner's \"A river\") at the head of an 8 m channel that splits 60 m down: the steep branch falls 10 m in 90 m into a cut and passes under the shallow branch at (150, 0), which runs nearly level across it in a stone trough on piers; both end in sinks 255 m down. Paths are [along, across, floor m] from the origin down +z. Prototype content.",
+  "formatVersion": 1,
+  "name": "dam_playground_aqueduct",
+  "description": "The Dam playground's aqueduct river: a spring, a split, the steep branch under the shallow one's aqueduct.",
+  "world": "flat",
+  "face": "a",
+  "origin": [-300, 0],
+  "axis": "+z",
+  "waterClock": "real",
+  "terrain": {
+    "kind": "channels",
+    "landM": 20,
+    "clearM": 2,
+    "surface": "dwell:grass",
+    "under": "dwell:dirt",
+    "underDepthM": 1.5,
+    "rock": "dwell:stone",
+    "bed": "dwell:sand",
+    "channels": [
+      { "name": "head", "path": [[5, 0, 17], [60, 0, 16]], "floorWidthM": 8, "sideSlope": 1.5 },
+      {
+        "name": "steep",
+        "path": [[60, 0, 16], [110, -40, 13.5], [150, 0, 6], [190, 40, 4], [260, 40, 3]],
+        "floorWidthM": 6,
+        "sideSlope": 3
+      },
+      {
+        "name": "shallow",
+        "path": [[60, 0, 16], [110, 40, 15.6], [150, 0, 15.3], [190, -40, 15], [260, -40, 14.6]],
+        "floorWidthM": 6,
+        "sideSlope": 1.5,
+        "trough": {
+          "material": "dwell:stone",
+          "slabM": 1,
+          "wallM": 2,
+          "wallHeightM": 2.5,
+          "pierEveryM": 4,
+          "pierM": 2
+        }
+      }
+    ]
+  },
+  "springs": [{ "at": [8, 0], "radiusM": 3, "rateM3s": 10 }],
+  "sinks": [
+    { "at": [255, 40], "radiusM": 4 },
+    { "at": [255, -40], "radiusM": 4 }
+  ]
+}

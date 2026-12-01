@@ -1650,3 +1650,45 @@ fn the_face_law_moves_a_film_alike_at_any_height() {
         );
     }
 }
+
+dwell_world::both_faces!(
+    fn a_spring_pours_its_rate_down_a_channel_and_a_sink_takes_it(f: FaceFrame) {
+        // Owner, 2026-11-30: "A real spring" for the aqueduct river. A channel 4 wide and 32 long on
+        // dry stone, a spring of 0.5 m³/s at one end, a sink at the other.
+        let mut s = Scene::new(f);
+        let stone = require("dwell:stone");
+        s.fill([-1, 0, -1], [32, 4, -1], stone);
+        s.fill([-1, 0, 4], [32, 4, 4], stone);
+        s.fill([-1, 0, -1], [-1, 4, 4], stone);
+        s.fill([32, 0, -1], [32, 4, 4], stone);
+        let top = m_of_row(BASE + 3);
+        s.water.set_sources(vec![
+            Source {
+                f,
+                at: [1.0, 2.0],
+                top_m: top,
+                radius: 1.0,
+                rate: Some(0.5),
+            },
+            Source {
+                f,
+                at: [30.0, 2.0],
+                top_m: top,
+                radius: 1.5,
+                rate: None,
+            },
+        ]);
+        s.run(5);
+        assert!(s.level(1, 2).is_some(), "the spring's column is wet");
+        s.run(115);
+        let (poured, sunk, free) = (s.water.poured, s.water.sunk, s.water.free_volume());
+        assert!((poured - 60.0).abs() < 0.5, "0.5 m³/s over 120 s: {poured}");
+        assert!(sunk > 5.0, "the sink took what reached it: {sunk}");
+        assert!(
+            (free - (poured - sunk)).abs() < 0.05,
+            "conserved: {free} free of {poured} poured, {sunk} sunk"
+        );
+        let water = s.get(15, 0, 2);
+        assert!(info(water).liquid, "the channel runs: {water}");
+    }
+);

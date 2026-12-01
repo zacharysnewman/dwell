@@ -396,7 +396,7 @@ fn the_dam_playground_holds_four_dams_8_16_32_and_64_blocks_high_over_lower_rive
         eprintln!("{:>5.0} ms {report}", t0.elapsed().as_secs_f64() * 1000.0);
     }
     let mut heights = Vec::new();
-    for s in &scenes {
+    for s in scenes.iter().filter(|s| !s.walls.is_empty()) {
         let x = s.origin[0] as i32;
         let dam = &s.walls[0];
         heights.push(dam.height_blocks);
@@ -605,4 +605,106 @@ fn measure_the_dam_playgrounds_dam_break() {
         cost_was = c;
     }
     println!("client meshing in all: {total_mesh_ms:.0} ms over 20 s");
+}
+
+/// The aqueduct river built (`dam_playground_aqueduct.json`) and run `secs` s of water.
+fn aqueduct(secs: usize) -> Fixture {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../shared/theater/scenes/dam_playground_aqueduct.json"
+    );
+    let scene = Scene::parse(&std::fs::read_to_string(path).unwrap()).expect("valid");
+    let mut f = Fixture::new(flat());
+    eprintln!("{}", f.server.build_scene(&scene));
+    for _ in 0..60 * secs {
+        f.server.step();
+        f.take_all();
+    }
+    f
+}
+
+/// The aqueduct's crossing: 150 m down its axis (world x, z).
+const CROSSING: (i32, i32) = (-300, 150);
+
+fn liquid_at(f: &mut Fixture, (x, z): (i32, i32), m: f64) -> bool {
+    dwell_blocks::info(f.server.world().get_voxel(x, row_of_m(m), z)).liquid
+}
+
+#[test]
+fn the_aqueduct_river_splits_and_its_shallow_branch_crosses_over_the_steep_one() {
+    // face-a-only: the flat world the scenes build on is face A's; the spring and sink on both
+    // faces are `water::tests::a_spring_pours_its_rate_down_a_channel_and_a_sink_takes_it`.
+    // Owner, 2026-11-30: "a new test river where it splits and crosses over itself, one is steeper
+    // and then goes under the other, the other is shallower and crosses over, like an aquaduct".
+    let mut f = aqueduct(0);
+    // The crossing: the steep branch's sand bed 6 m up, the shallow branch's stone trough over it
+    // (its slab under its 15.3 m floor), open air between.
+    let (x, z) = CROSSING;
+    let stone = dwell_blocks::require("dwell:stone");
+    let sand = dwell_blocks::require("dwell:sand");
+    let w = f.server.world();
+    assert_eq!(w.get_voxel(x, row_of_m(5.75), z), sand, "the steep bed");
+    assert_eq!(
+        w.get_voxel(x, row_of_m(14.75), z),
+        stone,
+        "the trough's slab"
+    );
+    for m in [7.0, 10.0, 14.0] {
+        assert_eq!(
+            w.get_voxel(x, row_of_m(m), z),
+            dwell_blocks::AIR,
+            "open under the trough at {m} m"
+        );
+    }
+    // The spring runs: after five minutes the shallow branch runs over the crossing in its trough
+    // and on to its sink, which takes it; the steep branch runs down its cut toward the crossing.
+    for _ in 0..60 * 300 {
+        f.server.step();
+        f.take_all();
+    }
+    let water = f.server.water();
+    eprintln!(
+        "poured {:.0} m³, sunk {:.0} m³, {} chunks awake",
+        water.poured,
+        water.sunk,
+        water.awake_chunks()
+    );
+    assert!(water.poured > 2900.0, "the spring poured: {}", water.poured);
+    assert!(
+        water.sunk > 100.0,
+        "the shallow branch's sink took water: {}",
+        water.sunk
+    );
+    assert!(
+        liquid_at(&mut f, CROSSING, 15.75),
+        "water in the trough over the crossing"
+    );
+    assert!(!liquid_at(&mut f, CROSSING, 10.0), "air under it");
+    let steep = f
+        .server
+        .water()
+        .level_at(dwell_world::FaceFrame::A, -320, 130);
+    assert!(
+        steep.is_some_and(|l| l < 12.0),
+        "the steep branch runs in its cut toward the crossing: {steep:?}"
+    );
+}
+
+/// Owner, 2026-11-30, the aqueduct river: the steep branch "goes under the other". It can't yet:
+/// the water is one surface per 1 m column (docs/WATER_SURFACE_GRID.md), and under the trough the
+/// column's water is the trough's, so the steep branch stops where the trough starts (BUGS.md).
+#[test]
+#[ignore = "the water grid holds one surface per column: water can't run under the aqueduct's (BUGS.md)"]
+fn the_aqueduct_rivers_steep_branch_runs_under_the_trough_to_its_sink() {
+    // face-a-only: the flat world the scenes build on is face A's.
+    let mut f = aqueduct(300);
+    assert!(
+        liquid_at(&mut f, CROSSING, 6.25),
+        "water in the steep branch under the trough"
+    );
+    let below = f
+        .server
+        .water()
+        .level_at(dwell_world::FaceFrame::A, -280, 170);
+    assert!(below.is_some(), "the steep branch past the crossing");
 }

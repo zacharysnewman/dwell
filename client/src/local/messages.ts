@@ -110,7 +110,7 @@ export type ToWorker =
     }
   /** The lava's dev tools (local.rs `lava_dev`); answered with `lavaDev`. */
   | { t: 'lavaDev'; op: string; args: number[] }
-  /** The scenes' dev tools (local.rs `scene_dev`: build, event, status); answered with `sceneDev`. */
+  /** The scenes' dev tools (local.rs `scene_dev`: build, sources, event, status); answered with `sceneDev`. */
   | { t: 'sceneDev'; op: string; text: string }
   /** The camera clearance check (local.rs `camera_clearance`); answered with `cameraClearance`. */
   | { t: 'cameraClearance'; eyes: number[]; radiusM: number; liftStepM: number; liftMaxM: number }
