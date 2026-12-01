@@ -17,7 +17,7 @@
  "shots": [
   {
    "id": "flood",
-   "note": "the dam deleted at the take's start; the page shows it gone 15-25 s later (its re-meshing is behind, 2026-11-30), so the 30 s kept are 12-42 s; real time (the page's own frame rate and water speed show)",
+   "note": "the dam deleted at the take's start, gone on screen in a few seconds since 2026-12-01 (the light worker, the LOD's edit-first queue); the player stands on the rim beside the dam (full detail reaches 3 chunks); real time (the page's own frame rate and water speed show)",
    "kind": "path",
    "path": "videos/dam-break-64/tall.json",
    "scene": "dam_playground_64",

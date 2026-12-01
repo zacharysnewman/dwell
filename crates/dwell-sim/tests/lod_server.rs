@@ -703,9 +703,17 @@ fn a_floods_first_change_climbs_to_the_index_at_once() {
     let mut ticks = 0;
     while lod.find(index).is_none() {
         lod.mark_chunk_settling(water, 120);
-        lod.step(&[[0.0, 600.0, 0.0]], &mut modified, 8, Duration::from_secs(1));
+        lod.step(
+            &[[0.0, 600.0, 0.0]],
+            &mut modified,
+            8,
+            Duration::from_secs(1),
+        );
         ticks += 1;
-        assert!(ticks <= 600, "the first change's index section waited {ticks} ticks");
+        assert!(
+            ticks <= 600,
+            "the first change's index section waited {ticks} ticks"
+        );
     }
     assert!(ticks <= 120 + INDEX_LEVEL as usize + 2, "{ticks} ticks");
 }
