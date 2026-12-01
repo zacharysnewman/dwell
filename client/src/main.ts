@@ -1,6 +1,6 @@
 import { mapProgress } from './ui/mapProgress';
 import { buildInfo, channelOf, formatBuildInfo, recordedVersion } from './buildInfo';
-import { worldChoice } from './ui/worldChoices';
+import { SCENES, SCENE_PREFIX, worldChoice } from './ui/worldChoices';
 import { skyOptions } from './ui/sky';
 import { isGameMode } from './ui/modes';
 import { blockDump, formatBlockDump, type BlockDump, type BlockTarget } from './debug/blockDump';
@@ -1063,6 +1063,8 @@ let maps: MapDeps | null = null;
  * from it. Empty: the build's terrain.
  */
 let worldgenConfig = '';
+/** A playground world's scene to build once it is joined (its first open). */
+let sceneToBuild: { id: string; name: string } | null = null;
 
 /** How this page gets a terrain world's maps (ADR 0049; `world/worldMaps.ts`). */
 function mapDeps(): MapDeps {
@@ -2055,6 +2057,25 @@ function teleport(app: App, feet: Vec3): boolean {
 }
 
 /** `__dwell.teleport`: `teleport`'s move, answered by the local server (local.rs `teleport_checked`). */
+/**
+ * A playground's scene built on its new flat world (owner, 2026-11-30: the dam playground), the
+ * player stood at its `spawn`, and the world's record marked built so a reopen keeps what was
+ * done to it.
+ */
+async function buildPlayground(
+  app: App,
+  index: WorldIndex,
+  scene: { id: string; name: string },
+): Promise<void> {
+  const file = SCENES[scene.name] as { spawn?: Vec3 } | undefined;
+  if (!file || !app.loopback) return;
+  const r = await app.loopback.sceneDev('build', JSON.stringify(file));
+  console.info('Dwell: playground built', r);
+  if (file.spawn) await teleportAnswered(app, file.spawn).catch(() => false);
+  const meta = index.get(scene.id);
+  if (meta) index.put({ ...meta, sceneBuilt: true });
+}
+
 async function teleportAnswered(app: App, feet: Vec3): Promise<boolean> {
   const at = feetOf(feet);
   if (at === null)
@@ -2580,14 +2601,18 @@ async function makeWorld(
   launch: Extract<Launch, { kind: 'new' | 'regenerate' }>,
 ): Promise<string | { message: string }> {
   if (launch.kind === 'new') {
-    // An offered world file (the form's World) is terrain on that file's ground.
-    const worldgen = worldChoice(launch.worldgen);
-    const type = worldgen ? 'terrain' : creatableType(launch.type);
+    // An offered world file (the form's World) is terrain on that file's ground; a playground
+    // (`scene:` choice) a flat world its scene is built on at the first open.
+    const chosen = worldChoice(launch.worldgen);
+    const scene = chosen.startsWith(SCENE_PREFIX) ? chosen.slice(SCENE_PREFIX.length) : '';
+    const worldgen = scene ? '' : chosen;
+    const type = scene ? 'flat' : worldgen ? 'terrain' : creatableType(launch.type);
     const world = index.create(
       {
         name: cleanName(launch.name, 'New world'),
         type,
         ...(worldgen ? { worldgen } : {}),
+        ...(scene ? { scene } : {}),
         seed: parseSeed(launch.seed),
         ...(launch.spawn !== '' && isSpawn(launch.spawn) ? { spawn: launch.spawn } : {}),
         ...(isGameMode(launch.mode) ? { mode: launch.mode } : {}),
@@ -2731,6 +2756,8 @@ async function connect(app: App): Promise<void> {
       openMainMenu(app, access.message);
       return;
     }
+    // A playground's scene, built once at its first open (after the join).
+    if (playing.scene && !playing.sceneBuilt) sceneToBuild = { id: playing.id, name: playing.scene };
     // The world file is opened from here to the local world's worker (which ends the stage).
     app.loading.stages.begin('worldFile', performance.now());
     // The world's chosen spawn is its first one: read only when its file is created.
@@ -2954,6 +2981,7 @@ async function connect(app: App): Promise<void> {
         if (joinedInvite) rememberServer(storage(), joinedInvite, Date.now());
         onJoined?.();
         play(app, s);
+        if (sceneToBuild) void buildPlayground(app, index, sceneToBuild);
         startMinimap(app, localWorld ? `local:${localWorld.file ?? target}` : serverKey);
       }
     };

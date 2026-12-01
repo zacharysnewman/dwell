@@ -41,6 +41,16 @@ to have to pass parameters in." So the six are off by default in the game (local
 ecology, creatures or builders.
 Built 2026-11-30: `dwell_client::local::game_off` (the browser's worker and the native app; the dedicated server's
 config too); tests' worlds keep every system on. Test: `local.rs` `the_games_worlds_start_with_the_owners_systems_off`.
+Owner (2026-11-30): "Next setup a test world playground selectable from the dropdown that has a dam with a lot of water
+behind it, leading into a lower river. So I can check performance of a dam break with lots of water flow." Owner
+should see: a world type in the new-world dropdown that opens beside a dam holding back a large lake, a lower river
+below it, ready to break.
+Built 2026-11-30: `shared/theater/scenes/dam_playground.json` (valley 600 m, floor 30 m wide; dam 14 blocks at 250 m, lake
+13 m deep and 250 m long, ~256,000 water cells; a weir 4 blocks at 590 m holding a river up to 3 m deep, 15 m under
+the lake), a scene's `newWorld` and `spawn` (`dwell-sim` scene.rs) offering it in New world → World; the world is flat,
+its record keeps `scene` and `sceneBuilt`, and the scene is built once at its first open, the player stood beside the
+dam. Tests: `scenes.rs` `the_dam_playground_holds_a_big_lake_over_a_dry_valley_and_a_lower_river`,
+`worldChoices.test.ts`; checked in Chrome (built, the record marked, the player at the spawn, the dam and lake drawn).
 
 ## Cherry-picked next (owner, 2026-11-26)
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WORLD_CHOICES, choicesOf, worldChoice } from './worldChoices';
+import { WORLD_CHOICES, choicesOf, sceneChoicesOf, worldChoice } from './worldChoices';
 import { WorldIndex } from '../local/worldIndex';
 import { ORBIT_WORLDS } from './sky';
 import { newWorldRoute } from './mainMenu';
@@ -9,6 +9,7 @@ describe('the New world form’s World choices (world files with newWorld)', () 
     expect(WORLD_CHOICES.map((c) => [c.name, c.label])).toEqual([
       ['test:realistic', 'Realistic'],
       ['test:starter', 'Starter'],
+      ['scene:dam_playground', 'Dam playground'],
     ]);
     // A file added by data alone is offered.
     const more = choicesOf([
@@ -92,5 +93,21 @@ describe('the New world form’s World choices (world files with newWorld)', () 
     expect(again?.worldgen).toBe('test:realistic');
     expect(again?.sky).toBe('day_varies');
     expect(again?.seed).toBe(7);
+  });
+});
+
+describe('playground worlds (owner, 2026-11-30: the dam playground)', () => {
+  it('offers the scenes that carry newWorld, as scene: choices', () => {
+    expect(
+      sceneChoicesOf([
+        { name: 'dam_playground', newWorld: { label: 'Dam playground', description: 'A dam.' } },
+        { name: 'dam_break' },
+      ]),
+    ).toEqual([{ name: 'scene:dam_playground', label: 'Dam playground', description: 'A dam.' }]);
+  });
+
+  it('the build offers the dam playground in New world → World', () => {
+    expect(WORLD_CHOICES.some((c) => c.name === 'scene:dam_playground')).toBe(true);
+    expect(worldChoice('scene:dam_playground')).toBe('scene:dam_playground');
   });
 });

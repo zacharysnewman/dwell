@@ -367,6 +367,11 @@ into the page's local world before a take and run on the take's clock:
   fallen 3.5 m and the flood has run 116 m down the valley (`tests/scenes.rs`).
 - **Not yet:** a river with a source (the grid has no springs to feed one: G1's map sources), terrain other than the
   valley, structures other than a wall, events other than removal and blasts.
+- **Playgrounds** (owner, 2026-11-30: "a test world playground selectable from the dropdown that has a dam with a lot of
+  water behind it, leading into a lower river"): a scene with `newWorld` (`label`, `description`) and `spawn` (face-local
+  m) is offered in New world → World (`ui/worldChoices.ts`, `scene:<name>`); the world is flat, its record keeps
+  `scene` and `sceneBuilt`, and the scene is built once at its first open and the player stood at its spawn. The first
+  is `dam_playground.json`.
 
 ## 7. Multiplayer, permissions and the simulation viewpoint
 
