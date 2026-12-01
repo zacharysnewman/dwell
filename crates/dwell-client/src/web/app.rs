@@ -273,6 +273,8 @@ struct Inner {
     netsim: Option<NetSim>,
     signature: SignatureSlot,
     game: Option<Game<Renderer>>,
+    /// The game's light worker (owner, 2026-12-01: "Light worker"); none: lit on this thread.
+    light: Option<crate::web::light_worker::LightLink>,
     lod_settings: LodSettings,
     /// The Drifting flecks setting (docs/WATER_SURFACE_GRID.md §2c), for each game made.
     flow_particles: bool,
@@ -452,6 +454,7 @@ impl Client {
             netsim: None,
             signature: Rc::default(),
             game: None,
+            light: None,
             flow_particles: true,
             falls_shown: true,
             blast_settings: crate::blasts::BlastSettings::default(),
@@ -678,7 +681,19 @@ impl Client {
             let mut clock = || perf.as_ref().map_or(0.0, |p| p.now());
             // Theater mode's camera path places the view before the frame draws it.
             game.step_theater(now_ms);
+            if let Some(light) = &s.light {
+                telemetry::span("light.in", || {
+                    for answer in light.take() {
+                        game.light_in(&answer);
+                    }
+                });
+            }
             game.frame(now_ms, &mut s.input, touch.as_ref(), &mut clock);
+            if let Some(light) = &s.light
+                && let Some(batch) = game.take_light_in()
+            {
+                telemetry::span("light.out", || light.send(&batch));
+            }
             for out in game.take_outbox() {
                 match out {
                     Send::Control(m) => session.send_control(&m),
@@ -4291,6 +4306,16 @@ impl Inner {
         game.viewport_css = (f64::from(size.0) / ratio, f64::from(size.1) / ratio);
         game.debug_visible = self.debug_visible;
         game.set_capabilities(region_edits, brushes);
+        // The flood light off this thread, in a worker of its own (falls back to lighting here).
+        match crate::web::light_worker::LightLink::new(&self.options.make_worker, &maps) {
+            Ok(link) => {
+                game.use_light_worker();
+                self.light = Some(link);
+            }
+            Err(e) => {
+                web_sys::console::warn_2(&"Dwell: no light worker; lit on the page".into(), &e)
+            }
+        }
         game.set_world(generator_version, world_seed, world_size);
         // The far herds' ground past the loaded chunks (WORK_QUEUE item 46), only once this
         // instance holds the world's maps (never computed on the page's thread).

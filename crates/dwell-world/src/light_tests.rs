@@ -931,3 +931,105 @@ crate::both_faces!(
         assert_eq!(snapshot(&w, &all), snapshot(&fresh, &all), "loaded again");
     }
 );
+
+/// Pumps a page's remote light through a light worker until both are quiet (`light_remote`).
+fn pump(page: &mut VoxelWorld, worker: &mut crate::light_remote::LightCore) {
+    loop {
+        let batch = page.take_light_in();
+        if batch.is_empty() {
+            break;
+        }
+        let wire = crate::light_remote::encode_in(&batch);
+        worker.apply(crate::light_remote::decode_in(&wire).expect("reads its own batch"));
+        let out = worker.take_out();
+        let wire = crate::light_remote::encode_out(&out);
+        page.light_out(crate::light_remote::decode_out(&wire).expect("reads its own answer"));
+    }
+}
+
+crate::both_faces!(
+    /// The flood light off the page's main thread (owner, 2026-12-01: "Light worker"): a page whose
+    /// light a light worker works out (`light_remote`) holds the same light as a page that lights
+    /// itself, through loads, a flood's edits (water dims the light under it), a dug tunnel and
+    /// unloads, and is told the same chunks changed; a chunk's light is waited for until it comes.
+    fn a_light_workers_light_is_the_pages_own(f: FaceFrame) {
+        let mut fx = tunnel(f);
+        let chunks = fx.chunks(-1..=1, -1..=1, -1..=1);
+        let mut own = fx.lit(&chunks);
+        let mut page = VoxelWorld::streamed();
+        page.enable_remote_light();
+        let mut worker = crate::light_remote::LightCore::new(Box::new(|_| None));
+        for &c in &chunks {
+            fx.load(&mut page, c);
+        }
+        assert!(page.light_waiting(chunks[0]), "waits for the worker");
+        pump(&mut page, &mut worker);
+        assert!(!page.light_waiting(chunks[0]), "lit");
+        assert_eq!(snapshot(&page, &chunks), snapshot(&own, &chunks), "loaded");
+        let _ = (
+            own.light_mut().expect("lit").take_changed(),
+            page.light_mut().expect("lit").take_changed(),
+        );
+        // A flood over the ground before the hill, a metre deep, then the tunnel dug on.
+        let water = dwell_blocks::require("dwell:water");
+        let mut steps: Vec<(Vec<[i32; 3]>, StateId)> = Vec::new();
+        for x0 in [-30, -20, -10] {
+            let cells: Vec<[i32; 3]> = (x0..x0 + 10)
+                .flat_map(|x| {
+                    (GROUND..GROUND + 2).flat_map(move |y| (-30..30).map(move |z| [x, y, z]))
+                })
+                .map(|p| f.cell(p))
+                .collect();
+            steps.push((cells, water));
+        }
+        let dig: Vec<[i32; 3]> = (24..30)
+            .flat_map(|x| (GROUND..GROUND + 4).flat_map(move |y| (15..17).map(move |z| [x, y, z])))
+            .map(|p| f.cell(p))
+            .collect();
+        steps.push((dig, 0));
+        let mut any = 0;
+        for (cells, m) in steps {
+            for w in [&mut own, &mut page] {
+                for &[x, y, z] in &cells {
+                    w.set_voxel(x, y, z, m);
+                }
+                w.light_edited(&cells);
+            }
+            pump(&mut page, &mut worker);
+            assert_eq!(snapshot(&page, &chunks), snapshot(&own, &chunks), "an edit");
+            let mut a = own.light_mut().expect("lit").take_changed();
+            let mut b = page.light_mut().expect("lit").take_changed();
+            a.sort_by_key(|c| (c.x, c.y, c.z));
+            b.sort_by_key(|c| (c.x, c.y, c.z));
+            assert_eq!(b, a, "the same chunks changed");
+            any += a.len();
+        }
+        assert!(any > 0, "the edits changed the light");
+        for &c in &chunks[..3] {
+            assert_eq!(
+                page.light().expect("lit").padded(c),
+                own.light().expect("lit").padded(c),
+                "a mesh job's light"
+            );
+        }
+        // The top row unloaded: the rest relit the same.
+        let top: Vec<ChunkCoord> = fx.chunks(-1..=1, 1..=1, -1..=1);
+        for w in [&mut own, &mut page] {
+            for &c in &top {
+                w.remove(c);
+            }
+            w.light_unload_many(&top);
+        }
+        pump(&mut page, &mut worker);
+        let rest: Vec<ChunkCoord> = chunks
+            .iter()
+            .copied()
+            .filter(|c| !top.contains(c))
+            .collect();
+        assert_eq!(snapshot(&page, &rest), snapshot(&own, &rest), "unloaded");
+        assert!(
+            !page.light().expect("lit").holds(top[0]),
+            "the mirror drops them"
+        );
+    }
+);

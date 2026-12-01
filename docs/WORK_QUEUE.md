@@ -204,6 +204,18 @@ own; now kept by chunk: 1.6 s → ~0), ~2.5 s relighting the water's writes (`Li
 now relit together, which barely helps: ~80 ms a second natively at the flood's start, ~4× that in the page) and
 ~1.5 s in the page's LOD (`LodSystem`). Test: `ground` `a_chunks_gone_ground_items_are_found_without_looking_at_every_chunks`
 (red: 240 ms; green ~1 ms). The light off the main thread is the owner's call (asked).
+Owner (2026-12-01), asked how the flood light comes off the page's main thread (a light worker; spread over frames;
+water not dimming light): "Light worker (Recommended)". The flood light moves to its own worker with its own copy of
+the chunks; mesh jobs read light from it. Owner should see: no stall when a flood relights, the light under water as
+before.
+Light worker built 2026-12-01 (`dwell-world::light_remote`, `web/light_worker.rs`): the page's flood light a mirror of a
+job worker's. Page over the flood's first 8 s (CPU profile): relighting on the main thread ~2.5 s → ~0.1 s,
+`mod.streamer` 2,980 → 207 ms, the worst frame 69–700 → 23 ms. Tests: `light_tests`
+`a_light_workers_light_is_the_pages_own` (the same light through loads, a flood, a dug tunnel, unloads, both faces),
+`chunk_stream` `with_a_light_worker_a_chunk_waits_for_its_light`. Found recording: the dam-break video's player stood
+140 m from the dam, past the 3-chunk full detail, so the dam was the LOD's (the server's slow refresh, fix 3); the
+video's player now stands on the rim beside it (400, 578, 253). The dam face still shows ~10 s after its removal at full
+detail with smooth frames: the mesh jobs are saturated (16 in flight, ~22 ms each, the queue growing); traced next.
 
 ## Cherry-picked next (owner, 2026-11-26)
 

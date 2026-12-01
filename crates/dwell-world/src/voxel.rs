@@ -4,7 +4,7 @@
 
 use crate::FaceFrame;
 use crate::bounds::{BUILD_VOLUME, Overlap};
-use crate::hash::HashMap;
+use crate::hash::{HashMap, HashSet};
 use std::sync::{Arc, LazyLock};
 
 use dwell_blocks::{StateId, require};
@@ -578,6 +578,9 @@ pub struct VoxelWorld {
     sources: HashMap<ChunkCoord, Vec<[i32; 3]>>,
     /// The chunk whose light is part way ([`Self::light_begin`]): its sources indexed once done.
     light_pending: Option<ChunkCoord>,
+    /// The light worked out by a light worker (`crate::light_remote`; [`Self::enable_remote_light`]):
+    /// `light` is its mirror.
+    light_remote: Option<RemoteLight>,
     /// The water's currents (docs/WATER_SURFACE_GRID.md §2c): the server's water grid writes them,
     /// a client keeps the server's; swimmers and floating bodies read them.
     pub currents: crate::currents::Currents,
@@ -590,6 +593,17 @@ pub struct VoxelWorld {
     /// world's size, the server and the client's prediction alike (BUGS.md #109); a 1× world's
     /// (the build's) by default.
     pub bounds: crate::WorldBounds,
+}
+
+/// A light worker's side of [`VoxelWorld`]'s light ([`VoxelWorld::enable_remote_light`]).
+#[derive(Default)]
+struct RemoteLight {
+    /// The messages not yet taken ([`VoxelWorld::take_light_in`]).
+    outbox: Vec<crate::light_remote::LightIn>,
+    /// The chunks whose loads were sent and whose light isn't back.
+    waiting: HashSet<ChunkCoord>,
+    /// The chunks the light holds (sent loads, not unloaded since).
+    held: HashSet<ChunkCoord>,
 }
 
 /// Whether a state is a placed light source: it gives off a light (`light`) and block light (the
@@ -620,6 +634,7 @@ impl VoxelWorld {
             light: None,
             sources: HashMap::default(),
             light_pending: None,
+            light_remote: None,
             currents: Default::default(),
             portals: Default::default(),
             bounds: crate::WorldBounds::DEFAULT,
@@ -638,6 +653,63 @@ impl VoxelWorld {
         &self.chunks
     }
 
+    /// Keeps a flood light worked out by a light worker (`crate::light_remote`): the light's loads,
+    /// unloads and edits become messages ([`Self::take_light_in`]) and the map is a mirror of the
+    /// worker's answers ([`Self::light_out`]); nothing is relit here.
+    pub fn enable_remote_light(&mut self) {
+        self.enable_light();
+        self.light_remote = Some(RemoteLight::default());
+    }
+
+    /// Whether the light is a light worker's.
+    pub fn remote_light(&self) -> bool {
+        self.light_remote.is_some()
+    }
+
+    /// The messages for the light worker since the last call.
+    pub fn take_light_in(&mut self) -> Vec<crate::light_remote::LightIn> {
+        self.light_remote
+            .as_mut()
+            .map(|r| std::mem::take(&mut r.outbox))
+            .unwrap_or_default()
+    }
+
+    /// Sends the light worker a message (`LightIn::World`: its sky test's key).
+    pub fn send_light(&mut self, m: crate::light_remote::LightIn) {
+        if let Some(r) = &mut self.light_remote {
+            r.outbox.push(m);
+        }
+    }
+
+    /// Whether chunk `c`'s load was sent to the light worker and its light isn't back yet.
+    pub fn light_waiting(&self, c: ChunkCoord) -> bool {
+        self.light_remote
+            .as_ref()
+            .is_some_and(|r| r.waiting.contains(&c))
+    }
+
+    /// The light worker's answer, into the mirror. A chunk dropped since a light was sent is
+    /// left out (its unload went after it).
+    pub fn light_out(&mut self, out: crate::light_remote::LightOut) {
+        let (Some(r), Some(l)) = (self.light_remote.as_mut(), self.light.as_deref_mut()) else {
+            return;
+        };
+        for (c, light) in out.lights {
+            if r.held.contains(&c) {
+                l.set_chunk_light(c, light);
+            }
+        }
+        for c in out.dropped {
+            if !r.held.contains(&c) {
+                l.drop_chunk_light(c);
+            }
+        }
+        for c in &out.lit {
+            r.waiting.remove(c);
+        }
+        l.note_changed(&out.changed);
+    }
+
     /// The flood light, if kept.
     pub fn light(&self) -> Option<&crate::light::LightMap> {
         self.light.as_deref()
@@ -649,6 +721,9 @@ impl VoxelWorld {
 
     /// The chunk is held (its voxels stored, or all air): lit, and its surroundings relit.
     pub fn light_load(&mut self, coord: ChunkCoord) {
+        if self.send_load(coord) {
+            return;
+        }
         self.settle_light();
         if let Some(l) = self.light.as_deref_mut() {
             l.load(&self.chunks, coord);
@@ -660,6 +735,9 @@ impl VoxelWorld {
     /// one chunk's light was up to 20 ms of a frame on a phone's CPU). Any other light update
     /// first finishes it.
     pub fn light_begin(&mut self, coord: ChunkCoord) {
+        if self.send_load(coord) {
+            return;
+        }
         self.settle_light();
         if let Some(l) = self.light.as_deref_mut() {
             l.begin_load(&self.chunks, coord);
@@ -774,8 +852,51 @@ impl VoxelWorld {
         out.into_iter().map(|(_, c, m)| (c, m)).collect()
     }
 
+    /// To a light worker: chunk `coord`'s load, its voxels as they are now (true: sent).
+    fn send_load(&mut self, coord: ChunkCoord) -> bool {
+        if self.light_remote.is_none() {
+            return false;
+        }
+        let voxels = self.chunks.get(&coord).map(|c| c.voxels().to_vec());
+        let shaft = self
+            .light
+            .as_deref()
+            .map_or_else(Vec::new, |l| l.shaft_of(coord));
+        let r = self.light_remote.as_mut().expect("remote");
+        r.outbox.push(crate::light_remote::LightIn::Load {
+            coord,
+            voxels,
+            shaft,
+        });
+        r.waiting.insert(coord);
+        r.held.insert(coord);
+        self.index_sources(coord);
+        true
+    }
+
+    /// To a light worker: the chunks are no longer held (true: sent).
+    fn send_unload(&mut self, coords: &[ChunkCoord]) -> bool {
+        let Some(r) = self.light_remote.as_mut() else {
+            return false;
+        };
+        r.outbox
+            .push(crate::light_remote::LightIn::Unload(coords.to_vec()));
+        for c in coords {
+            r.waiting.remove(c);
+            r.held.remove(c);
+            self.sources.remove(c);
+            if let Some(l) = self.light.as_deref_mut() {
+                l.drop_chunk_light(*c);
+            }
+        }
+        true
+    }
+
     /// The chunk is no longer held.
     pub fn light_unload(&mut self, coord: ChunkCoord) {
+        if self.send_unload(&[coord]) {
+            return;
+        }
         self.settle_light();
         if let Some(l) = self.light.as_deref_mut() {
             l.unload(&self.chunks, coord);
@@ -785,6 +906,9 @@ impl VoxelWorld {
 
     /// The chunks are no longer held, relit in one update (`LightMap::unload_many`).
     pub fn light_unload_many(&mut self, coords: &[ChunkCoord]) {
+        if self.send_unload(coords) {
+            return;
+        }
         self.settle_light();
         if let Some(l) = self.light.as_deref_mut() {
             l.unload_many(&self.chunks, coords);
@@ -797,8 +921,18 @@ impl VoxelWorld {
     /// These world cells' blocks changed.
     pub fn light_edited(&mut self, cells: &[[i32; 3]]) {
         self.settle_light();
-        if let Some(l) = self.light.as_deref_mut() {
+        if self.light_remote.is_some() {
+            let states: Vec<([i32; 3], StateId)> = cells
+                .iter()
+                .map(|&c| (c, self.get_voxel_if_loaded(c)))
+                .collect();
+            if let Some(r) = &mut self.light_remote {
+                r.outbox.push(crate::light_remote::LightIn::Edit(states));
+            }
+        } else if let Some(l) = self.light.as_deref_mut() {
             l.edited(&self.chunks, cells);
+        }
+        if self.light.is_some() {
             for &c in cells {
                 let coord = crate::chunk_of(c[0], c[1], c[2]);
                 let source = is_light_source(self.get_voxel_if_loaded(c));

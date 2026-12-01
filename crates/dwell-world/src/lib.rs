@@ -20,6 +20,7 @@ mod grid;
 pub mod ground;
 pub mod hash;
 pub mod light;
+pub mod light_remote;
 pub mod lod;
 pub mod parts;
 pub mod portal_shafts;

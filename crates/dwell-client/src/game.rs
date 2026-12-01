@@ -871,6 +871,44 @@ mod looks;
 pub use looks::PaintOp;
 pub mod streaming_report;
 
+/// The flood light's sky test for a world (BUGS.md #236): a chunk not held lets the sky in only
+/// where the generator knows it is all air. The page's light and a light worker's build the same.
+pub fn sky_test_for(
+    generator_version: u32,
+    world_seed: u64,
+    size: dwell_protocol::world_size::WorldSize,
+) -> dwell_world::light::SkyTest {
+    let air = dwell_worldgen::AirColumns::for_generator_sized(generator_version, world_seed, size);
+    std::sync::Arc::new(move |c| air.known(c).unwrap_or(true))
+}
+
+/// A world's key for a light worker's sky test (`LightIn::World`): generator, seed, size.
+pub fn light_world_key(
+    generator_version: u32,
+    world_seed: u64,
+    size: dwell_protocol::world_size::WorldSize,
+) -> Vec<u8> {
+    let mut k = Vec::with_capacity(16);
+    k.extend(generator_version.to_le_bytes());
+    k.extend(world_seed.to_le_bytes());
+    k.extend(size.radius_scale.to_le_bytes());
+    k
+}
+
+/// [`light_world_key`]'s sky test back (None: not a key this build reads).
+pub fn sky_test_of_key(key: &[u8]) -> Option<dwell_world::light::SkyTest> {
+    let g = u32::from_le_bytes(key.get(0..4)?.try_into().ok()?);
+    let seed = u64::from_le_bytes(key.get(4..12)?.try_into().ok()?);
+    let scale = u32::from_le_bytes(key.get(12..16)?.try_into().ok()?);
+    Some(sky_test_for(
+        g,
+        seed,
+        dwell_protocol::world_size::WorldSize {
+            radius_scale: scale,
+        },
+    ))
+}
+
 pub struct Game<S: Scene> {
     pub player_id: u16,
     /// The server's chunk unloads of the last 30 s (when, chunk, distance from the feet, m): the
@@ -929,6 +967,8 @@ pub struct Game<S: Scene> {
     remote_contacts: dwell_game::sound::RemoteContacts,
     /// The world seed (Welcome), the ground items' scatter's (ADR 0071).
     world_seed: u64,
+    /// The light worker's sky test key (`light_world_key`), once the world is known.
+    light_world_key: Option<Vec<u8>>,
     /// The grids whose coarse surface mesh the scene holds (`grid_bodies.rs`, MOON_WORLD.md §5
     /// M-5), built the first time each is drawn.
     grid_meshes: std::collections::HashSet<u8>,
@@ -1512,6 +1552,7 @@ impl<S: Scene> Game<S> {
             contact_sounds: Default::default(),
             remote_contacts: Default::default(),
             world_seed: 0,
+            light_world_key: None,
             grid_meshes: Default::default(),
             grid_lod: None,
             grid_lod_epoch: 0,
@@ -2710,6 +2751,34 @@ impl<S: Scene> Game<S> {
                 self.pending_player_events.push((due, e));
             }
             _ => {}
+        }
+    }
+
+    /// The flood light from now on worked out by a light worker (owner, 2026-12-01: "Light
+    /// worker"; `dwell_world::light_remote`): its loads, unloads and edits go to it
+    /// ([`Self::take_light_in`]) and its answers come back ([`Self::light_in`]). Before any chunk.
+    pub fn use_light_worker(&mut self) {
+        let store = self.streamer.store_mut();
+        if store.remote_light() {
+            return;
+        }
+        store.enable_remote_light();
+        if let Some(key) = self.light_world_key.clone() {
+            store.send_light(dwell_world::light_remote::LightIn::World(key));
+        }
+    }
+
+    /// The light worker's next batch, if any.
+    pub fn take_light_in(&mut self) -> Option<Vec<u8>> {
+        let batch = self.streamer.store_mut().take_light_in();
+        (!batch.is_empty()).then(|| dwell_world::light_remote::encode_in(&batch))
+    }
+
+    /// The light worker's answer: into the page's light.
+    pub fn light_in(&mut self, bytes: &[u8]) {
+        match dwell_world::light_remote::decode_out(bytes) {
+            Some(out) => self.streamer.store_mut().light_out(out),
+            None => telemetry::count("light.unreadable", 1.0),
         }
     }
 
@@ -4268,10 +4337,15 @@ impl<S: Scene> Game<S> {
         // generator knows it is all air. Under the sea's level, the 512 m core a portal's shaft
         // runs through, that is known at once (never air); between the sea and the peaks a
         // column's sky floor isn't computed here, so those read as open sky, as before.
-        let air =
-            dwell_worldgen::AirColumns::for_generator_sized(generator_version, world_seed, size);
-        let test: dwell_world::light::SkyTest =
-            std::sync::Arc::new(move |c| air.known(c).unwrap_or(true));
+        let test = sky_test_for(generator_version, world_seed, size);
+        // A light worker builds the same test from the world's key.
+        let key = light_world_key(generator_version, world_seed, size);
+        if self.streamer.store().remote_light() {
+            self.streamer
+                .store_mut()
+                .send_light(dwell_world::light_remote::LightIn::World(key.clone()));
+        }
+        self.light_world_key = Some(key);
         // And the portals' shafts see the sky down their length by their data, under the arch
         // over each opening (owner, 2026-11-24: "the structure arches will mostly block the
         // sky/light for the tube").
