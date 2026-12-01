@@ -39,6 +39,12 @@ use dwell_world::{Chunk, ChunkCoord, local_index};
 use crate::clock::Deadline;
 
 const MAX_GENERATED: usize = 256; // full-chunk-mode sections kept for answering
+/// A water-changed section's hold at `level` (steps), from the level-1 hold `base`: the same at
+/// level 2, then doubling, at most 16 times it (level 6 and up: half a minute at a 2 s hold).
+pub fn water_hold_at(base: u64, level: i32) -> u64 {
+    base << (level - 2).clamp(0, 4)
+}
+
 /// Modified sections' generated bases kept (34³ cells each, 78 KB): computing one again is its
 /// downsample only.
 pub const MAX_BASES: usize = 96;
@@ -106,10 +112,19 @@ pub struct LodPropagation {
     /// ahead of the water's (`mark_chunk_settling`), so an edit climbs to the index at a level a
     /// tick while a flood keeps its own sections dirty (the 64-block dam break, 2026-12-01).
     urgent: HashSet<LodCoord>,
+    /// Dirty or in-flight sections the water changed (`mark_chunk_settling`): written, each holds its
+    /// parent in turn, longer the higher ([`water_hold_at`]), so a flood rewriting its level-1
+    /// sections doesn't rewrite every level up to the root as often (the 64-block dam break,
+    /// 2026-12-01: levels 4 to 15 ~10 times a second each).
+    watery: HashSet<LodCoord>,
+    /// The water's hold at level 1 (steps; `mark_chunk_settling`'s).
+    water_hold: u64,
     steps: u64,
     /// Generator runs and kept bases used (diagnostics, tests).
     pub generator_runs: u64,
     pub base_hits: u64,
+    /// Sections written, by level (a measure of the propagation's work).
+    pub written_by_level: [u64; 16],
     /// Jobs run elsewhere (`take_job`, `deliver`), never on the calling thread but to drain.
     remote: bool,
     /// The world's disc and volume: sections outside are never marked.
@@ -204,9 +219,12 @@ impl LodPropagation {
             bases_order: VecDeque::new(),
             hold: HashMap::default(),
             urgent: HashSet::default(),
+            watery: HashSet::default(),
+            water_hold: 0,
             steps: 0,
             generator_runs: 0,
             base_hits: 0,
+            written_by_level: [0; 16],
             remote: false,
             world: dwell_world::WorldBounds::DEFAULT,
         }
@@ -298,15 +316,22 @@ impl LodPropagation {
         if in_world_of(c, &self.world) {
             self.dirty.insert(c);
             self.hold.remove(&c);
+            self.watery.remove(&c);
         }
     }
     /// A chunk's voxels changed by writes that go on changing it (the water's): its section is
     /// computed `hold` steps after the first such change (not again for each), unless something
     /// marks it dirty at once meanwhile.
     pub fn mark_chunk_settling(&mut self, c: ChunkCoord, hold: u64) {
-        let s = parent(lod_of_chunk(c));
+        self.water_hold = hold;
+        self.mark_settling(parent(lod_of_chunk(c)), hold);
+    }
+
+    /// Section `s` changed by the water: computed `hold` steps from now unless already dirty.
+    fn mark_settling(&mut self, s: LodCoord, hold: u64) {
         if in_world_of(s, &self.world) && self.dirty.insert(s) {
             self.hold.insert(s, self.steps + hold);
+            self.watery.insert(s);
         }
     }
     /// Dirty sections held (`mark_chunk_settling`) and not yet due.
@@ -383,11 +408,19 @@ impl LodPropagation {
         );
         self.next_revision += 1;
         self.written.push(d.coord);
+        if let Some(n) = self.written_by_level.get_mut(d.coord.level as usize) {
+            *n += 1;
+        }
+        let watery = self.watery.remove(&d.coord);
         if d.coord.level < MAX_LEVEL {
             let p = parent(d.coord);
-            self.mark_dirty(p);
-            if self.urgent.remove(&d.coord) && self.dirty.contains(&p) {
+            if self.urgent.remove(&d.coord) {
+                self.mark_dirty(p);
                 self.urgent.insert(p);
+            } else if watery {
+                self.mark_settling(p, water_hold_at(self.water_hold, p.level));
+            } else {
+                self.mark_dirty(p);
             }
         } else {
             self.urgent.remove(&d.coord);

@@ -575,6 +575,7 @@ fn measure_the_dam_playgrounds_dam_break() {
         f.server.water().time(),
     );
     let mut total_mesh_ms = 0.0;
+    let mut lod_was = f.server.lod().written_by_level;
     for second in 0..20 {
         let mut ms = Vec::new();
         let (mut bytes, mut mods, mut changes, mut cells) = (0usize, 0usize, 0usize, 0usize);
@@ -653,6 +654,17 @@ fn measure_the_dam_playgrounds_dam_break() {
             .take(5)
             .map(|(n, v)| format!("{n} {v:.0}"))
             .collect();
+        {
+            let w = f.server.lod().written_by_level;
+            let d: Vec<u64> = (0..16).map(|i| w[i] - lod_was[i]).collect();
+            lod_was = w;
+            println!(
+                "s{second:>2}: lod sections written by level {:?}, {} dirty, {} held",
+                &d[1..16],
+                f.server.lod().dirty().len(),
+                f.server.lod().held()
+            );
+        }
         println!(
             "s{second:>2}: client applies the modifications in {client_ms:.0} ms ({client_relit} chunks relit)"
         );
