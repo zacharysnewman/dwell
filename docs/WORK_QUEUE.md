@@ -216,6 +216,19 @@ job worker's. Page over the flood's first 8 s (CPU profile): relighting on the m
 140 m from the dam, past the 3-chunk full detail, so the dam was the LOD's (the server's slow refresh, fix 3); the
 video's player now stands on the rim beside it (400, 578, 253). The dam face still shows ~10 s after its removal at full
 detail with smooth frames: the mesh jobs are saturated (16 in flight, ~22 ms each, the queue growing); traced next.
+Owner (2026-12-01): "So we need to investigate the dam face appearing and implementing fixes 2 and 3?" … "Yes add fix 3
+after it. Continue. No need to wait on my confirmation between these, continue." Order: the dam face lingering at full
+detail, then fix 2, then fix 3, each merged as it lands. Owner should see: the dam gone on screen within a second of
+its removal, the water's step numbers after fix 2, a far view of a flood keeping up after fix 3.
+Dam face traced and fixed 2026-12-01: the dam's chunks were meshed in time, but the LOD section they sit in (it straddles
+the loaded edge, so it draws its own mesh) kept the dam. Two starvations: the server computed the dam's level-1 section at
+once but its parents up to the index level (8) waited behind the flood's sections (lowest level first), and the page asked
+stale sections by level alone, the flood's index updates re-staling the levels above every second, so the level-1
+section by the camera was never asked. Now an edit's chain climbs ahead of the water's (`LodPropagation::urgent`) and the
+page asks the largest on screen first (`LodSystem::ask_order`). The dam's middle is gone in ~1 s (was 12 s and more).
+Tests: `lod_server` `an_edits_sections_climb_to_the_index_ahead_of_a_floods` (red: 41+ ticks), `system` tests
+`a_stale_section_by_the_eye_is_asked_before_far_ones_above_it` (red: the far level-5 first). The streaming report's
+section entries show revision, stale and asked.
 
 ## Cherry-picked next (owner, 2026-11-26)
 

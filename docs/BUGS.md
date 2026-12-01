@@ -24,6 +24,11 @@ streamer's queue, not the workers' queue the jobs already sit in). (Chunks by th
 (`chunk_stream::WATER_JOBS_SHARE`). Tests: `pool` `an_urgent_chunk_mesh_starts_before_the_meshes_waiting` (red: started
 behind them), `chunk_stream` `the_water_takes_at_most_half_the_mesh_jobs_and_a_block_change_is_urgent` (red: 4 of 4).
 
+2026-12-01: the slab still seen after the job-pool fixes was the LOD's: the section holding it straddles the loaded edge
+and draws its own mesh, which waited on two starved queues (the server's propagation up to the index level behind the
+flood's sections; the page's asks by level alone). Both fixed (an edit's chain first; asks by size on screen); the dam's
+middle now goes in ~1 s.
+
 ### 248. Water can't run under water: the aqueduct's steep branch stops at its trough (2026-11-30)
 
 The owner's aqueduct river (`dam_playground_aqueduct.json`, 2026-11-30): the steep branch "goes under the other". It

@@ -2559,3 +2559,28 @@ dwell_world::both_faces!(
         big_world_draws_the_near_ring(f, "10x");
     }
 );
+
+#[test]
+fn a_stale_section_by_the_eye_is_asked_before_far_ones_above_it() {
+    // face-a-only: the request queue's order, face-independent.
+    // The 64-block dam break (2026-12-01): its level-1 section by the camera, stale after the dam's
+    // removal, waited behind the flood's higher sections re-staled by every index update (asked by
+    // level alone), and a slab of the dam stood for 10 s and more. Red before: the far level-5
+    // section first.
+    let mut r = Requests::new();
+    r.run(1);
+    let eye = [100.0, 30.0, 100.0];
+    let near = section_at(1, [110.0, 30.0, 110.0]);
+    let far = section_at(5, [3000.0, 30.0, 3000.0]);
+    let (n, f) = (r.lod.node(near, true), r.lod.node(far, true));
+    r.lod.position = eye;
+    let mut due = vec![f, n];
+    r.lod.ask_order(&mut due);
+    assert_eq!(due, vec![n, f], "the near section first");
+    // A section holding the eye still goes before its children (top down on the path).
+    let holding = section_at(6, eye);
+    let h = r.lod.node(holding, true);
+    let mut due = vec![n, h];
+    r.lod.ask_order(&mut due);
+    assert_eq!(due[0], h);
+}

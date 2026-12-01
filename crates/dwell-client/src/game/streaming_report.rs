@@ -98,6 +98,9 @@ impl<S: Scene> Game<S> {
                             "forced": l.forced,
                             "showsNothing": l.shows_nothing,
                             "stoppedAt": l.stopped_at,
+                            "revision": l.revision,
+                            "stale": l.stale,
+                            "asked": l.asked,
                         });
                     }
                     if !full && in_volume {
