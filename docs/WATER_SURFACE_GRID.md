@@ -464,8 +464,9 @@ drawn, so nothing is drawn where it falls. The owner's answers:
 - **Sound:** a rushing sound from each fall, louder with more flow and nearer, from the sounds data.
 
 Design (to confirm in building): a **fall** is a face between two columns where water flows (the current
-at the high column points across it, over `minFlow`) and the far side's surface (its water, or its floor
-if dry) lies more than `minDropM` below the near side's level, with the cell over the far side open. Falls
+at the high column points across it, over `minFlow`) and the far side's water (a fall lands in water or a
+flooded block, never on dry ground: since 2026-12-01, owner, a flood's front spilling over land was a crowd of moving
+waterfalls) lies more than `minDropM` below the near side's level, with the cell over the far side open. Falls
 are found from what both server and clients already have (the world's water cells and the current
 table, `VoxelWorld::currents`), by one shared function in `dwell-world`, so the server's physics and the
 client's prediction and drawing agree with no new message: the lip (the near level at the face), the

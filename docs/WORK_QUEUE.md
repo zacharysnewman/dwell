@@ -261,6 +261,15 @@ covers it (box tools, drag-building, the player's blueprint placements; not NPC 
 adventure "16 m". Copy's size (32 a side) → "Yes, 256 like the rest". Owner should see: in adventure a box or a drag
 line refused past 16 m; in creative 256 m as before; a 100-wide build copied and pasted in one go.
 
+Owner (2026-12-01): "Can disable waterfall effects? They're loud and kinda ugly on flowing water." Asked (the Waterfalls
+setting already hides their look, not their sound): "No I'm referring to something like a dam break. Where the front of
+the flowing water is a bunch of moving waterfalls." The flood front's steps are found as falls (sheets, foam, spray and
+each one's roar). Owner should see: a dam break's advancing front without a crowd of moving waterfalls and their noise.
+Asked how (must land in water; must stay put; bigger drops; fade in) → "Must land in water".
+Built 2026-12-01: a fall needs water (or a flooded block) under it (`dwell_world::falls`); water spilling onto dry ground
+is none, so a dam break's front draws and sounds no falls until pools form. Shared by the server's push and the
+page's look and sound. Test: `falls` `water_running_off_a_ledge_onto_dry_ground_is_no_fall` (red: a fall onto dry ground).
+
 ## Cherry-picked next (owner, 2026-11-26)
 
 "We're going to cherry pick since we're low on tokens. Add the door and ladder recipes. Character painting. Inventory

@@ -15,10 +15,20 @@ struct Scene {
 }
 
 impl Scene {
+    /// [`Self::ledge_dry`] with a pool beyond, one row of water (level 0.5 m): where it lands.
+    fn ledge(f: FaceFrame, width: i32, c: [f32; 2]) -> Self {
+        let mut s = Self::ledge_dry(f, width, c);
+        for x in 4..12 {
+            for z in 0..width {
+                s.set(x, 0, z, M.water);
+            }
+        }
+        s
+    }
     /// Stone up to row −1, air above; a ledge (x ≤ 3) of stone to row 5, its water rows 6..=7
     /// (level 4 m above `BASE`'s row), its current `c` (m/s along x, z) for z 0..=`width − 1`;
-    /// its water walled at z −1 and z `width`. The ground beyond (x ≥ 4) at row 0's floor (0 m).
-    fn ledge(f: FaceFrame, width: i32, c: [f32; 2]) -> Self {
+    /// its water walled at z −1 and z `width`. The ground beyond (x ≥ 4) dry at row 0's floor (0 m).
+    fn ledge_dry(f: FaceFrame, width: i32, c: [f32; 2]) -> Self {
         let mut s = Self {
             w: VoxelWorld::new(empty_generator(), None),
             f,
@@ -90,7 +100,11 @@ crate::both_faces!(
             "lip {}",
             fall.lip - base
         );
-        assert!((fall.land - base).abs() < 1e-9, "land {}", fall.land - base);
+        assert!(
+            (fall.land - base - 0.5).abs() < 1e-9,
+            "land {}",
+            fall.land - base
+        );
         // the flow per metre: the depth (the ledge's water, 1 m) × the current over the lip
         assert!((fall.flow - 0.6).abs() < 1e-6, "flow {}", fall.flow);
         assert!((fall.discharge() - 1.8).abs() < 1e-5);
@@ -207,5 +221,34 @@ crate::both_faces!(
         assert!(pushed > 10, "{pushed} in the sheet");
         // Each column read once per height, not once per body (480 bodies × 49 columns each).
         assert!(memo.scanned() <= 700, "{} columns scanned", memo.scanned());
+    }
+);
+
+crate::both_faces!(
+    fn water_running_off_a_ledge_onto_dry_ground_is_no_fall(f: FaceFrame) {
+        // Owner, 2026-12-01: "something like a dam break. Where the front of the flowing water is
+        // a bunch of moving waterfalls" → a fall lands in water ("Must land in water"): a flood's
+        // front spilling over dry ground is not one, and the same ledge over a pool is. Red
+        // before: a fall onto the dry ground.
+        assert!(
+            Scene::ledge_dry(f, 3, [0.6, 0.0]).falls().is_empty(),
+            "onto dry ground"
+        );
+        assert_eq!(
+            Scene::ledge(f, 3, [0.6, 0.0]).falls().len(),
+            1,
+            "into a pool"
+        );
+        // Into flooded ramps (water in a slope's open part): water below.
+        let mut s = Scene::ledge_dry(f, 3, [0.6, 0.0]);
+        let ramp = dwell_blocks::require(
+            "dwell:sand_ramp[facing=east,flooded=true,half=bottom,shape=ramp]",
+        );
+        for x in 4..12 {
+            for z in 0..3 {
+                s.set(x, 0, z, ramp);
+            }
+        }
+        assert_eq!(s.falls().len(), 1, "into flooded ramps");
     }
 );
