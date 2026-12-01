@@ -269,6 +269,16 @@ Asked how (must land in water; must stay put; bigger drops; fade in) → "Must l
 Built 2026-12-01: a fall needs water (or a flooded block) under it (`dwell_world::falls`); water spilling onto dry ground
 is none, so a dam break's front draws and sounds no falls until pools form. Shared by the server's push and the
 page's look and sound. Test: `falls` `water_running_off_a_ledge_onto_dry_ground_is_no_fall` (red: a fall onto dry ground).
+Owner (2026-12-01): "You had an option where they only show after the water is stable (or stably dropping) or
+something like that? There's also gaps between columns visually where you can see inside the water when vertically
+displaced. So with any water vertical displacement motion, there's gaps. Can you reiterate what I mean?" Restated (to
+confirm): (1) the "must stay put" option, a fall shown and heard only once it has stood in place a while; (2) BUGS.md
+#251, the water's steps between columns at different heights left open. Owner should see: moving water with no slits
+into it.
+Confirmed: "Yes, that's it" (#251; a close-up of a dam break shows the bed through slits all over the moving water,
+not only at chunk seams). Asked to add "must stay put" to the falls → "Yes, 2 s": a fall's look and sound only once it
+has stood 2 s in place (the server's push stays at once, so the prediction agrees).
+#251 mostly fixed 2026-12-01 (see BUGS.md): the gaps all over a moving flood's surface closed; a few remain at the banks.
 
 ## Cherry-picked next (owner, 2026-11-26)
 

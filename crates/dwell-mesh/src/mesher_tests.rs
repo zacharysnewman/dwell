@@ -4092,3 +4092,218 @@ fn flooded_ramps_in_the_apron_mesh_without_reading_past_it() {
     let m = mesh(&cells, false);
     assert!(!m.transparent.positions.is_empty(), "the water is drawn");
 }
+
+/// Sightlines through the water to its bed: rays from above (seeded, tilted up to ~35°) that reach
+/// the floor plane `floor_y` (cells) inside `area` (x, z from..to) without crossing any water face.
+/// Over water standing on every column a closed surface leaves none; each one is a slit seen into
+/// the water (BUGS.md #251).
+fn water_sightlines(m: &ChunkMeshes, floor_y: f64, area: [f64; 2], rays: usize) -> Vec<[f64; 6]> {
+    let t = &m.transparent;
+    let tris: Vec<[[f64; 3]; 3]> = t
+        .indices
+        .chunks_exact(3)
+        .map(|tri| [0, 1, 2].map(|k| vertex(&t.positions, tri[k])))
+        .collect();
+    let mut by_column: std::collections::HashMap<[i64; 2], Vec<usize>> =
+        std::collections::HashMap::new();
+    for (n, tri) in tris.iter().enumerate() {
+        let lo = [0, 2].map(|k| tri.iter().map(|p| p[k]).fold(f64::MAX, f64::min).floor() as i64);
+        let hi = [0, 2].map(|k| tri.iter().map(|p| p[k]).fold(f64::MIN, f64::max).floor() as i64);
+        for x in lo[0]..=hi[0] {
+            for z in lo[1]..=hi[1] {
+                by_column.entry([x, z]).or_default().push(n);
+            }
+        }
+    }
+    let hits = |o: [f64; 3], d: [f64; 3], tmax: f64, n: usize| -> bool {
+        // Möller–Trumbore
+        let [a, b, c] = tris[n];
+        let e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        let e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        let pv = [
+            d[1] * e2[2] - d[2] * e2[1],
+            d[2] * e2[0] - d[0] * e2[2],
+            d[0] * e2[1] - d[1] * e2[0],
+        ];
+        let det = e1[0] * pv[0] + e1[1] * pv[1] + e1[2] * pv[2];
+        if det.abs() < 1e-12 {
+            return false;
+        }
+        let tv = [o[0] - a[0], o[1] - a[1], o[2] - a[2]];
+        let u = (tv[0] * pv[0] + tv[1] * pv[1] + tv[2] * pv[2]) / det;
+        if !(-1e-9..=1.0 + 1e-9).contains(&u) {
+            return false;
+        }
+        let qv = [
+            tv[1] * e1[2] - tv[2] * e1[1],
+            tv[2] * e1[0] - tv[0] * e1[2],
+            tv[0] * e1[1] - tv[1] * e1[0],
+        ];
+        let v = (d[0] * qv[0] + d[1] * qv[1] + d[2] * qv[2]) / det;
+        if v < -1e-9 || u + v > 1.0 + 1e-9 {
+            return false;
+        }
+        let tt = (e2[0] * qv[0] + e2[1] * qv[1] + e2[2] * qv[2]) / det;
+        tt > 1e-9 && tt < tmax
+    };
+    let mut seed = 99u32;
+    let mut rnd = || {
+        seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+        f64::from(seed >> 8) / f64::from(1u32 << 24)
+    };
+    let mut through = Vec::new();
+    for _ in 0..rays {
+        // where it lands on the bed, and the way it comes from
+        let land = [
+            area[0] + (area[1] - area[0]) * rnd(),
+            floor_y,
+            area[0] + (area[1] - area[0]) * rnd(),
+        ];
+        let (yaw, tilt) = (std::f64::consts::TAU * rnd(), 0.7 * rnd());
+        let back = [tilt.sin() * yaw.cos(), tilt.cos(), tilt.sin() * yaw.sin()];
+        let o = [0, 1, 2].map(|k| land[k] + back[k] * 20.0);
+        let d = back.map(|v| -v);
+        let tmax = 20.0 - 1e-6;
+        let (x0, x1) = (
+            o[0].min(land[0]).floor() as i64,
+            o[0].max(land[0]).floor() as i64,
+        );
+        let (z0, z1) = (
+            o[2].min(land[2]).floor() as i64,
+            o[2].max(land[2]).floor() as i64,
+        );
+        let mut seen = std::collections::HashSet::new();
+        let mut crossed = false;
+        'cols: for x in x0..=x1 {
+            for z in z0..=z1 {
+                for &n in by_column.get(&[x, z]).map_or(&[][..], |v| &v[..]) {
+                    if seen.insert(n) && hits(o, d, tmax, n) {
+                        crossed = true;
+                        break 'cols;
+                    }
+                }
+            }
+        }
+        if !crossed {
+            through.push([o[0], o[1], o[2], land[0], land[1], land[2]]);
+        }
+    }
+    through
+}
+
+#[test]
+fn moving_water_at_many_heights_is_closed_between_its_columns() {
+    // face-a-only: the mesher's water faces, in the chunk's local cells.
+    // BUGS.md #251 (owner, 2026-12-01): "gaps between columns visually where you can see inside the
+    // water when vertically displaced ... with any water vertical displacement motion, there's
+    // gaps". Columns of one water at many heights (a dam break's flood), each its own level in
+    // eighths over a stone floor: the water's surface must close between them, seen from above at
+    // any angle. Red before: 239 of 20000 sightlines reached the bed (seed 7); the step cells'
+    // slopes left wedges and bands open beside lower water and beside each other.
+    let water = water();
+    for first in [7u32, 11, 23] {
+        let mut cells = Vec::new();
+        let mut seed = first;
+        for x in 2..30 {
+            for z in 2..30 {
+                cells.push((x, 0, z, stone()));
+                seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+                // a level from 1 to 6 cells over the floor, in eighths
+                let eighths = 8 + (seed >> 16) % 40;
+                let (full, part) = ((eighths / 8) as i32, eighths % 8);
+                for y in 1..=full {
+                    cells.push((x, y, z, water));
+                }
+                if part > 0 {
+                    cells.push((
+                        x,
+                        full + 1,
+                        z,
+                        dwell_blocks::liquid_at_fill(water, f64::from(part) / 8.0),
+                    ));
+                }
+            }
+        }
+        let m = mesh(&cells, false);
+        let through = water_sightlines(&m, 1.0, [3.0, 29.0], 20_000);
+        assert!(
+            through.is_empty(),
+            "seed {first}: {} of 20000 sightlines reach the bed through the water's surface, e.g. landing at {:?}",
+            through.len(),
+            through
+                .iter()
+                .take(6)
+                .map(|r| [r[3], r[5]])
+                .collect::<Vec<_>>()
+        );
+    }
+}
+
+#[test]
+#[ignore = "a probe: which pairs of water column heights leave holes"]
+fn probe_water_holes_by_pair() {
+    let water = water();
+    let column = |cells: &mut Vec<(i32, i32, i32, StateId)>, x: i32, z: i32, eighths: u32| {
+        let (full, part) = ((eighths / 8) as i32, eighths % 8);
+        for y in 1..=full {
+            cells.push((x, y, z, water));
+        }
+        if part > 0 {
+            cells.push((
+                x,
+                full + 1,
+                z,
+                dwell_blocks::liquid_at_fill(water, f64::from(part) / 8.0),
+            ));
+        }
+    };
+    let mut seed = 1u32;
+    let mut found = 0;
+    for _ in 0..4000 {
+        let mut lv = [[0u32; 3]; 3];
+        for row in lv.iter_mut() {
+            for v in row.iter_mut() {
+                seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+                *v = 8 + 4 * ((seed >> 16) % 8);
+            }
+        }
+        let mut cells = Vec::new();
+        for x in 8..11 {
+            for z in 8..11 {
+                cells.push((x, 0, z, stone()));
+                column(&mut cells, x, z, lv[(x - 8) as usize][(z - 8) as usize]);
+            }
+        }
+        let holes = water_sightlines(&mesh(&cells, false), 1.0, [8.05, 10.95], 3000);
+        if !holes.is_empty() {
+            eprintln!(
+                "PATCH {lv:?} sightlines {} first landing {:?}",
+                holes.len(),
+                [holes[0][3], holes[0][5]]
+            );
+            let r = holes[0];
+            let (o, l) = ([r[0], r[1], r[2]], [r[3], r[4], r[5]]);
+            for k in 8..=11 {
+                for (axis, name) in [(0usize, "x"), (2usize, "z")] {
+                    let kk = f64::from(k);
+                    let tt = (kk - o[axis]) / (l[axis] - o[axis]);
+                    if (0.0..=1.0).contains(&tt) {
+                        let p: Vec<f64> = (0..3).map(|i| o[i] + (l[i] - o[i]) * tt).collect();
+                        if p[1] < 6.0 {
+                            eprintln!(
+                                "  crosses {name}={k} at {:?}",
+                                p.iter()
+                                    .map(|v| (v * 1000.0).round() / 1000.0)
+                                    .collect::<Vec<_>>()
+                            );
+                        }
+                    }
+                }
+            }
+            found += 1;
+            if found > 6 {
+                break;
+            }
+        }
+    }
+}
