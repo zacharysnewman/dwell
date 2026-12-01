@@ -189,6 +189,32 @@ fn floor_at(world: &Cells, f: FaceFrame, x: i32, z: i32, at: f64) -> Option<f32>
     }
 }
 
+/// How many threads share `n` awake chunks' work (CPU step 4): natively up to the cores less one
+/// (the server's tick has one), at least `PER_THREAD` chunks each, or `most` if set (a test: a
+/// chunk each at least); one in the browser's module.
+fn threads_for(n: usize, most: usize) -> usize {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = (n, most);
+        1
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        const PER_THREAD: usize = 12;
+        static CORES: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+        let cores = *CORES.get_or_init(|| {
+            std::thread::available_parallelism()
+                .map_or(1, |n| n.get().saturating_sub(1).clamp(1, 8))
+        });
+        // a set cap (a test) shares even a few chunks; otherwise each thread takes enough
+        if most == 0 {
+            cores.min(n / PER_THREAD).max(1)
+        } else {
+            most.min(n).max(1)
+        }
+    }
+}
+
 /// The face law across a face from column a to b: the next discharge (m²/s, + from a to b).
 #[allow(clippy::too_many_arguments)]
 #[inline]
@@ -444,6 +470,10 @@ pub struct Step {
 pub struct Water {
     /// Its settings (`Settings::default()`: the data's).
     cfg: Settings,
+    /// The law's faces for each awake chunk this substep (`law_awake`), kept between substeps.
+    law_out: Vec<law::Faces>,
+    /// The most threads the law may share its chunks among (0: as the machine has cores).
+    max_threads: usize,
     chunks: Vec<Box<Chunk>>,
     index: HashMap<(FaceFrame, i32, i32), u32>,
     /// Cells edits changed since the last tick.
@@ -1400,7 +1430,7 @@ impl Water {
                     .iter()
                     .all(|&n| n == NONE || !w.chunks[n as usize].rest_moving)
         };
-        let (mut halo, mut faces) = (Box::new(law::Halo::new()), Box::new(law::Faces::new()));
+        let mut awake = Vec::new();
         for c in 0..self.chunks.len() {
             let a = self.chunks[c].active;
             if a == 0 || skips(self, c) {
@@ -1411,7 +1441,7 @@ impl Water {
             }
             // an awake chunk: every face at once, eight to a vector (`law`)
             if a & 1 != 0 {
-                self.law_chunk(c, rest, dt, &mut halo, &mut faces);
+                awake.push(c);
                 continue;
             }
             for l in 0..CA {
@@ -1434,6 +1464,7 @@ impl Water {
                 }
             }
         }
+        self.law_awake(&awake, rest, dt);
         // the outflow limiter, for awake free columns
         for c in 0..self.chunks.len() {
             if self.chunks[c].active & 1 == 0 || skips(self, c) {
@@ -1482,7 +1513,7 @@ impl Water {
     }
 
     /// One face's law, one face at a time (a sleeping chunk's faces toward an awake one; an awake
-    /// chunk's go eight at a time by `law_chunk`): the face of column (c, l) toward `d` (E or S)
+    /// chunk's go eight at a time by `law_awake`): the face of column (c, l) toward `d` (E or S)
     /// in one layer, as (its flow, the river's carried flow, its slosh clock).
     fn face_at(
         &self,
@@ -1553,29 +1584,52 @@ impl Water {
         (nq, np, if before * nq < 0.0 { 0.0 } else { t + dt })
     }
 
-    /// The face law over every face of awake chunk `c` in one layer, by `law::faces`: its halo
-    /// gathered (its columns and one round it from its neighbours, as `step_col` finds them), the
-    /// faces computed eight at a time, then written with the river's carried flow.
-    fn law_chunk(
-        &mut self,
-        c: usize,
-        rest: bool,
-        dt: f32,
-        h: &mut law::Halo,
-        out: &mut law::Faces,
-    ) {
-        self.law_faces(c, rest, dt, h, out);
-        let k = &mut self.chunks[c];
-        let k = if rest { &mut k.r } else { &mut k.w };
-        k.nqx = out.nqx;
-        k.nqz = out.nqz;
-        k.tqx = out.tqx;
-        k.tqz = out.tqz;
-        k.npx = out.npx;
-        k.npz = out.npz;
+    /// The face law over every face of the awake chunks `awake` in one layer, by `law::faces`:
+    /// each chunk's halo gathered (its columns and one round it from its neighbours, as `step_col`
+    /// finds them), its faces computed eight at a time, then all written with the river's carried
+    /// flow. Natively the chunks are shared among threads (CPU step 4): each reads the layer and
+    /// fills its own chunks' faces, and the faces are written after.
+    fn law_awake(&mut self, awake: &[usize], rest: bool, dt: f32) {
+        let mut outs = std::mem::take(&mut self.law_out);
+        if outs.len() < awake.len() {
+            outs.resize_with(awake.len(), law::Faces::new);
+        }
+        {
+            let me = &*self;
+            let work = |cs: &[usize], os: &mut [law::Faces]| {
+                let mut h = Box::new(law::Halo::new());
+                for (&c, o) in cs.iter().zip(os) {
+                    me.law_faces(c, rest, dt, &mut h, o);
+                }
+            };
+            let outs = &mut outs[..awake.len()];
+            let threads = threads_for(awake.len(), self.max_threads);
+            if threads <= 1 {
+                work(awake, outs);
+            } else {
+                let per = awake.len().div_ceil(threads);
+                let work = &work;
+                std::thread::scope(|s| {
+                    for (cs, os) in awake.chunks(per).zip(outs.chunks_mut(per)) {
+                        s.spawn(move || work(cs, os));
+                    }
+                });
+            }
+        }
+        for (&c, o) in awake.iter().zip(&outs) {
+            let k = &mut self.chunks[c];
+            let k = if rest { &mut k.r } else { &mut k.w };
+            k.nqx = o.nqx;
+            k.nqz = o.nqz;
+            k.tqx = o.tqx;
+            k.tqz = o.tqz;
+            k.npx = o.npx;
+            k.npz = o.npz;
+        }
+        self.law_out = outs;
     }
 
-    /// [`Self::law_chunk`]'s faces, not written.
+    /// One awake chunk's faces for [`Self::law_awake`], not written.
     fn law_faces(&self, c: usize, rest: bool, dt: f32, h: &mut law::Halo, out: &mut law::Faces) {
         self.halo(c, rest, h);
         let k = lay(&self.chunks[c], rest);

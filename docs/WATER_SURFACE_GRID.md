@@ -538,6 +538,16 @@ Newton iteration, within 1e-6 of `f32::cbrt`); a vector with no wet face returns
 runs where a face sloshes. A test runs every face of a flooding lake over four chunks both ways and compares them.
 At the 64-block dam's peak the law went from ~136 to ~54 ms a second and the rest's law from ~30 to ~17.
 
+## 2f‴. The law shared among threads (CPU step 4, 2026-12-01)
+
+Natively (the desktop server, a dedicated server) the awake chunks' law is shared among threads: the cores less one, at
+least 12 chunks a thread, spawned with `std::thread::scope` each layer's substep. Each thread reads the layer as it was
+and fills its own chunks' faces (`law::Faces`, kept between substeps); they are written after, so the water moves bit
+for bit as on one thread (`the_law_shared_among_threads_moves_the_water_exactly_as_one_thread_does`). The browser's
+module (the page's local world) runs it on one thread: WebAssembly threads would need shared memory and a
+cross-origin-isolated page. At the 64-block dam's peak (an M1, 4 performance cores) the law went from ~54 to ~33 ms
+a second; the water's whole step barely moved (~260 ms), the settle, balance and drawing being one thread still.
+
 ## 2g. Springs and sinks (built, 2026-11-30)
 
 Owner, 2026-11-30, for the aqueduct river: "A real spring", scene data only. `Water::set_sources(Vec<Source>)`

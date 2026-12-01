@@ -3835,6 +3835,11 @@ in 0.48.2.
   the server's thread longer than a tick (BUGS.md #33); past the budget the rest of the tick's water
   time is lost, its clock with it (the calm windows count only the time simulated, so slowed water
   isn't taken for calm). On its own thread (G5, below) the time not run is owed instead.
+- **The law's speed** (2026-12-01, WATER_SURFACE_GRID.md §2f″): an awake chunk's faces are computed
+  eight at a time (SIMD, `wide`'s `f32x8`: NEON, SSE/AVX, simd128) from a halo of its columns and one
+  round it; natively the awake chunks are shared among threads (the cores less one, at least 12 chunks a
+  thread; `std::thread::scope` each substep), each filling its own chunks' faces, written after, so the
+  water moves bit for bit as on one thread. The browser's module runs it on one thread.
 - **The slosh's drag** (BUGS.md #41b): deep still water's slosh, which Manning's friction on a speed
   barely damps, kept a stirred reservoir past the sleep band for ever. A face whose flow reversed within
   `sloshWindowS` (120 water s; per face, not saved) is pulled toward still with a time of `sloshDampS`
