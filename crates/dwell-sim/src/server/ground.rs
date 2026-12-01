@@ -20,7 +20,7 @@ impl Server {
         cell: [i32; 3],
         instead: Option<([i32; 3], StateId)>,
     ) -> Option<Placed> {
-        if self.ground.cells.contains(&cell) {
+        if self.ground.cells().contains(&cell) {
             return None;
         }
         // The rules' cheap tests first, as they stand now (the item's cell open, flat ground under
@@ -96,7 +96,7 @@ impl Server {
             return;
         };
         s.ground_hello = true;
-        let mut all: Vec<[i32; 3]> = self.ground.cells.iter().copied().collect();
+        let mut all: Vec<[i32; 3]> = self.ground.cells().iter().copied().collect();
         all.sort_unstable();
         // At least one message (empty when none are gone): the client's sign the server keeps them.
         let parts: Vec<Vec<[i32; 3]>> = if all.is_empty() {
@@ -139,7 +139,7 @@ impl Server {
         }
         let s = self.sessions.get_mut(&id).expect("session");
         s.swung(true, dwell_protocol::SwingKind::Plain);
-        self.ground.cells.insert(cell);
+        self.ground.insert(cell);
         self.broadcast_ground_gone(vec![cell]);
         if self.uses_items() {
             self.loose
@@ -170,7 +170,7 @@ impl Server {
             let Some(it) = self.ground_item(above, Some((cell, was))) else {
                 continue;
             };
-            self.ground.cells.insert(above);
+            self.ground.insert(above);
             gone.push(above);
             if self.uses_items()
                 && let Some(k) = Rules::shipped().kind(it.kind)

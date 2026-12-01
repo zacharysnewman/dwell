@@ -10,7 +10,7 @@
 //! Face-local throughout: a cell's ground is the cell under it on its face, its canopy above, and
 //! the roll hashes the face-local cell, so face B's items are face A's mirror image.
 
-use crate::hash::HashSet;
+use crate::hash::{HashMap, HashSet};
 use crate::{CHUNK_SIZE, ChunkCoord, FaceFrame, m_of_row};
 use dwell_blocks::{StateId, VoxelShape, find_block, try_info};
 
@@ -430,10 +430,21 @@ fn unit(h: u64) -> f64 {
 
 /// The ground items picked up (or knocked loose), by world cell: the scatter's tombstones, saved
 /// with the world (one record; ADR 0071).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default)]
 pub struct GroundGone {
-    pub cells: HashSet<[i32; 3]>,
+    cells: HashSet<[i32; 3]>,
+    /// The same cells by chunk (chunk-local, sorted when asked): a mesh job's are looked up, not
+    /// searched for among every chunk's (a flood knocks tens of thousands loose).
+    by_chunk: HashMap<[i32; 3], Vec<[i32; 3]>>,
 }
+
+impl PartialEq for GroundGone {
+    fn eq(&self, other: &Self) -> bool {
+        self.cells == other.cells
+    }
+}
+
+impl Eq for GroundGone {}
 
 const GONE_VERSION: u8 = 1;
 
@@ -463,26 +474,37 @@ impl GroundGone {
         if body.len() != n * 12 {
             return None;
         }
-        let cells = body
-            .chunks_exact(12)
-            .map(|c| {
-                std::array::from_fn(|k| {
-                    i32::from_le_bytes(c[4 * k..4 * k + 4].try_into().expect("4 bytes"))
-                })
-            })
-            .collect();
-        Some(Self { cells })
+        let mut gone = Self::default();
+        for c in body.chunks_exact(12) {
+            gone.insert(std::array::from_fn(|k| {
+                i32::from_le_bytes(c[4 * k..4 * k + 4].try_into().expect("4 bytes"))
+            }));
+        }
+        Some(gone)
+    }
+
+    /// Marks a cell's item gone; whether it was there till now.
+    pub fn insert(&mut self, c: [i32; 3]) -> bool {
+        if !self.cells.insert(c) {
+            return false;
+        }
+        let k = c.map(|v| v.div_euclid(CHUNK_SIZE));
+        let o = k.map(|v| v * CHUNK_SIZE);
+        self.by_chunk
+            .entry(k)
+            .or_default()
+            .push([c[0] - o[0], c[1] - o[1], c[2] - o[2]]);
+        true
+    }
+
+    /// Every gone cell (world).
+    pub fn cells(&self) -> &HashSet<[i32; 3]> {
+        &self.cells
     }
 
     /// The gone cells in chunk `c`, chunk-local (a mesh job's).
     pub fn in_chunk(&self, c: [i32; 3]) -> Vec<[i32; 3]> {
-        let o = c.map(|v| v * CHUNK_SIZE);
-        let mut out: Vec<[i32; 3]> = self
-            .cells
-            .iter()
-            .filter(|w| (0..3).all(|k| w[k].div_euclid(CHUNK_SIZE) == c[k]))
-            .map(|w| [w[0] - o[0], w[1] - o[1], w[2] - o[2]])
-            .collect();
+        let mut out = self.by_chunk.get(&c).cloned().unwrap_or_default();
         out.sort_unstable();
         out
     }

@@ -192,6 +192,18 @@ on one thread. The law ~54 → ~33 ms a second at the peak; the water's whole st
 and drawing still one thread; spawning each substep costs). The page's local world (the desktop app too) can't use
 native threads. Test: `the_law_shared_among_threads_moves_the_water_exactly_as_one_thread_does` (a swapped write-back
 fails it).
+Owner (2026-12-01): "Let's do fixes 1 and 2 for now. Is 3 water related or is it other terrain-only chunk related? Is
+the page side fix, fix 1?" Fix 1: the page's handling of the water's writes off its main thread (mostly the relighting,
+`mod.streamer`); fix 2: a kept thread pool, and the balance, settle and drawing eight at a time and shared among
+threads. Fix 3 (later): the server's LOD re-summarising the sections the water's writes change (~100 ms a second in a
+flood, ~0 without one). Owner should see: the dam gone on screen at once and the page smooth through the flood in a
+real-time recording; the water's whole step's numbers after fix 2.
+Fix 1 part 1 built 2026-12-01: a CPU profile of the page over the flood's first 8 s (`client/`, a CDP sampling profile)
+found 1.6 s in `GroundGone::in_chunk` (each chunk meshed searched every ground item the flood knocked loose for its
+own; now kept by chunk: 1.6 s → ~0), ~2.5 s relighting the water's writes (`LightMap::run_from`; a modification's chunks
+now relit together, which barely helps: ~80 ms a second natively at the flood's start, ~4× that in the page) and
+~1.5 s in the page's LOD (`LodSystem`). Test: `ground` `a_chunks_gone_ground_items_are_found_without_looking_at_every_chunks`
+(red: 240 ms; green ~1 ms). The light off the main thread is the owner's call (asked).
 
 ## Cherry-picked next (owner, 2026-11-26)
 

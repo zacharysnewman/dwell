@@ -322,8 +322,8 @@ crate::both_faces!(
 fn the_gone_set_round_trips_and_a_newer_record_is_not_read() {
     // both-faces: a byte format, no face.
     let mut g = GroundGone::default();
-    g.cells.insert([1, -2, 3]);
-    g.cells.insert([40, 500, -7]);
+    g.insert([1, -2, 3]);
+    g.insert([40, 500, -7]);
     let b = g.to_bytes();
     assert_eq!(GroundGone::from_bytes(&b), Some(g.clone()));
     let mut newer = b.clone();
@@ -453,4 +453,28 @@ fn a_chunks_density_eases_between_its_corners() {
     assert_eq!(d.at(9, [0, 0, 0]), 1.0);
     assert!(!d.is_uniform());
     assert!(GroundDensity::default().is_uniform());
+}
+
+#[test]
+fn a_chunks_gone_ground_items_are_found_without_looking_at_every_chunks() {
+    // face-a-only: bookkeeping of cells, no up.
+    // The 64-block dam break (2026-12-01): a flood knocks loose tens of thousands of ground items,
+    // and each chunk meshed looked for its own through all of them (`in_chunk`: 1.6 s of the
+    // page's first 8 s of the flood). 100,000 gone cells over 1,000 chunks, each chunk asked once:
+    // red before (a scan per chunk, ~10⁸ cell checks), green with them kept by chunk.
+    let mut g = GroundGone::default();
+    for i in 0..100_000i32 {
+        let (cx, cz) = (i % 40, (i / 40) % 25);
+        g.insert([cx * 32 + i % 31, 600 + i % 7, cz * 32 + (i / 1000) % 31]);
+    }
+    let t = std::time::Instant::now();
+    let mut found = 0;
+    for cx in 0..40 {
+        for cz in 0..25 {
+            found += g.in_chunk([cx, 18, cz]).len();
+        }
+    }
+    let ms = t.elapsed().as_secs_f64() * 1000.0;
+    assert_eq!(found, g.cells().len(), "every gone cell found in its chunk");
+    assert!(ms < 100.0, "1,000 chunks' gone cells took {ms:.0} ms");
 }

@@ -5439,7 +5439,7 @@ impl<S: Scene> Game<S> {
         which: impl Fn(&dwell_world::ground::GroundKind) -> Option<&'static str>,
     ) -> Option<(dwell_world::ground::Placed, SoundKind)> {
         let (seed, gone) = self.streamer.ground()?;
-        if gone.cells.contains(&cell) {
+        if gone.cells().contains(&cell) {
             return None;
         }
         let world = self.streamer.store();
@@ -7536,7 +7536,7 @@ impl<S: Scene> Game<S> {
             eye,
             dir,
             f64::from(players::REACH_DISTANCE),
-            &gone.cells,
+            gone.cells(),
         )
     }
 

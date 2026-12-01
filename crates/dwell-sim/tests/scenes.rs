@@ -537,6 +537,35 @@ fn measure_the_dam_playgrounds_dam_break() {
         f.server.step();
         f.take_all();
     }
+    // A client's copy of the world near the dam, lit as a page's is (`enable_light`): the
+    // water's modifications are applied to it as the page's chunk streamer does (`edit_chunk`,
+    // then `light_changed`), and timed (the page's `mod.streamer`).
+    let mut client = dwell_world::VoxelWorld::streamed();
+    client.enable_light();
+    let near: std::collections::HashSet<[i32; 3]> = {
+        let near: Vec<(dwell_world::ChunkCoord, dwell_world::Chunk)> = f
+            .server
+            .world()
+            .chunks()
+            .filter(|(c, _)| {
+                (f64::from(c.x * 32) - x0).abs() < 400.0 && c.z * 32 > -300 && c.z * 32 < 800
+            })
+            .map(|(c, k)| (*c, k.clone()))
+            .collect();
+        for (c, k) in &near {
+            client.put(*c, k.clone());
+        }
+        let t = std::time::Instant::now();
+        for (c, _) in &near {
+            client.light_load(*c);
+        }
+        println!(
+            "client copy: {} chunks lit in {:.0} ms",
+            near.len(),
+            t.elapsed().as_secs_f64() * 1000.0
+        );
+        near.iter().map(|(c, _)| c.to_array()).collect()
+    };
     println!("{:?}", f.server.scene_event(&scene, 0));
     f.server.tick_phases();
     let cost0 = f.server.water().cost;
@@ -549,6 +578,7 @@ fn measure_the_dam_playgrounds_dam_break() {
     for second in 0..20 {
         let mut ms = Vec::new();
         let (mut bytes, mut mods, mut changes, mut cells) = (0usize, 0usize, 0usize, 0usize);
+        let (mut client_ms, mut client_relit) = (0.0f64, 0usize);
         let mut distinct: std::collections::HashSet<[i32; 3]> = Default::default();
         let mut touched: Vec<[i32; 3]> = Vec::new();
         for _ in 0..60 {
@@ -558,6 +588,22 @@ fn measure_the_dam_playgrounds_dam_break() {
             for (m, n) in f.take(1) {
                 bytes += n;
                 if let dwell_protocol::Message::VoxelModification(v) = &m {
+                    let t = std::time::Instant::now();
+                    let mut relit = Vec::new();
+                    for c in &v.chunks {
+                        if near.contains(&c.coord) {
+                            dwell_game::chunk_stream::ChunkStore::edit_chunk_unlit(
+                                &mut client,
+                                c,
+                                &mut relit,
+                            );
+                        }
+                    }
+                    dwell_game::chunk_stream::ChunkStore::relight(&mut client, &relit);
+                    let relit =
+                        dwell_game::chunk_stream::ChunkStore::light_changed(&mut client).len();
+                    client_ms += t.elapsed().as_secs_f64() * 1000.0;
+                    client_relit += relit;
                     mods += 1;
                     changes += v.chunks.len();
                     for c in &v.chunks {
@@ -607,6 +653,9 @@ fn measure_the_dam_playgrounds_dam_break() {
             .take(5)
             .map(|(n, v)| format!("{n} {v:.0}"))
             .collect();
+        println!(
+            "s{second:>2}: client applies the modifications in {client_ms:.0} ms ({client_relit} chunks relit)"
+        );
         println!(
             "s{second:>2}: tick mean {mean:.1} max {max:.1} ms | water {water_s:.2} s run, {awake} chunks awake, {:.1} M column-steps; ms: prep {:.0}, flow {:.0} (law {:.0}, rest law {:.0}, settle {:.0}, balance {:.0}), currents {:.0}, draw {:.0} ({} cols, {} rows); {} writes | sent {:.0} kB, {mods} mods, {changes} chunk changes ({} distinct), {cells} cells | client mesh {mesh_ms:.0} ms | phases ms: {}",
             cols as f64 / 1e6,
