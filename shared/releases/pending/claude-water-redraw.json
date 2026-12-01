@@ -1,1 +1,0 @@
-{"changes": ["Big floods cost the water far less: it redraws only the part of each column whose level changed (about 8 times less work drawing a 64-block dam break)."]}

@@ -1,6 +1,6 @@
 {
   "name": "@dwell/client",
-  "version": "0.76.34",
+  "version": "0.76.35",
   "private": true,
   "license": "UNLICENSED",
   "type": "module",
