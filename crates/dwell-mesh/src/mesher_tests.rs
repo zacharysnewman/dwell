@@ -4072,3 +4072,23 @@ dwell_world::both_faces!(
         assert!(super::tree_leaf_ranges(&m).is_empty());
     }
 );
+
+#[test]
+fn flooded_ramps_in_the_apron_mesh_without_reading_past_it() {
+    // The 64-block dam break's flood (2026-12-01) crashed the mesher: a step cell at the chunk's
+    // edge looked over the apron for its neighbour's water, and a flooded ramp there had its drawn
+    // surface found from the cells beside it, one past the apron (an index out of bounds; higher
+    // up, a wrong cell read silently). Red before: the mesher panicked.
+    let bank = ramp("sand", "ramp", "east", "bottom", true);
+    let mut cells = Vec::new();
+    for x in -1..=32 {
+        for z in -1..=32 {
+            cells.push((x, 2, z, water()));
+            if x == -1 || x == 32 || z == -1 || z == 32 {
+                cells.push((x, 3, z, bank));
+            }
+        }
+    }
+    let m = mesh(&cells, false);
+    assert!(!m.transparent.positions.is_empty(), "the water is drawn");
+}
