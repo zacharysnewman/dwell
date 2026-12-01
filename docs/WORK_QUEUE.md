@@ -248,6 +248,12 @@ sections from reaching the index level for up to half a minute a level, so the p
 a hole or flat ground. A section the water changes now holds its parent only if the parent is already modified; a first
 change climbs at once. Test: `a_floods_first_change_climbs_to_the_index_at_once` (red: 600+ ticks). Savings unchanged.
 
+Owner (2026-12-01): "Can you increase the max world select replace size? I'm trying to build a simple dam with it and it
+keeps telling me: "Too big: at most 32 a side"." Built the same day: a selection up to `regionEdit.maxSelectionSide`
+(256) a side; Fill, Clear, Replace and Hollow over 32 go as tiles of one edit each (32 a side, the server's limit, unchanged:
+any server on the line takes them), one undo step, sent at the server's rate. Owner should see: a dam-sized box
+(e.g. 120 × 64 × 8) filled or replaced in one action, its progress in the status line, one undo.
+
 ## Cherry-picked next (owner, 2026-11-26)
 
 "We're going to cherry pick since we're low on tokens. Add the door and ladder recipes. Character painting. Inventory
