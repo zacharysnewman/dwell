@@ -17,7 +17,7 @@
  "shots": [
   {
    "id": "flood",
-   "note": "the lake, the dam deleted at 3 s, the flood down the valley, real time (the page's own frame rate and water speed show)",
+   "note": "the dam deleted at the take's start; the page shows it gone 15-25 s later (its re-meshing is behind, 2026-11-30), so the 30 s kept are 12-42 s; real time (the page's own frame rate and water speed show)",
    "kind": "path",
    "path": "videos/dam-break-64/tall.json",
    "scene": "dam_playground_64",
@@ -30,8 +30,8 @@
    },
    "splice": [
     {
-     "from": 0,
-     "to": 30
+     "from": 12,
+     "to": 42
     }
    ]
   }

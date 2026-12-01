@@ -305,6 +305,13 @@ preview and the driver, remove any `client/node_modules` symlink or built `clien
 
 ## Lessons so far
 
+- 2026-11-30, the 64-block dam break before/after (`videos/dam-break-64/`, real time): **take.mjs reuses a running
+  preview on :4174 without rebuilding**, so an "after" take on new code first needs `npm run bench:warm -- --stop`
+  (the log then prints `warm client: <hash> built`; no such line means the old build). Scenes carry absolute heights:
+  the flat world's ground is 576 m (BUGS.md #240), and a camera under it shows a dark cave lit through the ground's back
+  faces (the clearance check said "solid" for the whole path: believe it). A real-time take of a heavy flood ran 4–8 fps
+  and varied that much run to run: compare by the native measurement, not by one take each.
+
 - 2026-11-12, deer and wolves (landscape, 85 s): dollies and high orbits worked; close orbits on hills clipped
   terrain; animals mostly stand and mill, so 15 s clips feel static — plan action (chases, fleeing) or shorter
   clips; on day one wolf packs were kilometres from herds, so no hunt happened (WORK_QUEUE item 39 adds roaming
