@@ -136,6 +136,15 @@ pub trait ChunkStore {
     fn light_changed(&mut self) -> Vec<Coord> {
         Vec::new()
     }
+    /// Whether a light worker works the light out (`dwell_world::light_remote`): a chunk's
+    /// [`Self::light_begin`] sends its load, and it is lit once [`Self::light_waiting`] says so.
+    fn light_remote(&self) -> bool {
+        false
+    }
+    /// Whether chunk `coord`'s load went to the light worker and its light isn't back.
+    fn light_waiting(&self, _coord: Coord) -> bool {
+        false
+    }
 }
 
 /// The cells a chunk's light goes on with between looks at the clock (`mesh_dirty`): ~0.1 ms
@@ -244,6 +253,12 @@ impl ChunkStore for VoxelWorld {
         self.light_mut()
             .map(|l| l.take_changed().into_iter().map(|c| c.to_array()).collect())
             .unwrap_or_default()
+    }
+    fn light_remote(&self) -> bool {
+        self.remote_light()
+    }
+    fn light_waiting(&self, coord: Coord) -> bool {
+        VoxelWorld::light_waiting(self, ChunkCoord::from_array(coord))
     }
     fn padded_chunk(&mut self, coord: Coord) -> Vec<u16> {
         padded_from_neighbours(self, coord)
@@ -726,6 +741,8 @@ pub struct ChunkStreamer<S, G, M: Mesher, V> {
     /// within `mesh_dirty`'s budget, and no chunk is meshed while it or a neighbour waits here.
     unlit: std::collections::VecDeque<Coord>,
     unlit_set: HashSet<Coord>,
+    /// With a light worker: the unlit chunks whose loads went to it, lit once their light is back.
+    light_sent: HashSet<Coord>,
     /// Bumped whenever what is loaded, Air or meshed may have changed ([`Self::drawable_revision`]).
     drawn_revision: u64,
     /// Running estimates of a chunk's light and a mesh start (ms), to stop before the deadline.
@@ -818,6 +835,7 @@ where
             token: 0,
             unlit: Default::default(),
             unlit_set: HashSet::default(),
+            light_sent: HashSet::default(),
             drawn_revision: 0,
             volume: BUILD_VOLUME,
             light_cost: ItemCost::default(),
@@ -990,6 +1008,7 @@ where
             self.forget(key);
             self.resyncing.remove(&key);
             self.unlit_set.remove(&key);
+            self.light_sent.remove(&key);
             if self.lighting == Some(key) {
                 self.lighting = None;
             }
@@ -1187,7 +1206,31 @@ where
         let to_mesh = self.dirty.len() > 0 && self.mesher.capacity() > self.meshing.len();
         let light_forces = !(self.mesh_first && to_mesh);
         let mut lit_past = false;
-        if !self.unlit.is_empty() || self.lighting.is_some() {
+        if self.store.light_remote() {
+            // A light worker's: every unlit chunk's load goes at once, nearest first; each is lit
+            // (meshed) once its light is back (owner, 2026-12-01: "Light worker").
+            let mut keyed: Vec<((u8, f64), Coord)> = std::mem::take(&mut self.unlit)
+                .into_iter()
+                .filter(|c| self.unlit_set.contains(c) && !self.light_sent.contains(c))
+                .map(|c| (key(&c), c))
+                .collect();
+            keyed.sort_by(|a, b| order_of(&a.0, &b.0));
+            for (_, c) in keyed {
+                self.store.light_begin(c);
+                self.light_sent.insert(c);
+            }
+            let back: Vec<Coord> = self
+                .light_sent
+                .iter()
+                .copied()
+                .filter(|c| !self.store.light_waiting(*c))
+                .collect();
+            for c in back {
+                self.light_sent.remove(&c);
+                self.unlit_set.remove(&c);
+            }
+            self.relit();
+        } else if !self.unlit.is_empty() || self.lighting.is_some() {
             let light_deadline = if to_mesh {
                 deadline - budget.mesh_ms
             } else {
@@ -1673,6 +1716,11 @@ where
         // lit again from the start.
         if self.lighting == Some(key) {
             self.lighting = None;
+            self.unlit.push_back(key);
+            return;
+        }
+        // Its load sent to a light worker with the voxels it had: sent again.
+        if self.light_sent.remove(&key) {
             self.unlit.push_back(key);
             return;
         }
@@ -2402,6 +2450,93 @@ mod tests {
         v.sort();
         v
     }
+
+    /// The light worker's side for a streamer test: its batches answered at once.
+    fn pump_light(
+        s: &mut ChunkStreamer<VoxelWorld, ManualSource, FakeMesher, FakeView>,
+        core: &mut dwell_world::light_remote::LightCore,
+    ) {
+        let batch = s.store_mut().take_light_in();
+        if !batch.is_empty() {
+            core.apply(batch);
+            let out = core.take_out();
+            s.store_mut().light_out(out);
+        }
+    }
+
+    dwell_world::both_faces!(
+        /// The flood light off the page's main thread (owner, 2026-12-01: "Light worker"): with a
+        /// light worker a chunk isn't meshed until its light is back, then is meshed with it; a roof
+        /// predicted over it is relit by the worker and the ground re-meshed dark.
+        fn with_a_light_worker_a_chunk_waits_for_its_light(f: dwell_world::FaceFrame) {
+            let row = dwell_world::MIDPLANE_Y.div_euclid(CHUNK_SIZE) + 2;
+            let ground = f.chunk(ChunkCoord::new(0, row, 0)).to_array();
+            let sky = f.chunk(ChunkCoord::new(0, row + 1, 0)).to_array();
+            let rock = dwell_blocks::require("dwell:sandbox_floor");
+            let mut voxels = vec![0u16; CHUNK_VOLUME];
+            for ly in 0..8 {
+                let wy = f.cell([0, row * CHUNK_SIZE + ly, 0])[1] - ground[1] * CHUNK_SIZE;
+                for i in 0..1024 {
+                    voxels[(i & 31) | ((wy as usize) << 5) | ((i >> 5) << 10)] = rock;
+                }
+            }
+            let mut world = VoxelWorld::streamed();
+            world.enable_remote_light();
+            let mut core = dwell_world::light_remote::LightCore::new(Box::new(|_| None));
+            let mut s = ChunkStreamer::new(
+                world,
+                ManualSource::default(),
+                FakeMesher::default(),
+                FakeView::default(),
+            );
+            s.on_chunk_data(ChunkMessage {
+                form: ChunkForm::Explicit,
+                coord: ground,
+                revision: 1,
+                voxels: Some(voxels),
+            });
+            s.on_chunk_data(air(sky));
+            s.mesh_dirty([0.0; 3], StreamBudget::new(200.0, 100.0), no_clock);
+            assert!(
+                s.mesher().jobs.is_empty(),
+                "nothing meshed before its light is back"
+            );
+            pump_light(&mut s, &mut core);
+            s.mesh_dirty([0.0; 3], StreamBudget::new(200.0, 100.0), no_clock);
+            let floor = f.cell([16, row * CHUNK_SIZE + 8, 16]);
+            let light_at = |job: &MeshJob, c: [i32; 3]| {
+                let l = [0, 1, 2].map(|a| c[a] - job.coord[a] * CHUNK_SIZE);
+                job.light[padded_index(l[0], l[1], l[2])]
+            };
+            let job = s
+                .mesher()
+                .jobs
+                .iter()
+                .find(|j| j.coord == ground)
+                .expect("meshed once lit");
+            assert_eq!(light_at(job, floor) >> 4, 15, "open sky over the ground");
+            let jobs = std::mem::take(&mut s.mesher_mut().jobs);
+            for job in jobs {
+                s.on_meshed(job.coord, job.token, ());
+            }
+            let roof: Vec<([i32; 3], u16)> = (0..CHUNK_SIZE * CHUNK_SIZE)
+                .map(|i| {
+                    let p = [i % CHUNK_SIZE, (row + 1) * CHUNK_SIZE + 20, i / CHUNK_SIZE];
+                    (f.cell(p), rock)
+                })
+                .collect();
+            assert_eq!(s.set_local(&roof), roof.len());
+            pump_light(&mut s, &mut core);
+            s.mesh_dirty([0.0; 3], StreamBudget::new(200.0, 100.0), no_clock);
+            let job = s
+                .mesher()
+                .jobs
+                .iter()
+                .find(|j| j.coord == ground)
+                .expect("the ground re-meshed for its light");
+            assert_eq!(light_at(job, floor) >> 4, 0, "dark under the roof");
+        }
+    );
 
     dwell_world::both_faces!(
         /// A predicted edit (§6.5) relights at once and remeshes what its light reaches, with the

@@ -3,6 +3,7 @@
 pub mod app;
 pub mod chisel;
 pub mod jobs;
+pub mod light_worker;
 pub mod local_worker;
 pub mod server_jobs;
 pub mod transport;

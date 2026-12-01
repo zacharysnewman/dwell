@@ -3,7 +3,7 @@
 // transferred buffer each way (web/jobs.rs).
 // The same script builds a world map on its own (`buildMap`, ADR 0049): a worker the page starts
 // for one face's map and ends once it has the bytes.
-import { JobWorker, buildWorldMap, installWorldMap, loadWasm } from './wasm';
+import { JobWorker, LightWorker, buildWorldMap, installWorldMap, loadWasm } from './wasm';
 
 type Init = {
   t: 'init';
@@ -16,6 +16,11 @@ type Init = {
   /** The world's size's radius scale (BIG_MAP.md M2b); absent: today's. */
   radiusScale?: number;
 };
+/**
+ * Makes this worker the page's light worker (owner, 2026-12-01: "Light worker";
+ * `dwell_world::light_remote`): the flood light, worked out on the page's batches (web/light_worker.rs).
+ */
+type Light = { t: 'light'; maps?: Uint8Array[] };
 type BuildMap = {
   t: 'buildMap';
   seed: bigint;
@@ -34,12 +39,22 @@ interface WorkerScope {
       | { step: number; fraction: number },
     transfer?: Transferable[],
   ): void;
-  onmessage: ((e: MessageEvent<ArrayBuffer | Init | BuildMap>) => void) | null;
+  onmessage: ((e: MessageEvent<ArrayBuffer | Init | BuildMap | Light>) => void) | null;
 }
 const scope = self as unknown as WorkerScope;
 
 let worker: JobWorker | null = null;
 const queued: ArrayBuffer[] = [];
+/** As the page's light worker: its light, and whether this worker is one. */
+let light: LightWorker | null = null;
+let lightMode = false;
+
+function runLight(l: LightWorker, batch: ArrayBuffer): void {
+  if (!l.receive(new Uint8Array(batch)))
+    console.warn('Dwell: the light worker got a batch it cannot read');
+  const out = l.work();
+  if (out.length > 0) scope.postMessage(out.buffer as ArrayBuffer, [out.buffer as ArrayBuffer]);
+}
 
 let memory: WebAssembly.Memory | null = null;
 let reported = 0;
@@ -58,8 +73,21 @@ function run(w: JobWorker, job: ArrayBuffer): void {
 scope.onmessage = (e) => {
   const msg = e.data;
   if (msg instanceof ArrayBuffer) {
-    if (worker) run(worker, msg);
+    if (lightMode) {
+      if (light) runLight(light, msg);
+      else queued.push(msg);
+    } else if (worker) run(worker, msg);
     else queued.push(msg);
+    return;
+  }
+  if (msg.t === 'light') {
+    lightMode = true;
+    void loadWasm().then(() => {
+      for (const map of msg.maps ?? []) installWorldMap(map);
+      const l = new LightWorker();
+      light = l;
+      for (const b of queued.splice(0)) runLight(l, b);
+    });
     return;
   }
   if (msg.t === 'buildMap') {

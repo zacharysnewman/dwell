@@ -3,7 +3,7 @@
  "name": "dam-break-64",
  "description": "The Dam playground's 64-block dam deleted at 3 s, in real time (not cinematic): a before/after for the water's performance work (owner, 2026-11-30: \"do a dam break recording for the biggest one, just for at most 30 seconds\").",
  "world": {
-  "url": "/dwell/?world=flat&fresh=1&seed=0&at=450,578,250",
+  "url": "/dwell/?world=flat&fresh=1&seed=0&at=400,578,253",
   "storage": {
    "dwell.clouds": "\"off\"",
    "dwell.music": "\"off\""

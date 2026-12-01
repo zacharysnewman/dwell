@@ -177,6 +177,15 @@ impl Slot {
     }
 }
 
+/// A chunk's light as a light worker sends it to the page's mirror (`crate::light_remote`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ChunkLight {
+    /// Every cell the same packed light.
+    Uniform(u8),
+    /// Each cell's packed light, chunk-local index order (`x | y << 5 | z << 10`).
+    Cells(Box<[u8; CHUNK_VOLUME]>),
+}
+
 /// A cell of a held chunk.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct P {
@@ -207,6 +216,9 @@ pub struct LightMap {
     touched: Vec<u32>,
     /// Chunks whose meshes may show a light change, since the last [`Self::take_changed`].
     changed: Vec<ChunkCoord>,
+    /// Chunks whose own cells' light changed, since the last [`Self::take_relit`] (a light
+    /// worker sends their light to the page's mirror, `crate::light_remote`).
+    relit: Vec<ChunkCoord>,
     tunables: LightTunables,
     /// Cell writes since the map was made ([`Self::writes`]).
     writes: u64,
@@ -269,6 +281,7 @@ impl LightMap {
             table: Vec::new(),
             touched: Vec::new(),
             changed: Vec::new(),
+            relit: Vec::new(),
             tunables,
             writes: 0,
             pending: None,
@@ -425,6 +438,61 @@ impl LightMap {
         out.sort_by_key(|c| (c.x, c.y, c.z));
         out.dedup();
         out
+    }
+
+    /// The chunks whose own cells' light changed since the last call (each once).
+    pub fn take_relit(&mut self) -> Vec<ChunkCoord> {
+        let mut out = std::mem::take(&mut self.relit);
+        out.sort_by_key(|c| (c.x, c.y, c.z));
+        out.dedup();
+        out
+    }
+
+    // ---- A mirror (`crate::light_remote`) ----------------------------------------------------
+
+    /// A held chunk's light: one value for every cell, or each cell's (chunk-local index order).
+    pub fn chunk_light(&self, c: ChunkCoord) -> Option<ChunkLight> {
+        let slot = &self.slots[*self.index.get(&c)? as usize];
+        Some(match &slot.cells {
+            Some(cells) => ChunkLight::Cells(cells.clone()),
+            None => ChunkLight::Uniform(slot.uniform),
+        })
+    }
+
+    /// A mirror's update: the chunk is held with this light, worked out elsewhere (a light
+    /// worker's map); nothing is relit here.
+    pub fn set_chunk_light(&mut self, c: ChunkCoord, light: ChunkLight) {
+        let s = match self.index.get(&c) {
+            Some(&s) => s,
+            None => self.alloc(c),
+        };
+        let slot = &mut self.slots[s as usize];
+        match light {
+            ChunkLight::Uniform(v) => {
+                slot.cells = None;
+                slot.uniform = v;
+            }
+            ChunkLight::Cells(cells) => slot.cells = Some(cells),
+        }
+    }
+
+    /// The chunk's cells that see the sky down a portal's shaft (`ShaftSky`), for a light worker.
+    pub fn shaft_of(&self, c: ChunkCoord) -> Vec<u16> {
+        let mut v = self.shaft_sky.as_ref().map_or_else(Vec::new, |f| f(c));
+        v.sort_unstable();
+        v
+    }
+
+    /// A mirror's update: the chunk is no longer held.
+    pub fn drop_chunk_light(&mut self, c: ChunkCoord) {
+        if let Some(&s) = self.index.get(&c) {
+            self.release(s);
+        }
+    }
+
+    /// A mirror's update: these chunks' meshes may show a light change ([`Self::take_changed`]).
+    pub fn note_changed(&mut self, cs: &[ChunkCoord]) {
+        self.changed.extend_from_slice(cs);
     }
 
     // ---- Updates ---------------------------------------------------------------------------
@@ -1192,6 +1260,9 @@ impl LightMap {
             {
                 slot.uniform = cells[0];
                 slot.cells = None;
+            }
+            if mask & (1 << 13) != 0 {
+                self.relit.push(c);
             }
             for b in 0..27 {
                 if mask & (1 << b) != 0 {
