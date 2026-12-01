@@ -610,3 +610,41 @@ fn a_section_whose_recompute_is_out_at_the_worker_is_saved_dirty_and_recomputed_
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn an_edits_sections_climb_to_the_index_ahead_of_a_floods() {
+    // face-a-only: propagation's queue, no up.
+    // The 64-block dam break (2026-12-01): its removal's level-1 section was written at once, but
+    // its parents up to the index level (8) waited behind the flood's sections, which the water
+    // keeps marking (lowest level first), so a client far from the dam saw it standing for
+    // 10 s and more. An edit's sections, up their chain, go ahead of the water's. Red before: the
+    // edit's index section waited behind every level of the flood's.
+    let stone = stone();
+    let edited = ChunkCoord::new(-40, GC, -40);
+    let mut modified = |c: ChunkCoord| (c.y == GC).then(|| stone.voxels().to_vec());
+    let mut lod = LodPropagation::new(flat_generator(), 0);
+    let flood: Vec<ChunkCoord> = (0..24)
+        .flat_map(|x| (0..24).map(move |z| ChunkCoord::new(x, GC, z)))
+        .collect();
+    for &c in &flood {
+        lod.mark_chunk_settling(c, 0);
+    }
+    lod.mark_chunk(edited);
+    let index = above(edited, INDEX_LEVEL);
+    let mut ticks = 0;
+    while lod.find(index).is_none() {
+        // The water marks its chunks again each tick (settling, due at once).
+        for &c in &flood {
+            lod.mark_chunk_settling(c, 0);
+        }
+        lod.step(
+            &[[0.0, 600.0, 0.0]],
+            &mut modified,
+            8,
+            Duration::from_secs(1),
+        );
+        ticks += 1;
+        assert!(ticks <= 40, "the edit's index section waited {ticks} ticks");
+    }
+    assert!(ticks <= INDEX_LEVEL as usize + 1, "{ticks} ticks");
+}

@@ -324,6 +324,11 @@ pub struct SectionReport {
     /// the traversal stopped above the chunks (level, i, j, k, and its kind's code: 0 unknown,
     /// 1 empty, 2 buried, 3 content); none when it was split down to the section.
     pub stopped_at: Option<[i32; 5]>,
+    /// Its content's revision (0: generated), whether it was told it changed and waits to ask,
+    /// and whether it is asked now.
+    pub revision: u32,
+    pub stale: bool,
+    pub asked: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -739,6 +744,9 @@ impl LodSystem {
             forced: self.covered.contains(&id),
             shows_nothing: self.shows_nothing_at(coord),
             stopped_at: self.stopped_at(c),
+            revision: n.map_or(0, |n| n.revision),
+            stale: n.is_some_and(|n| n.stale),
+            asked: n.is_some_and(|n| n.asked.is_some()),
         }
     }
 
@@ -1866,6 +1874,30 @@ impl LodSystem {
             .unwrap_or(DEFAULT_REQUESTS_PER_SECOND)
     }
 
+    /// The order the sections due are asked in: the largest on screen first (the nearest for its
+    /// size; a section holding the eye at once), the higher level first among equals. By level
+    /// alone a flood's index updates, re-staling the levels above every second, kept a level-1
+    /// section by the camera from ever being asked (the 64-block dam break, 2026-12-01: a slab of
+    /// the dam stood for 10 s and more).
+    fn ask_order(&self, due: &mut [LodId]) {
+        let eye = self.position;
+        let h = dwell_world::CELL_H;
+        let key = |c: LodCoord| -> f64 {
+            let o = dwell_world::lod::section_origin(c);
+            let s = dwell_world::lod::section_size(c.level) as f64;
+            let lo = [o.x as f64, o.y as f64 * h, o.z as f64];
+            let hi = [lo[0] + s, lo[1] + s * h, lo[2] + s];
+            let d2: f64 = (0..3)
+                .map(|a| (lo[a] - eye[a]).max(eye[a] - hi[a]).max(0.0).powi(2))
+                .sum();
+            d2.sqrt() / s
+        };
+        due.sort_by(|a, b| {
+            let (ca, cb) = (self.n(*a).coord, self.n(*b).coord);
+            key(ca).total_cmp(&key(cb)).then(cb.level.cmp(&ca.level))
+        });
+    }
+
     fn send_requests<P>(&mut self, now_ms: f64, host: &mut dyn LodHost<P>) {
         let rate = self.rate();
         if let Some(last) = self.last_request_ms {
@@ -1893,7 +1925,7 @@ impl LodSystem {
             return;
         }
         let mut due = std::mem::take(&mut self.due);
-        due.sort_by_key(|id| std::cmp::Reverse(self.n(*id).coord.level));
+        self.ask_order(&mut due);
         let mut batch: Vec<LodSectionRequest> = Vec::new();
         for &id in &due {
             if self.request_credit < 1.0 {

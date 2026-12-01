@@ -102,6 +102,10 @@ pub struct LodPropagation {
     bases_order: VecDeque<LodCoord>,
     /// Dirty sections held until this step (`mark_chunk_settling`).
     hold: HashMap<LodCoord, u64>,
+    /// Dirty sections an edit changed (`mark_chunk`), and their parents as each is written: computed
+    /// ahead of the water's (`mark_chunk_settling`), so an edit climbs to the index at a level a
+    /// tick while a flood keeps its own sections dirty (the 64-block dam break, 2026-12-01).
+    urgent: HashSet<LodCoord>,
     steps: u64,
     /// Generator runs and kept bases used (diagnostics, tests).
     pub generator_runs: u64,
@@ -199,6 +203,7 @@ impl LodPropagation {
             bases: HashMap::default(),
             bases_order: VecDeque::new(),
             hold: HashMap::default(),
+            urgent: HashSet::default(),
             steps: 0,
             generator_runs: 0,
             base_hits: 0,
@@ -283,7 +288,11 @@ impl LodPropagation {
 
     /// A chunk's voxels changed (any VoxelModification source).
     pub fn mark_chunk(&mut self, c: ChunkCoord) {
-        self.mark_dirty(parent(lod_of_chunk(c)));
+        let s = parent(lod_of_chunk(c));
+        self.mark_dirty(s);
+        if self.dirty.contains(&s) {
+            self.urgent.insert(s);
+        }
     }
     pub fn mark_dirty(&mut self, c: LodCoord) {
         if in_world_of(c, &self.world) {
@@ -375,7 +384,13 @@ impl LodPropagation {
         self.next_revision += 1;
         self.written.push(d.coord);
         if d.coord.level < MAX_LEVEL {
-            self.mark_dirty(parent(d.coord));
+            let p = parent(d.coord);
+            self.mark_dirty(p);
+            if self.urgent.remove(&d.coord) && self.dirty.contains(&p) {
+                self.urgent.insert(p);
+            }
+        } else {
+            self.urgent.remove(&d.coord);
         }
     }
 
@@ -399,16 +414,27 @@ impl LodPropagation {
     ) {
         self.collect();
         self.steps += 1;
-        // Lowest level first (children before parents), then nearest to a player.
+        // An edit's chain first, then lowest level first (children before parents), then nearest
+        // to a player.
         if !self.dirty.is_empty() && budget > 0 {
             let steps = self.steps;
             let hold = &self.hold;
-            let mut ready: Vec<((i32, f64), LodCoord)> = self
+            let urgent = &self.urgent;
+            let mut ready: Vec<((i32, i32, f64), LodCoord)> = self
                 .dirty
                 .iter()
                 .filter(|c| !self.in_flight.contains(c))
                 .filter(|c| hold.get(c).is_none_or(|&d| d <= steps))
-                .map(|&c| ((c.level, distance_sq(c, centers)), c))
+                .map(|&c| {
+                    (
+                        (
+                            i32::from(!urgent.contains(&c)),
+                            c.level,
+                            distance_sq(c, centers),
+                        ),
+                        c,
+                    )
+                })
                 .collect();
             ready.sort_by(|a, b| {
                 a.0.partial_cmp(&b.0)
