@@ -417,8 +417,13 @@ impl LodPropagation {
             if self.urgent.remove(&d.coord) {
                 self.mark_dirty(p);
                 self.urgent.insert(p);
-            } else if watery {
+            } else if watery && self.sections.contains_key(&p) {
+                // a parent already modified: the water's change waits its level's hold (one not
+                // modified yet climbs at once, so the index tells clients the region is modified)
                 self.mark_settling(p, water_hold_at(self.water_hold, p.level));
+            } else if watery {
+                self.mark_dirty(p);
+                self.watery.insert(p);
             } else {
                 self.mark_dirty(p);
             }

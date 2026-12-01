@@ -562,8 +562,8 @@ A chunk the water changes holds its level-1 LOD section 2 s (`WATER_LOD_HOLD_TIC
 section used to mark its parent dirty at once, and so up to the root, so a flood rewrote every level about as often as
 level 1. A section the water changed (`LodPropagation::watery`) now holds its parent in turn, longer the higher
 (`water_hold_at`: the same at level 2, then doubling, at most 16 times: 32 s from level 6). An edit's sections still climb
-at once and ahead of the water's (`urgent`). At the 64-block dam's peak the server's LOD went from ~100 to ~30–58 ms a
-second.
+at once and ahead of the water's (`urgent`), and a parent not yet modified is computed at once (so the index tells clients
+a newly flooded region is modified). At the 64-block dam's peak the server's LOD went from ~100 to ~30–58 ms a second.
 
 ## 2g. Springs and sinks (built, 2026-11-30)
 
