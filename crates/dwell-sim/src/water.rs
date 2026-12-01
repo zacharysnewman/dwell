@@ -404,6 +404,19 @@ pub struct Wave {
     pub free: f64,
 }
 
+/// A spring or a sink a scene places (owner, 2026-11-30: "A real spring", for the aqueduct river;
+/// scene data only): the free columns within `radius` (m) of `at` (world x, z) on face `f`, their
+/// floors found under `top_m` (face-local m). A spring pours `rate` m³/s into them, shared evenly;
+/// a sink (`rate` None) takes every drop that reaches them. They keep their chunks awake.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Source {
+    pub f: FaceFrame,
+    pub at: [f64; 2],
+    pub top_m: f64,
+    pub radius: f64,
+    pub rate: Option<f64>,
+}
+
 /// A water chunk's key in `VoxelWorld::currents`: (face B, chunk x, chunk z).
 pub type CurrentsKey = (bool, i32, i32);
 
@@ -443,6 +456,8 @@ pub struct Water {
     mirror: Mirror,
     /// Kicks given since the last step (`Water::wave`), applied at the next.
     waves: Vec<Wave>,
+    /// The springs and sinks (`Water::set_sources`).
+    sources: Vec<Source>,
     /// Counters (diagnostics, tests).
     pub substeps: u64,
     pub wakes: u64,
@@ -450,6 +465,9 @@ pub struct Water {
     /// Where the steps' time went (ms, summed; a measurement reads and clears them): the edits,
     /// loads and kicks taken in, the flow's substeps, the currents published, the cells drawn.
     pub cost: StepCost,
+    /// Water poured by springs and taken by sinks (m³, summed; tests).
+    pub poured: f64,
+    pub sunk: f64,
     /// Column-substeps run (each awake chunk's columns × the substeps), summed.
     pub column_steps: u64,
 }
@@ -757,6 +775,76 @@ impl Water {
     }
 
     /// A kick to the water round a point, given at the next step ([`Wave`]).
+    /// The springs and sinks, replacing any before (`Source`).
+    pub fn set_sources(&mut self, sources: Vec<Source>) {
+        self.sources = sources;
+    }
+
+    /// Each source's columns (made where the world has a floor for them: dry ground gets a
+    /// column), freed and their chunks woken; with its rate shared over them (None: a sink).
+    fn source_columns(&mut self) -> Vec<(usize, usize, Option<f32>)> {
+        let mut out = Vec::new();
+        for s in self.sources.clone() {
+            let r = s.radius.max(0.5);
+            let mut cols = Vec::new();
+            let (x0, x1) = ((s.at[0] - r).floor() as i32, (s.at[0] + r).ceil() as i32);
+            let (z0, z1) = ((s.at[1] - r).floor() as i32, (s.at[1] + r).ceil() as i32);
+            for z in z0..z1 {
+                for x in x0..x1 {
+                    let (dx, dz) = (f64::from(x) + 0.5 - s.at[0], f64::from(z) + 0.5 - s.at[1]);
+                    if dx.hypot(dz) > r
+                        || self.cells.get(cell(s.f, x, row_of_m(s.top_m), z)).is_none()
+                    {
+                        continue; // outside it, or the world there isn't loaded
+                    }
+                    let have = self
+                        .find(s.f, x, z)
+                        .filter(|&(c, l)| !self.chunks[c].w.floor[l].is_nan());
+                    let col = match have {
+                        Some(col) => col,
+                        None => {
+                            let Some(fl) = floor_at(&self.cells, s.f, x, z, s.top_m) else {
+                                continue; // not loaded, or no floor under it
+                            };
+                            let (c, l) = self.column(s.f, x, z);
+                            let k = &mut self.chunks[c];
+                            k.w.floor[l] = fl;
+                            k.w.depth[l] = 0.0;
+                            if k.r.floor[l].is_nan() {
+                                k.r.floor[l] = fl;
+                                k.r.depth[l] = 0.0;
+                            }
+                            (c, l)
+                        }
+                    };
+                    self.free(col.0, col.1);
+                    cols.push(col);
+                }
+            }
+            let n = cols.len().max(1) as f64;
+            let rate = s.rate.map(|q| (q / n) as f32);
+            out.extend(cols.into_iter().map(|(c, l)| (c, l, rate)));
+        }
+        out
+    }
+
+    /// The sources over `dt` s: each spring's columns deepened by their share, each sink's emptied.
+    fn pour(&mut self, cols: &[(usize, usize, Option<f32>)], dt: f32) {
+        for &(c, l, rate) in cols {
+            let d = &mut self.chunks[c].w.depth[l];
+            match rate {
+                Some(q) => {
+                    *d += q * dt;
+                    self.poured += f64::from(q * dt);
+                }
+                None => {
+                    self.sunk += f64::from(*d);
+                    *d = 0.0;
+                }
+            }
+        }
+    }
+
     pub fn wave(&mut self, w: Wave) {
         if w.reach > 0.0 && w.speed != 0.0 && w.at.iter().all(|v| v.is_finite()) {
             self.waves.push(w);
@@ -869,6 +957,7 @@ impl Water {
         self.apply_touched();
         self.grow_ring();
         self.apply_waves();
+        let sources = self.source_columns();
         self.cost.prep_ms += host::elapsed_ms(t0);
         let t0 = host::now();
         // substeps, each as long as the deepest awake water allows; at most the step budget's
@@ -894,6 +983,7 @@ impl Water {
             let steps = (left / cfl).ceil().max(1.0);
             let sub = left / steps;
             self.column_steps += (self.awake_chunks() * CA) as u64;
+            self.pour(&sources, sub as f32);
             self.substep(sub as f32);
             left -= sub;
             n += 1;

@@ -16,8 +16,8 @@
 use std::collections::VecDeque;
 use std::time::Duration;
 
-use dwell_world::ChunkCoord;
 use dwell_world::currents::ChunkCurrents;
+use dwell_world::{ChunkCoord, FaceFrame};
 
 use super::cells::ChunkCells;
 use super::{CA, CurrentsKey, Water, Write};
@@ -49,6 +49,8 @@ pub enum In {
     Wave(super::Wave),
     /// The players' positions.
     Players(Vec<[f64; 3]>),
+    /// The springs and sinks (`Water::set_sources`), replacing any before.
+    Sources(Vec<super::Source>),
     /// Water time to run (s).
     Run(f64),
     /// Asks for the record (`Out::Record`).
@@ -186,6 +188,7 @@ impl WaterCore {
                 In::Edit { cell, byte } => self.water.edited(cell, byte),
                 In::Wave(w) => self.water.wave(w),
                 In::Players(p) => self.players = p,
+                In::Sources(s) => self.water.set_sources(s),
                 In::Run(dt) => {
                     self.owed += dt.max(0.0);
                     self.due = true;
@@ -702,6 +705,17 @@ pub fn encode_in(seq: u32, items: &[In]) -> Vec<u8> {
                 w.cell(*at);
                 w.i32(*radius);
             }
+            In::Sources(s) => {
+                w.u8(10);
+                w.u32(s.len() as u32);
+                for s in s {
+                    w.u8(u8::from(s.f.is_b()));
+                    s.at.iter().for_each(|&x| w.f64(x));
+                    w.f64(s.top_m);
+                    w.f64(s.radius);
+                    w.f64(s.rate.unwrap_or(f64::NAN));
+                }
+            }
             In::Wave(v) => {
                 w.u8(9);
                 v.at.iter().for_each(|&x| w.f64(x));
@@ -764,6 +778,27 @@ pub fn decode_in(b: &[u8]) -> Option<(u32, Vec<In>)> {
                 speed: r.f64()?,
                 free: r.f64()?,
             }),
+            10 => {
+                let n = r.count(41)?;
+                let mut out = Vec::with_capacity(n);
+                for _ in 0..n {
+                    let f = if r.u8()? != 0 {
+                        FaceFrame::B
+                    } else {
+                        FaceFrame::A
+                    };
+                    let at = [r.f64()?, r.f64()?];
+                    let (top_m, radius, rate) = (r.f64()?, r.f64()?, r.f64()?);
+                    out.push(super::Source {
+                        f,
+                        at,
+                        top_m,
+                        radius,
+                        rate: (!rate.is_nan()).then_some(rate),
+                    });
+                }
+                In::Sources(out)
+            }
             _ => return None,
         });
     }
@@ -968,6 +1003,22 @@ mod tests {
                 speed: 2.5,
                 free: 24.0,
             }),
+            In::Sources(vec![
+                crate::water::Source {
+                    f: FaceFrame::A,
+                    at: [-290.5, 4.0],
+                    top_m: 21.0,
+                    radius: 3.0,
+                    rate: Some(10.0),
+                },
+                crate::water::Source {
+                    f: FaceFrame::B,
+                    at: [1.0, 2.0],
+                    top_m: 5.0,
+                    radius: 4.0,
+                    rate: None,
+                },
+            ]),
         ];
         let b = encode_in(42, &items);
         assert_eq!(decode_in(&b), Some((42, items)));

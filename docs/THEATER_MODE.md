@@ -373,6 +373,16 @@ into the page's local world before a take and run on the take's clock:
   `scene` and `sceneBuilt`, and the scene is built once at its first open and the player stood at its spawn. The first
   is `dam_playground.json`; a scene's `also` names other scenes built into the same world at their own origins (its
   8-, 32- and 64-block dams beside its 16, owner 2026-11-30: "Let's do 8/16/32/64").
+- **Channels, troughs, springs and sinks** (owner, 2026-11-30: the aqueduct river, "one is steeper and then goes under
+  the other, the other is shallower and crosses over"; answers: a real spring, scene data only; a bridge on piers; in
+  the Dam playground; ~10 m³/s): the terrain `channels` is level land (`landM`) with channels carved along paths
+  (`path`: `[along, across, floor m]` points, `floorWidthM`, `sideSlope`); a channel with a `trough` is carried over
+  ground another channel carved lower in a `material` trough (`slabM` under its floor, `wallM` walls `wallHeightM`
+  high) on piers (`pierM` every `pierEveryM`, clear of other channels' floors). `springs` (`at`, `radiusM`, `rateM3s`)
+  and `sinks` (`at`, `radiusM`) are given to the water (`water::Source`, the host's `In::Sources`): a spring pours its
+  rate into its columns, a sink empties its; they aren't saved with the world, so a playground opened again gives them
+  again (`sceneDev('sources')`). `dam_playground_aqueduct.json` is the first, 200 m west of the 8-block dam. Known
+  limit: the water is one surface per column, so the steep branch can't run under the trough's water (BUGS.md #248).
 
 ## 7. Multiplayer, permissions and the simulation viewpoint
 

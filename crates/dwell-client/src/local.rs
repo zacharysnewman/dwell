@@ -481,7 +481,8 @@ impl LocalCore {
 
     /// The scenes' dev tools (docs/THEATER_MODE.md §6.3, `dwell_sim::scene`), JSON back:
     /// `"build"` with a scene file's text builds it into this world (`Server::build_scene`) and
-    /// keeps it for its events; `"event"` with an event's index runs it (`Server::scene_event`);
+    /// keeps it for its events; `"sources"` gives a built scene's springs and sinks to the water
+    /// again; `"event"` with an event's index runs it (`Server::scene_event`);
     /// `"status"` the water's figures (its chunks awake: the build's lake is still once none are).
     pub fn scene_dev(&mut self, op: &str, text: &str) -> String {
         let error = |e: String| serde_json::json!({ "error": e }).to_string();
@@ -491,6 +492,14 @@ impl LocalCore {
                     let out = self.server.build_scene(&scene);
                     self.scene = Some(scene);
                     out
+                }
+                Err(e) => error(e),
+            },
+            // A scene's springs and sinks given to the water again (its world opened again: they
+            // aren't saved with it), without building it.
+            "sources" => match dwell_sim::scene::Scene::parse(text) {
+                Ok(scene) => {
+                    serde_json::json!({ "sources": self.server.scene_sources(&scene) }).to_string()
                 }
                 Err(e) => error(e),
             },

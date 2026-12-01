@@ -86,6 +86,28 @@ inline with no budget, a player on the land beside it; per second of flood, peak
 - A client near the dam: ~20 chunks changed 10 times a second, re-meshed each time (~6 ms each): ~1.2–1.5 s of
   meshing a second (unlit; lighting comes on top), on the mesh workers.
 Owner should see: (pending) the fixes these point at, measured again.
+Owner (2026-11-30): "Also, add a new test river where it splits and crosses over itself, one is steeper and then goes
+under the other, the other is shallower and crosses over, like an aquaduct." Not started: the scene format has one
+straight valley only (no channels on a path, no bridges) and the water has no springs a scene can place (a generated
+river's flow comes from the world map); questions to the owner first. Owner should see: a playground river that
+splits in two, the steeper branch diving under an aqueduct that carries the shallower one across it, water running in
+both.
+Answers (2026-11-30, one at a time): water source: "A real spring" (a spring the scene places that pours for ever,
+and a sink at the end; a new water feature). Crossing: "Bridge on piers" (an open stone channel raised on piers, the
+steep branch running under it in open air). Where: "In the Dam playground" (beside the four dams).
+Springs: "Scene data only" (springs and sinks are scene-file entries: where, how many m³/s; a block or tool later on the
+same mechanism). Flow: "A river, ~10 m³/s" (about 8 m wide and ~1 m deep before the split, each branch about half).
+Owner (2026-11-30): "Yes build the aquaduct. Then do a dam break recording for the biggest one, just for at most 30
+seconds. Then implement the first fix you recommended and re-record as an "after" for comparison." (The first fix:
+the water redraws only the cells between a column's old and new level, one lookup a column, not floor to top.) Owner
+should see: the aqueduct river in the Dam playground; a ≤30 s recording of the 64-block dam breaking, before and after
+the fix.
+Aqueduct built 2026-11-30: `dam_playground_aqueduct.json` in the Dam playground (its `also`; a new Dam playground world
+builds it: one made before keeps its four dams only), 200 m west of the 8-block dam (x −300, z 0 to 260): the
+`channels` terrain, a stone trough on piers, a 10 m³/s spring and two sinks (docs/THEATER_MODE.md §6.3). Tests:
+`scenes.rs` `the_aqueduct_river_splits_and_its_shallow_branch_crosses_over_the_steep_one`, `water::tests`
+`a_spring_pours_its_rate_down_a_channel_and_a_sink_takes_it`. Falls short: the steep branch can't run under the
+trough (the water grid holds one surface per column; BUGS.md #248, its test ignored and red).
 
 ## Cherry-picked next (owner, 2026-11-26)
 
