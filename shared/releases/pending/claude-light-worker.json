@@ -1,1 +1,0 @@
-{"changes": ["Lighting now runs in its own worker: floods and big edits no longer freeze the screen while the light under them changes."]}
