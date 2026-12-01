@@ -416,7 +416,7 @@ dwell_world::both_faces!(
             .sqrt();
         assert!(d < 1.0, "where it lay: {d} m off");
         assert!(fx.server.ground_item_at(near).is_none());
-        assert!(fx.server.ground_gone().cells.contains(&near));
+        assert!(fx.server.ground_gone().cells().contains(&near));
         assert!(
             fx.take(1)
                 .iter()
@@ -470,7 +470,7 @@ dwell_world::both_faces!(
             .find(|c| f.cell(**c)[0] < 4)
             .expect("one on the near side");
         hit(&mut fx, near);
-        assert!(fx.server.ground_gone().cells.contains(&near));
+        assert!(fx.server.ground_gone().cells().contains(&near));
         assert!(fx.server.ground_item_at(near).is_none());
         assert_eq!(loose_rocks(&fx), 0, "nothing dropped");
         step(&mut fx, 60);
@@ -528,7 +528,7 @@ fn hit_ground_items_stay_gone_across_a_reload() {
         cell = *rocks.iter().find(|c| c[0] < 4).expect("near side");
         hit(&mut fx, cell);
         assert!(
-            fx.server.ground_gone().cells.contains(&cell),
+            fx.server.ground_gone().cells().contains(&cell),
             "creative's hit takes it too"
         );
         fx.server.save_now();
@@ -536,7 +536,7 @@ fn hit_ground_items_stay_gone_across_a_reload() {
     }
     let mut fx = scene_with(f, cfg(), true);
     wall_and_rocks(&mut fx, f);
-    assert!(fx.server.ground_gone().cells.contains(&cell));
+    assert!(fx.server.ground_gone().cells().contains(&cell));
     assert!(fx.server.ground_item_at(cell).is_none());
 }
 

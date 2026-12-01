@@ -76,7 +76,18 @@ pub trait ChunkStore {
     fn set_chunk(&mut self, coord: Coord, revision: u32, voxels: &[u16]);
     fn remove_chunk(&mut self, coord: Coord);
     /// Applies the changes; the chunk takes their revision.
-    fn edit_chunk(&mut self, changes: &ChunkChanges);
+    fn edit_chunk(&mut self, changes: &ChunkChanges) {
+        let mut relit = Vec::new();
+        self.edit_chunk_unlit(changes, &mut relit);
+        self.relight(&relit);
+    }
+    /// As [`Self::edit_chunk`], the cells whose light rules changed added to `relit` instead of
+    /// relit now: a modification's chunks are relit together ([`Self::relight`]), their light's
+    /// spread worked out once rather than once a chunk where it overlaps (the 64-block dam's flood,
+    /// 2026-12-01: ~2.7 s of the page's first 8 s).
+    fn edit_chunk_unlit(&mut self, changes: &ChunkChanges, relit: &mut Vec<[i32; 3]>);
+    /// Relights the cells (world) whose light rules changed.
+    fn relight(&mut self, _cells: &[[i32; 3]]) {}
     /// The chunk's voxels with a one-voxel apron (the mesher's layout).
     fn padded_chunk(&mut self, coord: Coord) -> Vec<u16>;
     /// The chunk's own voxels (none: not stored).
@@ -176,38 +187,31 @@ impl ChunkStore for VoxelWorld {
         self.remove(c);
         self.light_unload(c);
     }
-    fn edit_chunk(&mut self, changes: &ChunkChanges) {
+    fn edit_chunk_unlit(&mut self, changes: &ChunkChanges, relit: &mut Vec<[i32; 3]>) {
         // Only the cells whose light rules changed are relit: a water level's rise or fall
         // (water to water) passes and gives light as it did (owner, 2026-11-24: a blown dam's flood
         // relit every cell of each of its writes).
-        let lit = self.light().is_some();
-        let relit: Vec<&dwell_protocol::VoxelChange> = if lit {
-            changes
-                .changes
-                .iter()
-                .filter(|v| {
-                    self.voxel(changes.coord, v.index)
-                        .is_none_or(|old| light_differs(old, v.material))
-                })
-                .collect()
-        } else {
-            Vec::new()
-        };
-        apply_chunk_changes(self, changes);
-        if !relit.is_empty() {
+        if self.light().is_some() {
             let base = changes.coord.map(|v| v * CHUNK_SIZE);
-            let cells: Vec<[i32; 3]> = relit
-                .into_iter()
-                .map(|v| {
+            for v in &changes.changes {
+                if self
+                    .voxel(changes.coord, v.index)
+                    .is_none_or(|old| light_differs(old, v.material))
+                {
                     let i = i32::from(v.index);
-                    [
+                    relit.push([
                         base[0] + (i & 31),
                         base[1] + ((i >> 5) & 31),
                         base[2] + ((i >> 10) & 31),
-                    ]
-                })
-                .collect();
-            self.light_edited(&cells);
+                    ]);
+                }
+            }
+        }
+        apply_chunk_changes(self, changes);
+    }
+    fn relight(&mut self, cells: &[[i32; 3]]) {
+        if !cells.is_empty() {
+            self.light_edited(cells);
         }
     }
     fn unload_chunks(&mut self, stored: &[Coord], air: &[Coord]) {
@@ -744,6 +748,10 @@ pub struct ChunkStreamer<S, G, M: Mesher, V> {
     damage: HashMap<[i32; 3], dwell_protocol::damage::DamageView>,
     /// The ground items (ADR 0071): the world seed and the gone cells, once the server keeps them.
     ground: Option<(u64, dwell_world::ground::GroundGone)>,
+    /// The cells whose light rules the writes since the last [`Self::flush_relight`] changed, and
+    /// whether those writes were all water alone (`relit_by_water`).
+    relit_cells: Vec<[i32; 3]>,
+    relit_by_water_only: bool,
     /// Loaded chunks as generated and not edited since (their voxels are their generation).
     pristine: HashSet<Coord>,
     /// Edited loaded chunks' voxels as generated (copied before their first edit, or generated
@@ -821,6 +829,8 @@ where
             cuts: HashMap::default(),
             damage: HashMap::default(),
             ground: None,
+            relit_cells: Vec::new(),
+            relit_by_water_only: true,
             pristine: HashSet::default(),
             generated: HashMap::default(),
             stale: HashSet::default(),
@@ -913,6 +923,7 @@ where
         for changes in self.held_edits.remove(&coord).unwrap_or_default() {
             self.apply(coord, &changes);
         }
+        self.flush_relight();
     }
 
     /// A chunk generated for the ground items' rules ([`ChunkSource::generate_base`]): kept while
@@ -1022,6 +1033,7 @@ where
             }
             // Otherwise the chunk is not ours (unloaded meanwhile): the server streams it anew.
         }
+        self.flush_relight();
     }
 
     /// The world's build volume (`WorldBounds::volume`, from its size; a 1× world's is the
@@ -1451,7 +1463,7 @@ where
         };
         let mut chunks = Vec::new();
         for &c in cells {
-            if gone.cells.insert(c) {
+            if gone.insert(c) {
                 chunks.push(c.map(|v| v.div_euclid(CHUNK_SIZE)));
             }
         }
@@ -1750,6 +1762,7 @@ where
             n += changes.changes.len();
             self.write(changes.coord, &changes);
         }
+        self.flush_relight();
         n
     }
 
@@ -1805,7 +1818,7 @@ where
         }
         let near_levels_only = levels_only;
         let levels_only = levels_only && !floods;
-        self.store.edit_chunk(changes);
+        self.store.edit_chunk_unlit(changes, &mut self.relit_cells);
         self.loaded.insert(key, changes.revision);
         if !(levels_only && self.levels_later(key)) {
             let cause = if levels_only {
@@ -1861,7 +1874,15 @@ where
                 self.mark_for(c, if near_levels_only { 4 } else { 2 });
             }
         }
-        if near_levels_only {
+        self.relit_by_water_only &= near_levels_only;
+    }
+
+    /// Relights the cells the writes since the last call changed, all together (`ChunkStore::
+    /// relight`), and queues the chunks whose light changed.
+    fn flush_relight(&mut self) {
+        let cells = std::mem::take(&mut self.relit_cells);
+        self.store.relight(&cells);
+        if std::mem::replace(&mut self.relit_by_water_only, true) {
             self.relit_by_water();
         } else {
             self.relit();
@@ -2194,7 +2215,7 @@ mod tests {
         fn light_changed(&mut self) -> Vec<Coord> {
             std::mem::take(&mut self.light_next)
         }
-        fn edit_chunk(&mut self, c: &ChunkChanges) {
+        fn edit_chunk_unlit(&mut self, c: &ChunkChanges, _relit: &mut Vec<[i32; 3]>) {
             let pairs = c
                 .changes
                 .iter()
