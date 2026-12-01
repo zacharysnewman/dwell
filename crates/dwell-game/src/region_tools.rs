@@ -414,8 +414,11 @@ impl RegionTools {
             ));
         } else if let Some((_, size)) = self.selection() {
             let n: i64 = size.iter().map(|&s| i64::from(s)).product();
-            let over = if fits(size).is_none() {
-                format!(" — at most {} a side", region_edit::MAX_SIDE)
+            let over = if size
+                .iter()
+                .any(|&s| s as usize > region_edit::MAX_SELECTION_SIDE)
+            {
+                format!(" — at most {} a side", region_edit::MAX_SELECTION_SIDE)
             } else {
                 String::new()
             };
@@ -483,6 +486,11 @@ impl RegionTools {
                 let material = if action == T::Clear { 0 } else { ctx.material };
                 if action == T::Replace && ctx.target.is_none() {
                     self.note = "Aim at the block to replace".into();
+                    return None;
+                }
+                if fits(size).is_none() {
+                    // Over one edit's side: one undo step of tiles (owner, 2026-12-01).
+                    self.big_box(op, min, size, material, ctx.target_state, ctx, world);
                     return None;
                 }
                 let size = self.fit(size)?;
@@ -709,6 +717,104 @@ impl RegionTools {
         self.paste = Some(PasteTransform::default());
         self.note = format!("{label}: aim and right click to paste");
         Ok(())
+    }
+
+    /// Fills, clears, hollows or replaces a selection larger than one edit (owner, 2026-12-01:
+    /// "Can you increase the max world select replace size?"), up to `MAX_SELECTION_SIDE` a side:
+    /// tiles of at most `MAX_SIDE` a side from its lowest corner, each an edit the server validates
+    /// as any other (so any server on the line takes them), as one undo step sent as the rate
+    /// allows. A hollow's tiles are pastes of their part of the shell. False (with a note) if a
+    /// tile can't go: nothing is sent then.
+    #[allow(clippy::too_many_arguments)]
+    fn big_box(
+        &mut self,
+        op: RegionEditOp,
+        min: [i32; 3],
+        size: [i32; 3],
+        material: StateId,
+        from: StateId,
+        ctx: &ToolContext,
+        world: &mut impl BoxSource,
+    ) -> bool {
+        if size
+            .iter()
+            .any(|&s| s < 1 || s as usize > region_edit::MAX_SELECTION_SIDE)
+        {
+            self.note = format!(
+                "Too big: at most {} a side",
+                region_edit::MAX_SELECTION_SIDE
+            );
+            return false;
+        }
+        if self.busy() {
+            return false;
+        }
+        if !self.enabled {
+            self.note = "This server doesn't take region edits (an older build)".into();
+            return false;
+        }
+        let Some(eye) = ctx.eye else {
+            return false;
+        };
+        if !box_in_world_of(&self.bounds, min, size) {
+            self.note = "Outside the build volume".into();
+            return false;
+        }
+        let side = region_edit::MAX_SIDE as i32;
+        let max: [i32; 3] = std::array::from_fn(|i| min[i] + size[i] - 1);
+        let mut edits = Vec::new();
+        let mut step = Vec::new();
+        for ty in (0..size[1]).step_by(side as usize) {
+            for tz in (0..size[2]).step_by(side as usize) {
+                for tx in (0..size[0]).step_by(side as usize) {
+                    let at = [tx, ty, tz];
+                    let tsize: [i32; 3] = std::array::from_fn(|i| side.min(size[i] - at[i]));
+                    let tmin: [i32; 3] = std::array::from_fn(|i| min[i] + at[i]);
+                    let (op, cells) = if op == RegionEditOp::Hollow {
+                        // The tile's part of the box's shell: the material on it, air inside.
+                        let mut cells = Vec::with_capacity(tsize.iter().product::<i32>() as usize);
+                        for y in 0..tsize[1] {
+                            for z in 0..tsize[2] {
+                                for x in 0..tsize[0] {
+                                    let c = [tmin[0] + x, tmin[1] + y, tmin[2] + z];
+                                    let shell = (0..3).any(|i| c[i] == min[i] || c[i] == max[i]);
+                                    cells.push(if shell { material } else { 0 });
+                                }
+                            }
+                        }
+                        (RegionEditOp::Paste, cells)
+                    } else {
+                        (op, Vec::new())
+                    };
+                    let edit = RegionEdit {
+                        op,
+                        min: tmin,
+                        size: tsize.map(|s| s as u8),
+                        material,
+                        from,
+                        cells,
+                    };
+                    if !self.in_reach(&edit, eye) {
+                        return false;
+                    }
+                    let Some(before) = world.read_box(tmin, tsize) else {
+                        self.note = "Not loaded yet".into();
+                        return false;
+                    };
+                    step.push(Diff {
+                        min: edit.min,
+                        size: edit.size,
+                        before: self.masked(before, None),
+                        edit: edit.clone(),
+                    });
+                    edits.push(edit);
+                }
+            }
+        }
+        self.redo.clear();
+        self.push_undo(step);
+        self.enqueue(edits);
+        true
     }
 
     /// Pastes a clipboard larger than one edit (turned to `size`, its face-local states `local`) at
@@ -1428,6 +1534,69 @@ mod tests {
         assert_eq!(snapshot(&mut w), filled);
     }
 
+    /// Sends what the tools queued, applying each edit, until the queue is empty.
+    fn drain(t: &mut RegionTools, w: &mut VoxelWorld) -> usize {
+        let mut sent = 0;
+        let mut now = 0.0;
+        while t.progress().is_some() {
+            now += 10_000.0;
+            for m in t.pump(now) {
+                apply(w, Some(m));
+                sent += 1;
+            }
+        }
+        sent
+    }
+
+    #[test]
+    fn a_selection_over_one_edits_side_goes_as_tiles_in_one_undo_step() {
+        // face-a-only: the tools' tiling; each tile is an edit the server checks as any other.
+        // Owner, 2026-12-01: "Can you increase the max world select replace size? I'm trying to
+        // build a simple dam with it and it keeps telling me: Too big: at most 32 a side". Red
+        // before: "Too big" and nothing sent.
+        let (stone, sand, dirt) = (
+            require("dwell:stone"),
+            require("dwell:sand"),
+            require("dwell:dirt"),
+        );
+        let mut w = world();
+        let all = |w: &mut VoxelWorld| read_box(w, [0, 0, 0], [40, 70, 6]).expect("reads");
+        let original = all(&mut w);
+        let mut t = tools();
+        t.act(ToolAction::CornerA, &ctx(Some([0, 0, 0]), stone), &mut w);
+        t.act(ToolAction::CornerB, &ctx(Some([39, 69, 5]), stone), &mut w);
+        assert!(!t.status().contains("at most"), "{}", t.status());
+        assert_eq!(t.act(ToolAction::Fill, &ctx(None, stone), &mut w), None);
+        assert!(!t.note.contains("Too big"), "{}", t.note);
+        assert_eq!(drain(&mut t, &mut w), 2 * 3, "40 × 70 × 6 in tiles of 32");
+        assert!(all(&mut w).iter().all(|&s| s == stone), "filled");
+        assert_eq!(t.undo_depth(), (1, 0), "one undo step");
+        // Replace: the stone becomes dirt.
+        let mut c = ctx(Some([3, 3, 0]), dirt);
+        c.target_state = stone;
+        t.act(ToolAction::Replace, &c, &mut w);
+        drain(&mut t, &mut w);
+        assert!(all(&mut w).iter().all(|&s| s == dirt), "replaced");
+        // Hollow: a sand shell, air inside, across the tiles' seams.
+        t.act(ToolAction::Hollow, &ctx(None, sand), &mut w);
+        drain(&mut t, &mut w);
+        assert_eq!(w.get_voxel(0, 40, 3), sand, "shell");
+        assert_eq!(w.get_voxel(39, 69, 5), sand, "far corner");
+        assert_eq!(w.get_voxel(32, 33, 2), M.air, "inside, by a seam");
+        // Undone step by step: as it was.
+        for _ in 0..3 {
+            t.act(ToolAction::Undo, &ctx(None, 0), &mut w);
+            drain(&mut t, &mut w);
+        }
+        assert_eq!(all(&mut w), original, "undone");
+        // Past the selection's limit: refused, nothing sent.
+        t.act(ToolAction::CornerB, &ctx(Some([300, 1, 1]), stone), &mut w);
+        assert!(t.status().contains("at most 256"), "{}", t.status());
+        assert_eq!(t.act(ToolAction::Fill, &ctx(None, stone), &mut w), None);
+        assert!(t.note.contains("at most 256"), "{}", t.note);
+        assert!(t.progress().is_none());
+    }
+
     #[test]
     fn undo_of_a_box_over_an_unbreakable_block_round_trips() {
         // The sandbox's floor is unbreakable: a fill over it leaves it, and its undo must not
@@ -1542,10 +1711,10 @@ mod tests {
             t.status()
         );
         t.enabled = true;
-        // Too big.
-        t.act(ToolAction::CornerB, &ctx(Some([32, 0, 0]), 0), &mut w);
+        // Too big (past a selection's side; over one edit's goes as tiles).
+        t.act(ToolAction::CornerB, &ctx(Some([256, 0, 0]), 0), &mut w);
         assert_eq!(t.act(ToolAction::Fill, &ctx(None, stone), &mut w), None);
-        assert!(t.status().contains("at most 32"), "{}", t.status());
+        assert!(t.status().contains("at most 256"), "{}", t.status());
         // Too far.
         t.act(ToolAction::CornerA, &ctx(Some([100, 0, 0]), 0), &mut w);
         assert_eq!(t.act(ToolAction::Fill, &ctx(None, stone), &mut w), None);

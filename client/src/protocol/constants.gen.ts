@@ -79,6 +79,7 @@ export const Limits = {
 
 export const RegionEdit = {
   maxSide: 32,
+  maxSelectionSide: 256,
   cellsPerSecond: 65536,
   burstCells: 131072,
   reach: 64,
