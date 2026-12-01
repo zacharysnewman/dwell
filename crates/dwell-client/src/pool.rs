@@ -260,13 +260,23 @@ impl Pool {
 
     /// Queues a job; it starts when its kind has room.
     pub fn submit(&mut self, purpose: Purpose, job: Job) {
+        self.submit_at(purpose, job, false);
+    }
+
+    /// Queues a job, ahead of every job of its kind waiting if `first` (an urgent chunk re-mesh,
+    /// `MeshJob::urgent`).
+    pub fn submit_at(&mut self, purpose: Purpose, job: Job, first: bool) {
         let id = self.next;
         self.next = self.next.wrapping_add(1).max(1);
         let mesh = job.is_mesh();
         self.purposes.insert(id, (purpose, mesh));
         let now = crate::telemetry::now_ms();
         self.times.insert(id, (now, now));
-        self.queued[usize::from(mesh)].push_back((id, job));
+        if first {
+            self.queued[usize::from(mesh)].push_front((id, job));
+        } else {
+            self.queued[usize::from(mesh)].push_back((id, job));
+        }
         self.pump();
     }
 
@@ -486,7 +496,7 @@ impl Mesher for MeshJobs {
             let p = self.0.borrow();
             (p.water_tops, p.cards, p.plants, p.day)
         };
-        self.0.borrow_mut().submit(
+        self.0.borrow_mut().submit_at(
             Purpose::ChunkMesh(job.coord, job.token),
             Job::MeshChunk {
                 padded: job.padded,
@@ -501,6 +511,7 @@ impl Mesher for MeshJobs {
                 plants,
                 day,
             },
+            job.urgent,
         );
     }
 }
@@ -663,6 +674,37 @@ mod tests {
         assert_eq!(held.borrow().started, vec![1]);
         assert_eq!(pool.borrow_mut().poll().len(), 1);
         assert_eq!(held.borrow().started, vec![1, 2]);
+    }
+
+    #[test]
+    fn an_urgent_chunk_mesh_starts_before_the_meshes_waiting() {
+        // BUGS.md #249: a dam's removal drawn 30 s late, its re-mesh queued behind a flood's.
+        let held = Rc::new(RefCell::new(Held {
+            cap: 1,
+            ..Default::default()
+        }));
+        let pool = Pool::new(Box::new(held.clone()));
+        let mut mesher = MeshJobs(pool.clone());
+        let job = |c: Coord, urgent: bool| MeshJob {
+            coord: c,
+            token: 1,
+            padded: Vec::new(),
+            light: Vec::new(),
+            mirror: false,
+            cuts: Vec::new(),
+            damage: Vec::new(),
+            ground: None,
+            generated: Vec::new(),
+            urgent,
+        };
+        for x in 0..4 {
+            mesher.mesh(job([x, 0, 0], false));
+        }
+        mesher.mesh(job([9, 0, 0], true));
+        // the first in flight; the urgent one next, ahead of the three waiting before it
+        held.borrow_mut().done.push((1, Output::Failed("x".into())));
+        pool.borrow_mut().poll();
+        assert_eq!(held.borrow().started, vec![1, 5]);
     }
 
     #[test]

@@ -390,7 +390,15 @@ pub struct MeshJob {
     /// `padded` as generated, where a chunk it reads is edited (the ground items' rules read the
     /// terrain as generated); empty: as `padded`.
     pub generated: Vec<u16>,
+    /// A drawn chunk re-meshed for a change that isn't its water's alone (a block placed or
+    /// broken): the workers start it before the jobs already waiting (BUGS.md #249: a dam's
+    /// removal drawn 30 s late behind a flood's water re-meshes).
+    pub urgent: bool,
 }
+
+/// At most this share of the mesher's jobs in flight are re-meshes for the water alone, so the
+/// rest always has room for block changes and new chunks (BUGS.md #249).
+pub const WATER_JOBS_SHARE: f64 = 0.5;
 
 /// The meshing workers.
 pub trait Mesher {
@@ -701,6 +709,8 @@ pub struct ChunkStreamer<S, G, M: Mesher, V> {
     dirty: DirtySet,
     /// When each chunk's last re-mesh for its water alone started (`mesh_dirty`'s clock, ms).
     water_meshed_at: HashMap<Coord, f64>,
+    /// Chunks whose job in flight is a re-mesh for their water alone.
+    water_meshing: HashSet<Coord>,
     meshed: HashSet<Coord>,
     /// Mesh jobs in flight → token (a newer job or an unload supersedes).
     meshing: HashMap<Coord, u64>,
@@ -792,6 +802,7 @@ where
             held_edits: HashMap::default(),
             dirty: DirtySet::default(),
             water_meshed_at: HashMap::default(),
+            water_meshing: HashSet::default(),
             meshed: HashSet::default(),
             meshing: HashMap::default(),
             resyncing: HashSet::default(),
@@ -984,6 +995,8 @@ where
             self.dirty.remove(&key);
             self.water_meshed_at.remove(&key);
             self.meshing.remove(&key);
+            self.water_meshing.remove(&key);
+            self.water_meshing.remove(&key);
             self.levels_after_mesh.remove(&key);
             if self.meshed.remove(&key) {
                 self.view.set_terrain_chunk(key, [0, 0, 0], None);
@@ -1254,7 +1267,18 @@ where
         let mut count = 0;
         let mesh_forces = !lit_past;
         let waiting = !keyed.is_empty();
+        let water_max =
+            ((self.mesher.capacity() as f64 * WATER_JOBS_SHARE).floor() as usize).max(1);
+        let mut water_jobs = self
+            .meshing
+            .keys()
+            .filter(|c| self.water_meshing.contains(*c))
+            .count();
         for (_, c) in keyed {
+            let water = self.dirty.water_only(&c);
+            if water && water_jobs >= water_max {
+                continue; // the water's share of the workers is full: it waits
+            }
             if count >= room
                 || !self
                     .mesh_cost
@@ -1262,8 +1286,13 @@ where
             {
                 break;
             }
-            if self.dirty.water_only(&c) {
+            let urgent = !water && self.meshed.contains(&c);
+            if water {
                 self.water_meshed_at.insert(c, t);
+                self.water_meshing.insert(c);
+                water_jobs += 1;
+            } else {
+                self.water_meshing.remove(&c);
             }
             self.dirty.remove(&c);
             self.token += 1;
@@ -1291,6 +1320,7 @@ where
                 mirror: face_of_chunk_y(c[1]) == Face::B,
                 cuts,
                 damage,
+                urgent,
             });
             count += 1;
             let t1 = now();
@@ -1357,6 +1387,7 @@ where
             return; // unloaded or superseded meanwhile
         }
         self.meshing.remove(&coord);
+        self.water_meshing.remove(&coord);
         let water_moved = self.levels_after_mesh.remove(&coord);
         if self.stale.remove(&coord) {
             return; // a cell in it was hidden or shown since: meshed again
@@ -1678,6 +1709,7 @@ where
         }
         self.dirty.remove(&key);
         self.meshing.remove(&key);
+        self.water_meshing.remove(&key);
         if self.meshed.remove(&key) {
             self.view.set_terrain_chunk(key, [0, 0, 0], None);
         }
@@ -2940,6 +2972,36 @@ mod tests {
         cap.mesher_mut().capacity = Some(1);
         cap.mesh_dirty([0.0; 3], budget, || 1200.0);
         assert_eq!(jobs(&cap), vec![[2, 0, 0]], "the block change first");
+    }
+
+    // face-a-only: the streamer's bookkeeping is face-blind (the view takes the face's mirror).
+    #[test]
+    fn the_water_takes_at_most_half_the_mesh_jobs_and_a_block_change_is_urgent() {
+        // BUGS.md #249: a flood's water re-meshes filled the job pool and a dam's removal waited
+        // 30 s behind them.
+        let water = dwell_blocks::require("dwell:water");
+        let low = dwell_blocks::liquid_at_fill(water, 0.5);
+        let stone = dwell_blocks::require("dwell:stone");
+        let (mut s, _) = setup();
+        s.view_mut().tiles = false;
+        for x in 0..6 {
+            s.on_chunk_data(explicit([2 * x, 0, 0], 3, water));
+        }
+        s.mesh_dirty([0.0; 3], StreamBudget::new(200.0, 100.0), no_clock);
+        flush(&mut s);
+        s.mesher_mut().capacity = Some(4);
+        for x in 0..6 {
+            s.on_voxel_modification(&[modification([2 * x, 0, 0], 4, &[5 | (5 << 5), low])]);
+        }
+        let started = s.mesh_dirty([0.0; 3], StreamBudget::new(200.0, 100.0), || 1000.0);
+        assert_eq!(started, 2, "the water's half of 4");
+        assert!(s.mesher().jobs.iter().all(|j| !j.urgent));
+        // A block broken in a drawn chunk: started with the water's jobs still in flight, urgent.
+        s.on_voxel_modification(&[modification([10, 0, 0], 5, &[5 | (5 << 5), stone])]);
+        s.mesh_dirty([0.0; 3], StreamBudget::new(200.0, 100.0), || 1000.0);
+        let last = s.mesher().jobs.last().expect("a job");
+        assert_eq!(last.coord, [10, 0, 0]);
+        assert!(last.urgent, "ahead of the waiting jobs");
     }
 
     #[test]
