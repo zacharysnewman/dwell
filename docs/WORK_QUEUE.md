@@ -108,6 +108,13 @@ builds it: one made before keeps its four dams only), 200 m west of the 8-block 
 `scenes.rs` `the_aqueduct_river_splits_and_its_shallow_branch_crosses_over_the_steep_one`, `water::tests`
 `a_spring_pours_its_rate_down_a_channel_and_a_sink_takes_it`. Falls short: the steep branch can't run under the
 trough (the water grid holds one surface per column; BUGS.md #248, its test ignored and red).
+Fix 1 built 2026-11-30: a column drawn again visits only the rows between its drawn level and its new one (`water.rs`
+`draw`; a column not drawn since an edit or a scan still from its floor). Test: `water::tests`
+`a_deep_pool_rising_redraws_only_the_rows_its_level_crossed` (red: ~26 rows a column; green: a few). Re-measured (the
+same run as above): drawing ~900 → ~110 ms a second at the peak, the same writes each second; the server's water
+work at the peak ~1.45 → ~0.68 s a second (tick mean 26 → 13 ms). Left: the flow ~340 ms, applying the writes ~210
+ms, the clients' re-meshing ~1.2 s a second (fixes 2 and 3). The before/after recordings: `.claude/skills/record/videos/
+dam-break-64` (real time, 9:16; the before captured at 11.5 fps).
 
 ## Cherry-picked next (owner, 2026-11-26)
 

@@ -480,6 +480,9 @@ pub struct StepCost {
     pub currents_ms: f64,
     pub draw_ms: f64,
     pub writes: u64,
+    /// Columns drawn again (their level moved past the hysteresis) and the rows they visited.
+    pub draw_cols: u64,
+    pub draw_rows: u64,
 }
 
 impl std::fmt::Debug for Water {
@@ -2006,7 +2009,18 @@ impl Water {
                 }
                 let (f, (x, z), floor) = (k.f, k.xz(l), k.w.floor[l]);
                 let top = level.max(if drawn.is_nan() { level } else { drawn });
-                let (r0, mut r1) = (row_of_m(f64::from(floor)), row_of_m(f64::from(top)) + 1);
+                // Only the rows between the drawn level and the new one can change (owner,
+                // 2026-11-30, the dam-break measurement: re-checking every column from its floor
+                // cost ~900 ms a second at a 64-block dam's peak); a column not drawn since its
+                // cells were written otherwise is drawn whole, from its floor.
+                let bottom = if drawn.is_nan() {
+                    floor
+                } else {
+                    level.min(drawn)
+                };
+                let r0 = row_of_m(f64::from(floor)).max(row_of_m(f64::from(bottom)) - 1);
+                let mut r1 = row_of_m(f64::from(top)) + 1;
+                self.cost.draw_cols += 1;
                 // Not drawn since its cells were written otherwise (a held lake freed, a scan, an
                 // edit): the liquid standing on in the column over its level is its own, cleared
                 // too (BUGS.md #177: a sheet of water hung along a removed dam's face).
@@ -2019,6 +2033,7 @@ impl Water {
                         r1 += 1;
                     }
                 }
+                self.cost.draw_rows += (r1 - r0 + 1).max(0) as u64;
                 for r in r0..=r1 {
                     let w = cell(f, x, r, z);
                     let Some(now) = self.cells.get(w) else {
