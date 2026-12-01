@@ -189,9 +189,9 @@ fn floor_at(world: &Cells, f: FaceFrame, x: i32, z: i32, at: f64) -> Option<f32>
     }
 }
 
-/// How many threads share `n` awake chunks' work (CPU step 4): natively up to the cores less one
-/// (the server's tick has one), at least `PER_THREAD` chunks each, or `most` if set (a test: a
-/// chunk each at least); one in the browser's module.
+/// Whether `n` awake chunks' work is shared among threads (CPU step 4): natively when there are
+/// enough of them (`PER_THREAD` a core), or always past one if `most` is set (a test); never in
+/// the browser's module.
 fn threads_for(n: usize, most: usize) -> usize {
     #[cfg(target_arch = "wasm32")]
     {
@@ -201,17 +201,37 @@ fn threads_for(n: usize, most: usize) -> usize {
     #[cfg(not(target_arch = "wasm32"))]
     {
         const PER_THREAD: usize = 12;
-        static CORES: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
-        let cores = *CORES.get_or_init(|| {
-            std::thread::available_parallelism()
-                .map_or(1, |n| n.get().saturating_sub(1).clamp(1, 8))
-        });
-        // a set cap (a test) shares even a few chunks; otherwise each thread takes enough
         if most == 0 {
-            cores.min(n / PER_THREAD).max(1)
+            usize::from(n >= 2 * PER_THREAD) + 1
         } else {
             most.min(n).max(1)
         }
+    }
+}
+
+/// Runs `f` on each item with its output, shared among rayon's kept pool of threads natively
+/// when `threads` is over one (each thread its own scratch from `init`), else in order here. The
+/// items' work reads only shared state and writes only its own output, so the result is the same.
+fn shared<T: Sync, O: Send, S>(
+    items: &[T],
+    outs: &mut [O],
+    threads: usize,
+    init: impl Fn() -> S + Sync + Send,
+    f: impl Fn(&mut S, &T, &mut O) + Sync + Send,
+) {
+    #[cfg(not(target_arch = "wasm32"))]
+    if threads > 1 {
+        use rayon::prelude::*;
+        items
+            .par_iter()
+            .zip(outs.par_iter_mut())
+            .for_each_init(&init, |s, (t, o)| f(s, t, o));
+        return;
+    }
+    let _ = threads;
+    let mut s = init();
+    for (t, o) in items.iter().zip(outs) {
+        f(&mut s, t, o);
     }
 }
 
@@ -258,6 +278,53 @@ fn face(
     nq.clamp(-limit, limit)
 }
 
+/// An awake chunk's settled faces (`Water::settle_chunk`): its flows, and each face toward a
+/// sleeping chunk as (column, +z, its flow, whether it jumped).
+#[derive(Clone)]
+struct SettleOut {
+    qx: Box<[f32; CA]>,
+    qz: Box<[f32; CA]>,
+    px: Box<[f32; CA]>,
+    pz: Box<[f32; CA]>,
+    edges: Vec<(usize, bool, f32, bool)>,
+}
+
+impl Default for SettleOut {
+    fn default() -> Self {
+        Self {
+            qx: Box::new([0.0; CA]),
+            qz: Box::new([0.0; CA]),
+            px: Box::new([0.0; CA]),
+            pz: Box::new([0.0; CA]),
+            edges: Vec::new(),
+        }
+    }
+}
+
+/// An awake chunk's columns' net flows, the water's and the rest's (`Water::balance_chunk`).
+#[derive(Clone)]
+struct BalanceOut {
+    net: [f32; CA],
+    rest: [f32; CA],
+    /// Each column's share as the shares stood, its run-off where it has none, and whether any
+    /// share of the chunk changed.
+    share: [f32; CA],
+    run: [f32; CA],
+    changed: bool,
+}
+
+impl Default for BalanceOut {
+    fn default() -> Self {
+        Self {
+            net: [0.0; CA],
+            rest: [0.0; CA],
+            share: [0.0; CA],
+            run: [0.0; CA],
+            changed: false,
+        }
+    }
+}
+
 /// A chunk's water as it is, or as generated.
 fn lay(k: &Chunk, rest: bool) -> &Layer {
     if rest { &k.r } else { &k.w }
@@ -270,22 +337,22 @@ struct Layer {
     floor: [f32; CA],
     depth: [f32; CA],
     /// Discharge across each column's +x and +z face (m²/s), and this substep's.
-    qx: [f32; CA],
-    qz: [f32; CA],
-    nqx: [f32; CA],
-    nqz: [f32; CA],
+    qx: Box<[f32; CA]>,
+    qz: Box<[f32; CA]>,
+    nqx: Box<[f32; CA]>,
+    nqz: Box<[f32; CA]>,
     /// The river's flow carried across each column's +x and +z face (m²/s; the map's, through
     /// the faces open to it), and this substep's: kept apart from the law's, which its friction
     /// would otherwise take back.
-    px: [f32; CA],
-    pz: [f32; CA],
-    npx: [f32; CA],
-    npz: [f32; CA],
-    scale: [f32; CA],
+    px: Box<[f32; CA]>,
+    pz: Box<[f32; CA]>,
+    npx: Box<[f32; CA]>,
+    npz: Box<[f32; CA]>,
+    scale: Box<[f32; CA]>,
     /// Water s since each face's flow last reversed (infinite: not seen), for the slosh's drag;
     /// not saved (a loaded world's faces wait for their next reversal).
-    tqx: [f32; CA],
-    tqz: [f32; CA],
+    tqx: Box<[f32; CA]>,
+    tqz: Box<[f32; CA]>,
 }
 
 impl Layer {
@@ -293,17 +360,17 @@ impl Layer {
         Layer {
             floor: [f32::NAN; CA],
             depth: [0.0; CA],
-            qx: [0.0; CA],
-            qz: [0.0; CA],
-            nqx: [0.0; CA],
-            nqz: [0.0; CA],
-            px: [0.0; CA],
-            pz: [0.0; CA],
-            npx: [0.0; CA],
-            npz: [0.0; CA],
-            scale: [1.0; CA],
-            tqx: [f32::INFINITY; CA],
-            tqz: [f32::INFINITY; CA],
+            qx: Box::new([0.0; CA]),
+            qz: Box::new([0.0; CA]),
+            nqx: Box::new([0.0; CA]),
+            nqz: Box::new([0.0; CA]),
+            px: Box::new([0.0; CA]),
+            pz: Box::new([0.0; CA]),
+            npx: Box::new([0.0; CA]),
+            npz: Box::new([0.0; CA]),
+            scale: Box::new([1.0; CA]),
+            tqx: Box::new([f32::INFINITY; CA]),
+            tqz: Box::new([f32::INFINITY; CA]),
         }
     }
 }
@@ -472,6 +539,13 @@ pub struct Water {
     cfg: Settings,
     /// The law's faces for each awake chunk this substep (`law_awake`), kept between substeps.
     law_out: Vec<law::Faces>,
+    /// The limiter's scales of each awake chunk this substep (`momentum`), kept between substeps.
+    #[allow(clippy::vec_box)] // swapped into the layers' boxes, not copied
+    limit_out: Vec<Box<[f32; CA]>>,
+    /// The settled faces of each awake chunk this substep (`settle`), kept between substeps.
+    settle_out: Vec<SettleOut>,
+    /// Each awake chunk's columns' net flows this substep (the balance's).
+    balance_out: Vec<BalanceOut>,
     /// The most threads the law may share its chunks among (0: as the machine has cores).
     max_threads: usize,
     chunks: Vec<Box<Chunk>>,
@@ -1465,40 +1539,28 @@ impl Water {
             }
         }
         self.law_awake(&awake, rest, dt);
-        // the outflow limiter, for awake free columns
-        for c in 0..self.chunks.len() {
-            if self.chunks[c].active & 1 == 0 || skips(self, c) {
-                continue;
-            }
-            for l in 0..CA {
-                if self.chunks[c].held[l] {
-                    continue;
-                }
-                let (floor, d, mut out) = {
-                    let k = lay(&self.chunks[c], rest);
-                    (
-                        k.floor[l],
-                        k.depth[l],
-                        (k.nqx[l] + k.npx[l]).max(0.0) + (k.nqz[l] + k.npz[l]).max(0.0),
-                    )
-                };
-                if floor.is_nan() {
-                    continue;
-                }
-                if let Some((c2, l2)) = self.step_col(c, l, 1) {
-                    let n = lay(&self.chunks[c2], rest);
-                    out += (-(n.nqx[l2] + n.npx[l2])).max(0.0);
-                }
-                if let Some((c2, l2)) = self.step_col(c, l, 3) {
-                    let n = lay(&self.chunks[c2], rest);
-                    out += (-(n.nqz[l2] + n.npz[l2])).max(0.0);
-                }
-                let out = out * dt;
-                let k = &mut self.chunks[c];
-                let k = if rest { &mut k.r } else { &mut k.w };
-                k.scale[l] = if out > d { d / out } else { 1.0 };
-            }
+        // the outflow limiter, for awake free columns: shared among threads natively (each reads
+        // the faces and fills its own chunk's scales), then taken
+        let mut scales = std::mem::take(&mut self.limit_out);
+        if scales.len() < awake.len() {
+            scales.resize_with(awake.len(), || Box::new([1.0; CA]));
         }
+        {
+            let me = &*self;
+            shared(
+                &awake,
+                &mut scales[..awake.len()],
+                threads_for(awake.len(), self.max_threads),
+                || (),
+                |_, &c, o| me.limit_chunk(c, rest, dt, o),
+            );
+        }
+        for (&c, o) in awake.iter().zip(scales.iter_mut()) {
+            let k = &mut self.chunks[c];
+            let k = if rest { &mut k.r } else { &mut k.w };
+            std::mem::swap(&mut k.scale, o);
+        }
+        self.limit_out = scales;
         // a rest whose law gave no flow anywhere in its chunk is still (until a rest column is set)
         if rest {
             for k in self.chunks.iter_mut() {
@@ -1509,6 +1571,31 @@ impl Water {
                     });
                 }
             }
+        }
+    }
+
+    /// An awake chunk's outflow limiter (each free column's outflows scaled to the water it has),
+    /// for `momentum`, not written.
+    #[allow(clippy::needless_range_loop)] // `l` indexes several arrays and finds neighbours
+    fn limit_chunk(&self, c: usize, rest: bool, dt: f32, o: &mut [f32; CA]) {
+        let k = lay(&self.chunks[c], rest);
+        o.copy_from_slice(&k.scale[..]);
+        for l in 0..CA {
+            if self.chunks[c].held[l] || k.floor[l].is_nan() {
+                continue;
+            }
+            let mut out = (k.nqx[l] + k.npx[l]).max(0.0) + (k.nqz[l] + k.npz[l]).max(0.0);
+            if let Some((c2, l2)) = self.step_col(c, l, 1) {
+                let n = lay(&self.chunks[c2], rest);
+                out += (-(n.nqx[l2] + n.npx[l2])).max(0.0);
+            }
+            if let Some((c2, l2)) = self.step_col(c, l, 3) {
+                let n = lay(&self.chunks[c2], rest);
+                out += (-(n.nqz[l2] + n.npz[l2])).max(0.0);
+            }
+            let out = out * dt;
+            let d = k.depth[l];
+            o[l] = if out > d { d / out } else { 1.0 };
         }
     }
 
@@ -1596,35 +1683,24 @@ impl Water {
         }
         {
             let me = &*self;
-            let work = |cs: &[usize], os: &mut [law::Faces]| {
-                let mut h = Box::new(law::Halo::new());
-                for (&c, o) in cs.iter().zip(os) {
-                    me.law_faces(c, rest, dt, &mut h, o);
-                }
-            };
-            let outs = &mut outs[..awake.len()];
-            let threads = threads_for(awake.len(), self.max_threads);
-            if threads <= 1 {
-                work(awake, outs);
-            } else {
-                let per = awake.len().div_ceil(threads);
-                let work = &work;
-                std::thread::scope(|s| {
-                    for (cs, os) in awake.chunks(per).zip(outs.chunks_mut(per)) {
-                        s.spawn(move || work(cs, os));
-                    }
-                });
-            }
+            shared(
+                awake,
+                &mut outs[..awake.len()],
+                threads_for(awake.len(), self.max_threads),
+                || Box::new(law::Halo::new()),
+                |h, &c, o| me.law_faces(c, rest, dt, h, o),
+            );
         }
-        for (&c, o) in awake.iter().zip(&outs) {
+        // each chunk takes its faces' arrays (swapped: the old ones are written over next time)
+        for (&c, o) in awake.iter().zip(outs.iter_mut()) {
             let k = &mut self.chunks[c];
             let k = if rest { &mut k.r } else { &mut k.w };
-            k.nqx = o.nqx;
-            k.nqz = o.nqz;
-            k.tqx = o.tqx;
-            k.tqz = o.tqz;
-            k.npx = o.npx;
-            k.npz = o.npz;
+            std::mem::swap(&mut k.nqx, &mut o.nqx);
+            std::mem::swap(&mut k.nqz, &mut o.nqz);
+            std::mem::swap(&mut k.tqx, &mut o.tqx);
+            std::mem::swap(&mut k.tqz, &mut o.tqz);
+            std::mem::swap(&mut k.npx, &mut o.npx);
+            std::mem::swap(&mut k.npz, &mut o.npz);
         }
         self.law_out = outs;
     }
@@ -1723,10 +1799,42 @@ impl Water {
     /// sleeping chunk, (sleeper, the flow into it, sleeper's column, whether the face jumped).
     fn settle(&mut self, rest: bool) -> Vec<(usize, usize, bool, f32, bool)> {
         let jump = self.cfg.jump;
+        // the awake chunks' faces, shared among threads natively (each reads the layer and fills
+        // its own), then written in chunk order with the rest, as one at a time would
+        let awake: Vec<usize> = (0..self.chunks.len())
+            .filter(|&c| self.chunks[c].active & 1 != 0)
+            .collect();
+        let mut outs = std::mem::take(&mut self.settle_out);
+        if outs.len() < awake.len() {
+            outs.resize_with(awake.len(), SettleOut::default);
+        }
+        {
+            let me = &*self;
+            shared(
+                &awake,
+                &mut outs[..awake.len()],
+                threads_for(awake.len(), self.max_threads),
+                || (),
+                |_, &c, o| me.settle_chunk(c, rest, jump, o),
+            );
+        }
         let mut edges = Vec::new();
+        let mut next = 0;
         for c in 0..self.chunks.len() {
             let a = self.chunks[c].active;
             if a == 0 {
+                continue;
+            }
+            if a & 1 != 0 {
+                let o = &mut outs[next];
+                next += 1;
+                let k = &mut self.chunks[c];
+                let k = if rest { &mut k.r } else { &mut k.w };
+                std::mem::swap(&mut k.qx, &mut o.qx);
+                std::mem::swap(&mut k.qz, &mut o.qz);
+                std::mem::swap(&mut k.px, &mut o.px);
+                std::mem::swap(&mut k.pz, &mut o.pz);
+                edges.extend(o.edges.iter().map(|&(l, zf, t, j)| (c, l, zf, t, j)));
                 continue;
             }
             for l in 0..CA {
@@ -1771,7 +1879,95 @@ impl Water {
                 }
             }
         }
+        self.settle_out = outs;
         edges
+    }
+
+    /// Whether chunk `c`'s rest and its neighbours' are still: every rest flow it reads is zero
+    /// (`share` keeps its latch, the rest's net is nothing).
+    fn rest_still(&self, c: usize) -> bool {
+        !self.chunks[c].rest_moving
+            && self.chunks[c]
+                .nbr
+                .iter()
+                .all(|&m| m == NONE || !self.chunks[m as usize].rest_moving)
+    }
+
+    /// An awake chunk's columns' net flows (m/s; the water's, and the rest's unless still), for
+    /// the balance, not written. Each column's share is taken in order by the balance: a cut
+    /// reaches down a river in one sweep, reading the shares already taken upstream.
+    fn balance_chunk(&self, c: usize, o: &mut BalanceOut) {
+        let still = self.rest_still(c);
+        let k = &self.chunks[c];
+        o.changed = false;
+        for l in 0..CA {
+            if k.w.floor[l].is_nan() || k.held[l] {
+                continue;
+            }
+            o.net[l] = self.net(c, l, false);
+            o.rest[l] = if still { 0.0 } else { self.net(c, l, true) };
+            // its share as the shares stand (`Self::share`): the sweep's own unless one changes
+            // somewhere this substep (then the balance takes them in order itself)
+            let share = if still {
+                if Self::out_of_rest(k, l) {
+                    0.0
+                } else {
+                    k.share[l]
+                }
+            } else {
+                self.share(c, l)
+            };
+            o.changed |= share != k.share[l];
+            o.share[l] = share;
+            o.run[l] = if share > 0.0 { 0.0 } else { self.runs_on(c, l) };
+        }
+    }
+
+    /// An awake chunk's faces settled (the limiter applied), for [`Self::settle`], not written:
+    /// its flows, and its faces toward a sleeping chunk.
+    fn settle_chunk(&self, c: usize, rest: bool, jump: f32, o: &mut SettleOut) {
+        let ka = &self.chunks[c];
+        let la = lay(ka, rest);
+        o.qx.copy_from_slice(&la.qx[..]);
+        o.qz.copy_from_slice(&la.qz[..]);
+        o.px.copy_from_slice(&la.px[..]);
+        o.pz.copy_from_slice(&la.pz[..]);
+        o.edges.clear();
+        for l in 0..CA {
+            for (zf, d) in [(false, 0usize), (true, 2usize)] {
+                let Some((c2, l2)) = self.step_col(c, l, d) else {
+                    continue;
+                };
+                let kb = &self.chunks[c2];
+                let lb = lay(kb, rest);
+                let raw = if zf { la.nqz[l] } else { la.nqx[l] };
+                let rawp = if zf { la.npz[l] } else { la.npx[l] };
+                let s = if raw + rawp > 0.0 {
+                    if ka.awake { la.scale[l] } else { 1.0 }
+                } else if kb.awake {
+                    lb.scale[l2]
+                } else {
+                    1.0
+                };
+                let (nq, np) = (raw * s, rawp * s);
+                let old = if zf {
+                    la.qz[l] + la.pz[l]
+                } else {
+                    la.qx[l] + la.px[l]
+                };
+                if zf {
+                    o.qz[l] = nq;
+                    o.pz[l] = np;
+                } else {
+                    o.qx[l] = nq;
+                    o.px[l] = np;
+                }
+                if c != c2 && ka.awake != kb.awake {
+                    let total = nq + np;
+                    o.edges.push((l, zf, total, (total - old).abs() > jump));
+                }
+            }
+        }
     }
 
     /// Whether column `l` of chunk `k` is out of the water as generated: no rest there (a column an
@@ -2001,25 +2197,38 @@ impl Water {
         let t = f64::from(dt) + self.t;
         let cfg = self.cfg;
         let mut slept: Vec<(usize, f64)> = Vec::new();
-        for c in 0..n {
-            if !self.chunks[c].awake {
-                continue;
-            }
+        // each awake column's net flows, shared among threads natively (each reads the settled
+        // flows and fills its own chunk's), then the balance in chunk order
+        let awake: Vec<usize> = (0..n).filter(|&c| self.chunks[c].awake).collect();
+        let mut nets = std::mem::take(&mut self.balance_out);
+        if nets.len() < awake.len() {
+            nets.resize_with(awake.len(), BalanceOut::default);
+        }
+        {
+            let me = &*self;
+            shared(
+                &awake,
+                &mut nets[..awake.len()],
+                threads_for(awake.len(), self.max_threads),
+                || (),
+                |_, &c, o| me.balance_chunk(c, o),
+            );
+        }
+        // No share changed as they stood: the sweep in order would read the same, so the shares
+        // and run-offs worked out with the flows stand; else they are taken in order here.
+        let in_order = nets[..awake.len()].iter().any(|o| o.changed);
+        for (at, &c) in awake.iter().enumerate() {
             let mut moved = 0.0f32;
             let mut bal = 0.0f64;
-            // its rest and its neighbours' still: every rest flow it reads is zero (`share` keeps
-            // its latch, the rest's net is nothing)
-            let still = !self.chunks[c].rest_moving
-                && self.chunks[c]
-                    .nbr
-                    .iter()
-                    .all(|&m| m == NONE || !self.chunks[m as usize].rest_moving);
+            let still = self.rest_still(c);
             for l in 0..CA {
                 let k = &self.chunks[c];
                 if k.w.floor[l].is_nan() || k.held[l] {
                     continue;
                 }
-                let share = if still {
+                let share = if !in_order {
+                    nets[at].share[l]
+                } else if still {
                     if Self::out_of_rest(k, l) {
                         0.0
                     } else {
@@ -2028,13 +2237,11 @@ impl Water {
                 } else {
                     self.share(c, l)
                 };
-                let net = self.net(c, l, false)
+                let net = nets[at].net[l]
                     - if share > 0.0 {
-                        if still {
-                            0.0
-                        } else {
-                            share * self.net(c, l, true)
-                        }
+                        if still { 0.0 } else { share * nets[at].rest[l] }
+                    } else if !in_order {
+                        nets[at].run[l]
                     } else {
                         self.runs_on(c, l)
                     };
@@ -2119,8 +2326,8 @@ impl Water {
             } else if t - k.calm_t >= cfg.calm_s && k.owed == 0.0 {
                 k.awake = false;
                 slept.push((c, bal));
-                k.w.scale = [1.0; CA];
-                k.r.scale = [1.0; CA];
+                *k.w.scale = [1.0; CA];
+                *k.r.scale = [1.0; CA];
                 // what rests is drawn as it is (no margin)
                 for l in 0..CA {
                     if !k.held[l] {
@@ -2129,6 +2336,7 @@ impl Water {
                 }
             }
         }
+        self.balance_out = nets;
         // a free column the change has reached (its level `RELEASE` off its rest) frees the held
         // columns beside it
         let mut free: Vec<(usize, usize)> = Vec::new();

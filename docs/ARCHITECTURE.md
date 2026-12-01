@@ -3838,7 +3838,7 @@ in 0.48.2.
 - **The law's speed** (2026-12-01, WATER_SURFACE_GRID.md §2f″): an awake chunk's faces are computed
   eight at a time (SIMD, `wide`'s `f32x8`: NEON, SSE/AVX, simd128) from a halo of its columns and one
   round it; natively the awake chunks are shared among threads (the cores less one, at least 12 chunks a
-  thread; `std::thread::scope` each substep), each filling its own chunks' faces, written after, so the
+  thread; rayon's kept pool, with the limiter, the settle and the balance's flow sums), each filling its own chunks' faces, written after, so the
   water moves bit for bit as on one thread. The browser's module runs it on one thread.
 - **The slosh's drag** (BUGS.md #41b): deep still water's slosh, which Manning's friction on a speed
   barely damps, kept a stirred reservoir past the sleep band for ever. A face whose flow reversed within

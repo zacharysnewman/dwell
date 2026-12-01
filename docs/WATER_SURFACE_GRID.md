@@ -541,12 +541,20 @@ At the 64-block dam's peak the law went from ~136 to ~54 ms a second and the res
 ## 2f‴. The law shared among threads (CPU step 4, 2026-12-01)
 
 Natively (the desktop server, a dedicated server) the awake chunks' law is shared among threads: the cores less one, at
-least 12 chunks a thread, spawned with `std::thread::scope` each layer's substep. Each thread reads the layer as it was
+least 12 chunks a thread (since fix 2, rayon's kept pool). Each thread reads the layer as it was
 and fills its own chunks' faces (`law::Faces`, kept between substeps); they are written after, so the water moves bit
 for bit as on one thread (`the_law_shared_among_threads_moves_the_water_exactly_as_one_thread_does`). The browser's
 module (the page's local world) runs it on one thread: WebAssembly threads would need shared memory and a
 cross-origin-isolated page. At the 64-block dam's peak (an M1, 4 performance cores) the law went from ~54 to ~33 ms
 a second; the water's whole step barely moved (~260 ms), the settle, balance and drawing being one thread still.
+
+Fix 2 (2026-12-01): rayon's kept pool replaces the threads spawned each substep, and takes the outflow limiter, the settle
+and the balance's flow sums too, each chunk's work read-only into its own output (`SettleOut`, `BalanceOut`, the limiter's
+scales), then taken in chunk order (the layers' flow arrays boxed and swapped, not copied). A column's share of the rest
+is worked out with the flows as the shares stand and kept unless one changes in that substep; then they are taken in
+order as before, so a cut runs down a river in one sweep. The water moves bit for bit as on one thread. At the 64-block
+dam's peak the flow went from ~145 to ~95 ms a second and the water's step from ~261 to ~209; the drawing (~74) stays on
+one thread (a column's ramps read its neighbours' cells as written).
 
 ## 2g. Springs and sinks (built, 2026-11-30)
 
