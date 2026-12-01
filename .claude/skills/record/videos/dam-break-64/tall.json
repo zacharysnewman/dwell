@@ -1,0 +1,19 @@
+{
+ "formatVersion": 1,
+ "name": "the 64-block dam break, 9:16: high over the lake looking down the valley, drifting downstream after the flood front",
+ "keyframes": [
+  {
+   "t": 0,
+   "position": [300, 125, 120],
+   "target": [310, 40, 330],
+   "fov": 60,
+   "timeOfDay": 0.72
+  },
+  {
+   "t": 30,
+   "position": [300, 120, 260],
+   "target": [310, 15, 480]
+  }
+ ],
+ "segments": [{ "move": "ease", "easing": "inOutSine" }]
+}

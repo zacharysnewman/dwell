@@ -1692,3 +1692,49 @@ dwell_world::both_faces!(
         assert!(info(water).liquid, "the channel runs: {water}");
     }
 );
+
+dwell_world::both_faces!(
+    fn a_deep_pool_rising_redraws_only_the_rows_its_level_crossed(f: FaceFrame) {
+        // Owner, 2026-11-30, the dam-break measurement: drawing the water cost ~900 ms a second at a
+        // 64-block dam's peak, each changed column re-checked from its floor to its top. A pool 12 m
+        // deep (24 rows) filled slowly by a spring: each column drawn again visits a few rows.
+        let mut s = Scene::new(f);
+        let stone = require("dwell:stone");
+        s.fill([-1, 0, -1], [10, 30, -1], stone);
+        s.fill([-1, 0, 8], [10, 30, 8], stone);
+        s.fill([-1, 0, -1], [-1, 30, 8], stone);
+        s.fill([10, 0, -1], [10, 30, 8], stone);
+        s.fill([0, 0, 0], [9, 23, 7], M.water);
+        s.run(1);
+        // freed, as `free_water_is_conserved` frees its basin: an edit in it, then its top's air
+        s.edit(&[(4, 0, 2)], stone);
+        s.run(1);
+        let top: Vec<_> = (0..=9)
+            .flat_map(|x| (0..=7).map(move |z| (x, 24, z)))
+            .collect();
+        s.edit(&top, M.air);
+        s.run(3);
+        let lv0 = s.level(2, 2).expect("the pool");
+        s.water.set_sources(vec![Source {
+            f,
+            at: [5.0, 4.0],
+            top_m: m_of_row(BASE + 28),
+            radius: 1.0,
+            rate: Some(2.0),
+        }]);
+        let before = s.water.cost;
+        s.run(30);
+        let c = s.water.cost;
+        let (cols, rows) = (
+            c.draw_cols - before.draw_cols,
+            c.draw_rows - before.draw_rows,
+        );
+        let lv = s.level(2, 2).expect("the pool");
+        assert!(lv > lv0 + 0.5, "it rose: {lv0} → {lv}");
+        assert!(cols > 50, "the pool was drawn again: {cols} columns");
+        assert!(
+            rows <= cols * 5,
+            "a few rows a column drawn: {rows} rows over {cols} columns"
+        );
+    }
+);
