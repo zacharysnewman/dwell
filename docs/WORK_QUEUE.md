@@ -122,6 +122,25 @@ mid-frame, the lake behind it, the flood coming down the valley.
 Found doing that: the whole Dam playground was ~500 m underground (BUGS.md #240: scenes made with the flat world's
 ground before 0.76); its land moved to the flat world's ground (576 m). A playground world made before keeps the cave:
 make a new one.
+Recorded 2026-11-30 (real time, the browser on the M-series GPU, side view; the before on fix 1's parent's draw): the
+page drew 4–8 fps in both and the dam's removal showed ~14 s (before) and ~25 s (after) late, the near part of the dam
+still standing at 29 s; the run-to-run spread is wider than any change fix 1 made. So in the browser the dam break is
+held up elsewhere than the water's draw: the next thing to measure is the page (its meshing of the flood's chunks and
+what delays the removal reaching the screen), not the water's worker.
+Owner (2026-11-30): "Please take into account my feedback on the previous recording take, so if better for the after
+recording and then re-record the before." Re-framed from downstream, the whole dam face across the frame with the
+valley the flood runs down in front; the after recorded first, then the before from the same camera.
+Probed in the browser (2026-11-30): the server deletes the dam at once and the client's world has its cells as air
+within ~1 s, but the screen shows it standing 15–25 s longer: the page's re-meshing is behind (it draws 3–7 fps under
+the flood's rewrites). The water's worker keeps real time for ~15 s, then runs at ~70% (its run budget). So the takes
+delete the dam at the start and keep 12–42 s. In them the before (6.9 fps) shows a narrow stream past the gap by 42 s;
+the after (3.1 fps, more water to draw) the valley flooded. Next: fix 2 (the page's re-meshing of water changes).
+Owner (2026-11-30): "Go ahead and implement Fix 2 and do a realtime recording." Owner should see: the 64-block dam
+break in the browser with the dam shown gone at once and the page's frame rate up, recorded in real time.
+Fix 2 built 2026-11-30 (the quick form; the GPU water surface stays off, its last measurement drew slower and looked
+wrong): a chunk queued for its water alone is meshed after chunks with other changes and at most every 400 ms
+(`chunk_stream` `WATER_REMESH_MS`). Test: `the_waters_re_meshes_wait_behind_block_changes_and_come_at_most_every_400_ms`
+(red: 10 re-meshes in a second; green: 3, the block change first).
 
 ## Cherry-picked next (owner, 2026-11-26)
 

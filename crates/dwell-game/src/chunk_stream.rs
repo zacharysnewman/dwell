@@ -428,6 +428,12 @@ pub trait TerrainView<M> {
 /// heightfield's tile does not hold, catch up when the water settles.
 pub const WATER_SETTLE_PASSES: u32 = 60;
 
+/// The least time (ms) between two re-meshes of a chunk for its water alone where the view draws
+/// no water tiles (every tier today): the flood's writes come ten times a second, and re-meshing
+/// each chunk at each kept a page at 3–7 fps behind its mesh queue (owner, 2026-11-30, the
+/// 64-block dam break). The water's changes meanwhile wait and go in the next mesh together.
+pub const WATER_REMESH_MS: f64 = 400.0;
+
 /// Whether state `m` is a liquid at some fill.
 fn is_liquid(m: u16) -> bool {
     dwell_blocks::STATES
@@ -611,17 +617,34 @@ fn add(a: Coord, b: Coord) -> Coord {
 struct DirtySet {
     order: HashMap<Coord, u64>,
     next: u64,
+    /// Queued for its water alone (levels, the wet front, blocks flooded or drained): meshed after
+    /// the chunks with other changes, and at most every [`WATER_REMESH_MS`] (owner, 2026-11-30:
+    /// a dam's removal showed 15–25 s late behind the flood's re-meshes).
+    water: HashSet<Coord>,
 }
 
 impl DirtySet {
     fn mark(&mut self, c: Coord) {
+        self.water.remove(&c);
         if !self.order.contains_key(&c) {
             self.order.insert(c, self.next);
             self.next += 1;
         }
     }
+    /// Queued for its water alone, unless it is queued for more already.
+    fn mark_water(&mut self, c: Coord) {
+        if !self.order.contains_key(&c) {
+            self.order.insert(c, self.next);
+            self.next += 1;
+            self.water.insert(c);
+        }
+    }
+    fn water_only(&self, c: &Coord) -> bool {
+        self.water.contains(c)
+    }
     fn remove(&mut self, c: &Coord) {
         self.order.remove(c);
+        self.water.remove(c);
     }
     fn len(&self) -> usize {
         self.order.len()
@@ -676,6 +699,8 @@ pub struct ChunkStreamer<S, G, M: Mesher, V> {
     /// Modifications of chunks still generating, applied once they arrive.
     held_edits: HashMap<Coord, Vec<ChunkChanges>>,
     dirty: DirtySet,
+    /// When each chunk's last re-mesh for its water alone started (`mesh_dirty`'s clock, ms).
+    water_meshed_at: HashMap<Coord, f64>,
     meshed: HashSet<Coord>,
     /// Mesh jobs in flight → token (a newer job or an unload supersedes).
     meshing: HashMap<Coord, u64>,
@@ -766,6 +791,7 @@ where
             generating: HashMap::default(),
             held_edits: HashMap::default(),
             dirty: DirtySet::default(),
+            water_meshed_at: HashMap::default(),
             meshed: HashSet::default(),
             meshing: HashMap::default(),
             resyncing: HashSet::default(),
@@ -956,6 +982,7 @@ where
                 }
             }
             self.dirty.remove(&key);
+            self.water_meshed_at.remove(&key);
             self.meshing.remove(&key);
             self.levels_after_mesh.remove(&key);
             if self.meshed.remove(&key) {
@@ -1193,7 +1220,12 @@ where
             .in_order()
             .into_iter()
             .filter(|c| {
-                !self.meshing.contains_key(c)
+                (!self.dirty.water_only(c)
+                    || self
+                        .water_meshed_at
+                        .get(c)
+                        .is_none_or(|&at| t - at >= WATER_REMESH_MS))
+                    && !self.meshing.contains_key(c)
                     && !self.unlit_set.contains(c)
                     && !NEIGHBOURS.iter().any(|d| {
                         let n = add(*c, *d);
@@ -1213,7 +1245,9 @@ where
                 let (class, d) = key(&c);
                 let redraw =
                     second.is_some() || self.meshed.contains(&c) || !in_sphere(c, me, view);
-                ((2 * class + u8::from(redraw), d), c)
+                // A chunk queued for its water alone after those with other changes.
+                let water = self.dirty.water_only(&c);
+                ((4 * class + 2 * u8::from(redraw) + u8::from(water), d), c)
             })
             .collect();
         keyed.sort_by(|a, b| order_of(&a.0, &b.0));
@@ -1227,6 +1261,9 @@ where
                     .fits(count + usize::from(!mesh_forces), t, deadline)
             {
                 break;
+            }
+            if self.dirty.water_only(&c) {
+                self.water_meshed_at.insert(c, t);
             }
             self.dirty.remove(&c);
             self.token += 1;
@@ -1804,7 +1841,12 @@ where
         if !self.dirty.contains(&c) {
             self.remesh_counts[cause] += 1;
         }
-        self.dirty.mark(c);
+        // flood, busy, busy.near, levels.view, settled: the water's alone
+        if matches!(cause, 1 | 3..=6) {
+            self.dirty.mark_water(c);
+        } else {
+            self.dirty.mark(c);
+        }
     }
 
     /// The re-mesh counts by cause since the last call ([`REMESH_CAUSES`]; the dev tools).
@@ -2859,8 +2901,45 @@ mod tests {
         // A view that draws no tiles (the meshed water's tier) re-meshes on a level change.
         s.view_mut().tiles = false;
         s.on_voxel_modification(&[modification([0, 0, 0], 6, &[5 | (5 << 5), low])]);
-        s.mesh_dirty([0.0; 3], StreamBudget::new(200.0, 100.0), no_clock);
+        // (past WATER_REMESH_MS since its settled re-mesh)
+        s.mesh_dirty([0.0; 3], StreamBudget::new(200.0, 100.0), || 1000.0);
         assert_eq!(jobs(&s), vec![[0, 0, 0]]);
+    }
+
+    // face-a-only: the streamer's bookkeeping is face-blind (the view takes the face's mirror).
+    #[test]
+    fn the_waters_re_meshes_wait_behind_block_changes_and_come_at_most_every_400_ms() {
+        // Owner, 2026-11-30, the 64-block dam break: the page re-meshed each flooded chunk at each of
+        // the water's writes (10 a second) and showed the dam's removal 15–25 s late behind them.
+        let water = dwell_blocks::require("dwell:water");
+        let low = dwell_blocks::liquid_at_fill(water, 0.5);
+        let stone = dwell_blocks::require("dwell:stone");
+        let (mut s, _) = setup();
+        s.view_mut().tiles = false; // no water tiles: every tier today
+        for x in [0, 2] {
+            s.on_chunk_data(explicit([x, 0, 0], 3, water));
+        }
+        s.mesh_dirty([0.0; 3], StreamBudget::new(200.0, 100.0), no_clock);
+        flush(&mut s);
+        let budget = StreamBudget::new(200.0, 100.0);
+        // The water's writes ten times a second to chunk (0, 0, 0): meshed at the first, then at
+        // most once every WATER_REMESH_MS, its writes meanwhile going in together.
+        let mut meshes = 0;
+        for i in 0..10u32 {
+            let fill = if i % 2 == 0 { low } else { water };
+            s.on_voxel_modification(&[modification([0, 0, 0], 4 + i, &[5 | (5 << 5), fill])]);
+            let at = f64::from(i) * 100.0;
+            meshes += s.mesh_dirty([0.0; 3], budget, || at);
+            flush(&mut s);
+        }
+        assert_eq!(meshes, 3, "at 0, 400 and 800 ms, not ten times");
+        // A block change in another chunk queued after the water's: meshed first.
+        s.on_voxel_modification(&[modification([0, 0, 0], 14, &[5 | (5 << 5), low])]);
+        s.on_voxel_modification(&[modification([2, 0, 0], 4, &[5 | (5 << 5), stone])]);
+        let mut cap = s;
+        cap.mesher_mut().capacity = Some(1);
+        cap.mesh_dirty([0.0; 3], budget, || 1200.0);
+        assert_eq!(jobs(&cap), vec![[2, 0, 0]], "the block change first");
     }
 
     #[test]
@@ -3015,7 +3094,8 @@ mod tests {
         flush(&mut s);
         let edge = 31 | (5 << 5) | (5 << 10);
         s.on_voxel_modification(&[modification([0, 0, 0], 5, &[edge, low])]);
-        s.mesh_dirty([0.0; 3], StreamBudget::new(200.0, 100.0), no_clock);
+        // (past WATER_REMESH_MS since the first)
+        s.mesh_dirty([0.0; 3], StreamBudget::new(200.0, 100.0), || 1000.0);
         let mut j = jobs(&s);
         j.sort();
         assert_eq!(
