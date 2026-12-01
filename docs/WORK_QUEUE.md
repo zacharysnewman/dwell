@@ -175,6 +175,9 @@ CPU step 2 (2026-11-30): the drawing's flooding of ramps (`flood_near`) walked f
 column redraws a second; the water's copy now knows which chunks hold a ramp (`Cells::may_hold`) and the walk skips
 the rest. Draw ~107 → ~78 ms a second at the peak (the valley's sides are ramps, so many chunks still hold one); writes
 identical. Test: `cells` `the_copy_knows_which_chunks_hold_ramps`.
+Owner (2026-12-01): "Let's do SIMD and native threads and see where each land us. Record a dam break demo for each."
+CPU step 3 the law in SIMD (8 faces at a time), step 4 native threads, each measured on the 64-block dam break and
+recorded. Owner should see: the numbers after each step, and a real-time dam break video for each.
 
 ## Cherry-picked next (owner, 2026-11-26)
 

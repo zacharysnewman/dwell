@@ -493,6 +493,7 @@ impl<'a> Cells<'a> {
     }
 
     fn state(&self, x: i32, y: i32, z: i32) -> StateId {
+        debug_assert!(in_padded(x, y, z), "({x}, {y}, {z}) is past the apron");
         self.padded[padded_index(x, y, z)]
     }
 
@@ -504,6 +505,7 @@ impl<'a> Cells<'a> {
     }
 
     fn kind(&self, x: i32, y: i32, z: i32) -> Kind {
+        debug_assert!(in_padded(x, y, z), "({x}, {y}, {z}) is past the apron");
         self.kinds.of(self.padded[padded_index(x, y, z)])
     }
 }
@@ -2369,11 +2371,18 @@ fn fall_into(b: &mut Builder, cells: &Cells<'_>, k: &Kind, x: i32, y: i32, z: i3
 /// fullest, sides before corners), so a bank's water rises with the pool's; nothing above its floor
 /// while the water stands only below it (docs/WATER_FLOW.md §15).
 fn flooded_top(cells: &Cells<'_>, water: &Kind, x: i32, y: i32, z: i32) -> f64 {
-    let ka = cells.kind(x, y + 1, z);
-    if ka.liquid || ka.flooded || face_covered(cube(), 2, cover(&ka)) {
-        return 1.0;
+    // A cell in the apron has neighbours past it (BUGS.md #250): those count as no water, and
+    // one with nothing known over it as showing.
+    if in_padded(x, y + 1, z) {
+        let ka = cells.kind(x, y + 1, z);
+        if ka.liquid || ka.flooded || face_covered(cube(), 2, cover(&ka)) {
+            return 1.0;
+        }
     }
     let fill_of = |dx: i32, dz: i32| {
+        if !in_padded(x + dx, y, z + dz) {
+            return None;
+        }
         let k = cells.kind(x + dx, y, z + dz);
         (k.liquid && same_fluid(water, &k)).then_some(k.fill)
     };

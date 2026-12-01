@@ -1508,6 +1508,16 @@ the first ladder went there (it now waits for the cell).
 
 ## Fixed
 
+### 250. The mesher reads past its padded box beside flooded ramps (2026-12-01, found measuring)
+
+Found measuring the 64-block dam break: 13 s into the flood the client meshing estimate panicked (`mesher.rs`
+index out of bounds), so a client meshing that chunk would have crashed its mesh job. A step cell at a chunk's edge
+looks up its neighbour's water in the apron; a flooded ramp there had its drawn surface taken from the cells beside
+it (`flooded_top`), one past the apron: near the box's floor a negative index (the panic), elsewhere a wrong cell
+read silently. Fixed: cells past the apron count as no water (and one with nothing known over it as showing); the
+mesher's cell reads assert they stay in the box in debug builds. Test: `mesher_tests`
+`flooded_ramps_in_the_apron_mesh_without_reading_past_it` (red: "(-2, 3, 0) is past the apron").
+
 ### 244. Holding E on a boat does nothing: no bailing, no righting (owner, 2026-11-25)
 
 "The dynamic object flipping and water emptying doesn't seem to work, I keep pressing and holding E while aiming at a
