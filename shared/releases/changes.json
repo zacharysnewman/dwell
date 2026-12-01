@@ -2,6 +2,12 @@
   "$comment": "What changed in each build (docs/RELEASES.md §3): a few short lines per version, newest first, shown on the launcher's version page and in the main menu's Versions page. Every release needs its entry: a client test fails when client/package.json's version has none, and the release script refuses to publish without one. Earlier entries were drafted from the merged pull requests' titles (2026-10-28).",
   "versions": [
     {
+      "version": "0.76.39",
+      "changes": [
+        "Moving water costs about a quarter less to simulate around still lakes, so big floods keep up with real time longer."
+      ]
+    },
+    {
       "version": "0.76.38",
       "changes": [
         "A block broken or placed during a big flood shows at once: its redraw goes ahead of the water's, and the water can only take half the redraw workers."
