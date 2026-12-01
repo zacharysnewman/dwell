@@ -526,6 +526,18 @@ a restore), beside neighbours whose rests are still, skips the rest's law and li
 terms as zero (its share kept as latched). The water moves the same, bit for bit (the 64-block dam break's writes each
 second unchanged); the rest's law at that dam's peak went from ~92 to ~28 ms a second.
 
+## 2f″. The law eight faces at a time (SIMD, CPU step 3, 2026-12-01)
+
+An awake chunk's faces are computed together (`water/law.rs`): its layer is gathered into a halo (its 16×16 columns
+and one round it from its four neighbours, plus the two corners the law reads, the east's north and the south's
+west; NaN where there is no chunk), then the face law runs on `wide`'s `f32x8` (NEON on Apple silicon, SSE/AVX on
+x86, simd128 in the browser's module) over each row's +x and +z faces, eight to a vector. A sleeping chunk's faces
+toward an awake one still go one at a time (`face_at`). The law is the same in both, with its divisions folded
+(the friction and the slosh's drag one division each, scalar too) and a division-free cube root (an inverse-cube-root
+Newton iteration, within 1e-6 of `f32::cbrt`); a vector with no wet face returns at once, and the slosh's drag only
+runs where a face sloshes. A test runs every face of a flooding lake over four chunks both ways and compares them.
+At the 64-block dam's peak the law went from ~136 to ~54 ms a second and the rest's law from ~30 to ~17.
+
 ## 2g. Springs and sinks (built, 2026-11-30)
 
 Owner, 2026-11-30, for the aqueduct river: "A real spring", scene data only. `Water::set_sources(Vec<Source>)`

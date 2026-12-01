@@ -178,6 +178,11 @@ identical. Test: `cells` `the_copy_knows_which_chunks_hold_ramps`.
 Owner (2026-12-01): "Let's do SIMD and native threads and see where each land us. Record a dam break demo for each."
 CPU step 3 the law in SIMD (8 faces at a time), step 4 native threads, each measured on the 64-block dam break and
 recorded. Owner should see: the numbers after each step, and a real-time dam break video for each.
+CPU step 3 built 2026-12-01 (SIMD, `water/law.rs`): an awake chunk's faces eight at a time from a halo, the law's
+divisions folded, a division-free cube root. At the 64-block dam's peak: the law ~136 → ~54 ms a second, the rest's law
+~30 → ~17, the water ~363 → ~260, the tick mean 8.5 → 6.8 ms (max 41 → 30); writes the same to 0.02%. Test:
+`an_awake_chunks_faces_eight_at_a_time_match_the_law_one_at_a_time` (a wrong halo corner fails it). Found on the way:
+BUGS.md #250 (a mesher crash in the flood), fixed first.
 
 ## Cherry-picked next (owner, 2026-11-26)
 

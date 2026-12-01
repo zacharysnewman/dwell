@@ -18,6 +18,8 @@ dwell-storage = { path = "../dwell-storage" }
 dwell-world = { path = "../dwell-world" }
 dwell-worldgen = { path = "../dwell-worldgen" }
 serde_json = "1"
+# The water's face law eight faces at a time (`water/law.rs`); already in the build through rapier.
+wide = "1.7.1"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 getrandom = "0.3"
