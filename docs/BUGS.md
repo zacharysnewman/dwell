@@ -6,6 +6,24 @@ pins it.
 
 ## Open
 
+### 249. A piece of the 64-block dam hangs in the air after its removal (2026-11-30)
+
+The Dam playground's 64-block dam deleted by its scene event (the dam-break-64 recordings): a grey slab of the dam
+stays drawn near its east end, standing over the flood, seconds after the rest is gone (seen from beside it at 13 s and
+from downstream at 18 s). Owner should see: the whole dam gone at once.
+
+Checked 2026-11-30 (owner: "Check if it's just not drawn or what"): **only drawn.** The server sets all 88,620 dam
+cells to air at the event (`scenes.rs` `probe_the_64_dams_cells_after_its_removal`), and the page's world drops the
+same 88,620 stone cells within 5 s. The slab is the old meshes of the dam's east-end chunks ([11,34,7], [11,35,7],
+[12,35,7]) still shown 30 s later: those chunks were `meshing` (a job in flight) or `dirty` then, with 88 mesh jobs in
+flight and 146 chunks waiting across the page, the flood's water re-meshes filling the job pool (fix 2 orders the
+streamer's queue, not the workers' queue the jobs already sit in). (Chunks by the dam the page never loaded,
+[12,32,7], [12,33,7], [13,32,7], are rock under the valley's side slope, rightly buried: not a fault.) Fixed
+2026-11-30: a drawn chunk's re-mesh for a block change goes to the front of the workers' queue (`MeshJob::urgent`,
+`Pool::submit_at`), and re-meshes for the water alone hold at most half the mesher's jobs in flight
+(`chunk_stream::WATER_JOBS_SHARE`). Tests: `pool` `an_urgent_chunk_mesh_starts_before_the_meshes_waiting` (red: started
+behind them), `chunk_stream` `the_water_takes_at_most_half_the_mesh_jobs_and_a_block_change_is_urgent` (red: 4 of 4).
+
 ### 248. Water can't run under water: the aqueduct's steep branch stops at its trough (2026-11-30)
 
 The owner's aqueduct river (`dam_playground_aqueduct.json`, 2026-11-30): the steep branch "goes under the other". It

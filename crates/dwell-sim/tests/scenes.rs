@@ -725,3 +725,47 @@ fn the_aqueduct_rivers_steep_branch_runs_under_the_trough_to_its_sink() {
         .level_at(dwell_world::FaceFrame::A, -280, 170);
     assert!(below.is_some(), "the steep branch past the crossing");
 }
+
+#[test]
+#[ignore = "a probe (BUGS.md #249)"]
+fn probe_the_64_dams_cells_after_its_removal() {
+    // face-a-only: a probe on the flat world's face A.
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../shared/theater/scenes/dam_playground_64.json"
+    );
+    let scene = Scene::parse(&std::fs::read_to_string(path).unwrap()).expect("valid");
+    let mut f = Fixture::new(flat());
+    f.server.build_scene(&scene);
+    let plan = scene.cells(|_| dwell_blocks::AIR);
+    let dam: Vec<[i32; 3]> = plan.structures[0].1.clone();
+    let stone = dwell_blocks::require("dwell:stone");
+    let count = |f: &mut Fixture| {
+        let w = f.server.world();
+        let mut by: std::collections::BTreeMap<String, usize> = Default::default();
+        for c in &dam {
+            *by.entry(
+                dwell_blocks::info(w.get_voxel(c[0], c[1], c[2]))
+                    .name
+                    .to_string(),
+            )
+            .or_default() += 1;
+        }
+        by
+    };
+    eprintln!("{} dam cells; before: {:?}", dam.len(), count(&mut f));
+    eprintln!("{:?}", f.server.scene_event(&scene, 0));
+    eprintln!("after the event: {:?}", count(&mut f));
+    for _ in 0..600 {
+        f.server.step();
+        f.take_all();
+    }
+    eprintln!("10 s later: {:?}", count(&mut f));
+    let w = f.server.world();
+    let left: Vec<_> = dam
+        .iter()
+        .filter(|c| w.get_voxel(c[0], c[1], c[2]) == stone)
+        .take(5)
+        .collect();
+    eprintln!("stone left, first few: {left:?}");
+}

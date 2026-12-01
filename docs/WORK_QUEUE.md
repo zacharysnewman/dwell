@@ -141,6 +141,19 @@ Fix 2 built 2026-11-30 (the quick form; the GPU water surface stays off, its las
 wrong): a chunk queued for its water alone is meshed after chunks with other changes and at most every 400 ms
 (`chunk_stream` `WATER_REMESH_MS`). Test: `the_waters_re_meshes_wait_behind_block_changes_and_come_at_most_every_400_ms`
 (red: 10 re-meshes in a second; green: 3, the block change first).
+Recorded 2026-11-30 (real time, 1080×1920, 4.2 fps, the dam deleted at 0 s, 0–30 s kept): the dam still showed ~25 s
+late in the take. A lighter check (540×960 page, `/shot`s, no screencast) of the same build showed it gone within 4 s
+with the flood pouring out. So the delay grows with the page's load (the 1080×1920 screencast's frames); not yet
+explained. Both show a piece of the dam left hanging after the removal (BUGS.md #249). Left: why a loaded page
+applies the removal so late, then fix 3.
+Owner (2026-11-30) on #249: "Check if it's just not drawn or what". Answer: only drawn (BUGS.md #249: the server and
+the page both have the dam's cells as air; its east-end chunks show their old meshes behind a jammed mesh job pool).
+Owner (2026-11-30): "Then do fix 3 after" — the two fixes #249 points at (a block change's re-mesh ahead of the water's
+in the job pool, fewer water jobs in flight; the LOD's buried sections refreshed after a carve), then fix 3 (the
+water's flow math faster). Owner should see: the dam gone on screen at once, no black holes in the flood, the water
+keeping real time.
+Built 2026-11-30: the job-pool half (BUGS.md #249: urgent block re-meshes, the water's share of jobs capped). The LOD half
+was a false lead: those chunks are rock under the valley's slope.
 
 ## Cherry-picked next (owner, 2026-11-26)
 
