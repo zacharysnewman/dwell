@@ -51,6 +51,13 @@ the lake), a scene's `newWorld` and `spawn` (`dwell-sim` scene.rs) offering it i
 its record keeps `scene` and `sceneBuilt`, and the scene is built once at its first open, the player stood beside the
 dam. Tests: `scenes.rs` `the_dam_playground_holds_a_big_lake_over_a_dry_valley_and_a_lower_river`,
 `worldChoices.test.ts`; checked in Chrome (built, the record marked, the player at the spawn, the dam and lake drawn).
+Owner (2026-11-30): "Do you have tools to quickly setup 1 smaller and 2 progressively bigger dams adjacent to this one?",
+then "Let's do 8/16/32/64" (dams 8, 16, 32 and 64 blocks high, side by side in the playground). Owner should see: four
+dams in a row in the Dam playground, 8, 16, 32 and 64 blocks high, each with its lake and a lower river below.
+Built 2026-11-30: `dam_playground_8`, `_32`, `_64` beside `dam_playground` (now 16 blocks) via the scene's `also`; each
+valley 600 m, its floor 3 m up at the end, its land 3 m over its dam's top (20, 32, 44, 76 m). Built natively in 23 s
+(the 64: 12 M cells, 3.8 M water); in Chrome the first open built all four in about 45 s, then 60 fps. Test: `scenes.rs`
+`the_dam_playground_holds_four_dams_8_16_32_and_64_blocks_high_over_lower_rivers`.
 
 ## Cherry-picked next (owner, 2026-11-26)
 

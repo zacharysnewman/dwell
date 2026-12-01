@@ -2067,10 +2067,14 @@ async function buildPlayground(
   index: WorldIndex,
   scene: { id: string; name: string },
 ): Promise<void> {
-  const file = SCENES[scene.name] as { spawn?: Vec3 } | undefined;
+  const file = SCENES[scene.name] as { spawn?: Vec3; also?: string[] } | undefined;
   if (!file || !app.loopback) return;
-  const r = await app.loopback.sceneDev('build', JSON.stringify(file));
-  console.info('Dwell: playground built', r);
+  // The scene, then the others it names (`also`: the playground's other dams), each at its origin.
+  for (const s of [file, ...(file.also ?? []).map((n) => SCENES[n])]) {
+    if (!s) continue;
+    const r = await app.loopback.sceneDev('build', JSON.stringify(s));
+    console.info('Dwell: playground built', r);
+  }
   if (file.spawn) await teleportAnswered(app, file.spawn).catch(() => false);
   const meta = index.get(scene.id);
   if (meta) index.put({ ...meta, sceneBuilt: true });
