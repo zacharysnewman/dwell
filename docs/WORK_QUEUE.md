@@ -279,6 +279,9 @@ Confirmed: "Yes, that's it" (#251; a close-up of a dam break shows the bed throu
 not only at chunk seams). Asked to add "must stay put" to the falls → "Yes, 2 s": a fall's look and sound only once it
 has stood 2 s in place (the server's push stays at once, so the prediction agrees).
 #251 mostly fixed 2026-12-01 (see BUGS.md): the gaps all over a moving flood's surface closed; a few remain at the banks.
+Falls' "must stay put" built 2026-12-01: a fall is drawn and heard only once one of its faces has stood in place 2 s
+(`shared/look/waterfalls.json` `showAfterS`, `dwell_world::falls::SteadyFalls`); the push stays at once. Test:
+`a_fall_shows_once_it_has_stood_in_place_and_a_moving_one_never`.
 
 ## Cherry-picked next (owner, 2026-11-26)
 

@@ -213,6 +213,42 @@ pub struct Fall {
     pub fluid: u8,
 }
 
+/// The falls that have stood in place long enough to be drawn and heard (owner, 2026-12-01: a
+/// dam break's front showed as a crowd of moving waterfalls; "must stay put", 2 s): a fall shows
+/// once one of its faces has been part of a fall without a break for `after` s. Only the page's
+/// look and sound: the falls' push (the server's and the prediction's) is at once.
+#[derive(Clone, Debug, Default)]
+pub struct SteadyFalls {
+    /// Each fall face (face B, column x, z, way) and when it was first found, unbroken since.
+    since: std::collections::HashMap<(bool, i32, i32, u8), f64>,
+}
+
+impl SteadyFalls {
+    /// The falls found at `now` (s, any clock that runs on), those of them shown: each with a face
+    /// found in every update since `after` s ago or more. A face not found now forgets its age.
+    pub fn update(&mut self, falls: &[Fall], now: f64, after: f64) -> Vec<Fall> {
+        let mut next = std::collections::HashMap::with_capacity(self.since.len());
+        let mut shown = Vec::new();
+        for f in falls {
+            let [dx, _] = DIRS[usize::from(f.dir)];
+            // along the lip: z for a fall along x, x for one along z
+            let (ax, az) = if dx != 0 { (0, 1) } else { (1, 0) };
+            let mut steady = false;
+            for i in 0..f.width as i32 {
+                let key = (f.face.is_b(), f.x + ax * i, f.z + az * i, f.dir);
+                let first = self.since.get(&key).copied().unwrap_or(now);
+                next.insert(key, first);
+                steady |= now - first >= after - 1e-9;
+            }
+            if steady {
+                shown.push(*f);
+            }
+        }
+        self.since = next;
+        shown
+    }
+}
+
 impl Fall {
     /// The way it falls (a unit vector along x and z).
     pub fn out(&self) -> [f64; 2] {

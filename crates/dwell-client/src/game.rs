@@ -1117,6 +1117,12 @@ pub struct Game<S: Scene> {
     falls_age: f64,
     /// The Waterfalls setting: the falls' sheets, foam and spray drawn.
     falls_shown: bool,
+    /// Of the falls near the eye, those that have stood in place `WATERFALLS.show_after_s`: the
+    /// ones drawn and heard (a moving flood front is none, owner 2026-12-01).
+    falls_steady: Vec<dwell_world::falls::Fall>,
+    steady_falls: dwell_world::falls::SteadyFalls,
+    /// The falls' own clock (s), for their ages.
+    falls_clock: f64,
     /// The blasts going off near us (docs/EXPLOSIVES.md §4): their flash, smoke, dust and shake.
     blasts: crate::blasts::Blasts,
     fall_sounds: dwell_game::sound::FallSounds,
@@ -1426,6 +1432,9 @@ impl<S: Scene> Game<S> {
             falls: Vec::new(),
             falls_age: f64::INFINITY,
             falls_shown: true,
+            falls_steady: Vec::new(),
+            steady_falls: Default::default(),
+            falls_clock: 0.0,
             blasts: crate::blasts::Blasts::default(),
             fall_sounds: dwell_game::sound::FallSounds::new(),
             rush_sounds: dwell_game::rush::RushSounds::new(),
@@ -6468,6 +6477,7 @@ impl<S: Scene> Game<S> {
         self.scene.borrow_mut().set_flecks(self.flecks.list.clone());
         // The waterfalls near the eye (docs/WATER_SURFACE_GRID.md §2e), found again now and then.
         self.falls_age += dt;
+        self.falls_clock += dt;
         if self.falls_age >= dwell_look::waterfalls::WATERFALLS.refresh_s {
             self.falls_age = 0.0;
             self.falls = crate::telemetry::span("falls.find", || {
@@ -6477,9 +6487,14 @@ impl<S: Scene> Game<S> {
                     dwell_look::waterfalls::WATERFALLS.draw_m,
                 )
             });
+            self.falls_steady = self.steady_falls.update(
+                &self.falls,
+                self.falls_clock,
+                dwell_look::waterfalls::WATERFALLS.show_after_s,
+            );
         }
         let shown = if self.falls_shown {
-            self.falls.clone()
+            self.falls_steady.clone()
         } else {
             Vec::new()
         };
@@ -6722,7 +6737,7 @@ impl<S: Scene> Game<S> {
         );
         // Each waterfall near the listener rushes, louder with more flow and nearer.
         let falls: Vec<dwell_game::sound::FallSource> = self
-            .falls
+            .falls_steady
             .iter()
             .map(|f| dwell_game::sound::FallSource {
                 key: (u64::from(f.x as u32) << 32)

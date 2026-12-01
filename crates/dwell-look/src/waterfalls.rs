@@ -17,6 +17,8 @@ pub struct WaterfallTunables {
     pub max_falls: u32,
     /// How often the falls near the eye are found again (s).
     pub refresh_s: f64,
+    /// A fall is drawn and heard only once it has stood in place this long (s).
+    pub show_after_s: f64,
 }
 
 /// A liquid's falls look (`liquids` in `shared/look/waterfalls.json`).

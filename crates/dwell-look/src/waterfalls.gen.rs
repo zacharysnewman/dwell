@@ -7,6 +7,7 @@ pub const WATERFALLS: WaterfallTunables = WaterfallTunables {
     draw_m: 64.0,
     max_falls: 32,
     refresh_s: 0.25,
+    show_after_s: 2.0,
 };
 
 /// The liquids' falls looks, by fluid name.
