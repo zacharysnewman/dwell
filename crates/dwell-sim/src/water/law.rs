@@ -40,6 +40,7 @@ impl Halo {
     }
 }
 
+#[derive(Clone)]
 /// A chunk's faces this substep: the law's flows, the slosh clocks and the river's carried flows.
 pub(super) struct Faces {
     pub nqx: [f32; CA],

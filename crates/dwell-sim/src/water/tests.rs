@@ -1834,3 +1834,34 @@ dwell_world::both_faces!(
         assert!(edges > 20, "across chunk edges too: {edges}");
     }
 );
+
+dwell_world::both_faces!(
+    fn the_law_shared_among_threads_moves_the_water_exactly_as_one_thread_does(f: FaceFrame) {
+        // CPU step 4 (owner, 2026-12-01: "native threads"): natively the awake chunks' faces are
+        // shared among threads, each filling its own chunks' faces from the layer as it was; the
+        // water must move bit for bit as on one thread. A lake over four chunks cut open.
+        let run = |threads: usize| {
+            let mut s = Scene::new(f);
+            s.water.max_threads = threads;
+            s.basin(-12, 27, -12, 27, 4);
+            s.run(2);
+            let mut cut = Vec::new();
+            for r in 0..=4 {
+                for j in -4..=20 {
+                    cut.push((28, r, j));
+                    cut.push((j, r, 28));
+                }
+            }
+            s.edit(&cut, M.air);
+            s.run(4);
+            s.water
+                .chunks
+                .iter()
+                .flat_map(|k| k.w.depth.iter().map(|d| d.to_bits()))
+                .collect::<Vec<u32>>()
+        };
+        let one = run(1);
+        assert!(one.iter().any(|&d| d != 0), "water");
+        assert_eq!(one, run(4), "four threads move it as one");
+    }
+);

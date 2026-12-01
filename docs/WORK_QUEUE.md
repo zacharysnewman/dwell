@@ -183,6 +183,15 @@ divisions folded, a division-free cube root. At the 64-block dam's peak: the law
 ~30 → ~17, the water ~363 → ~260, the tick mean 8.5 → 6.8 ms (max 41 → 30); writes the same to 0.02%. Test:
 `an_awake_chunks_faces_eight_at_a_time_match_the_law_one_at_a_time` (a wrong halo corner fails it). Found on the way:
 BUGS.md #250 (a mesher crash in the flood), fixed first.
+SIMD take recorded 2026-12-01 (real time, the browser): the dam still shows for the whole 30 s and the page drew 2.5
+fps. Probed live: the water keeps real time (owed ~0), but the page's main thread spent ~40% of its frames on
+`mod.streamer` (applying the water's writes: relighting changed cells, marking re-meshes), frames up to 300-700 ms in
+the flood's first seconds. The page, not the water, is what the video shows.
+CPU step 4 built 2026-12-01 (threads, natively): the law's awake chunks shared among threads, the water bit for bit as
+on one thread. The law ~54 → ~33 ms a second at the peak; the water's whole step ~260 ms either way (settle, balance
+and drawing still one thread; spawning each substep costs). The page's local world (the desktop app too) can't use
+native threads. Test: `the_law_shared_among_threads_moves_the_water_exactly_as_one_thread_does` (a swapped write-back
+fails it).
 
 ## Cherry-picked next (owner, 2026-11-26)
 
