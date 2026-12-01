@@ -23,8 +23,8 @@ fn water_level(f: &Fixture, x: i32, z: i32) -> Option<f64> {
 /// The topmost water cell's top (m) in column (x, z) of the world, if any.
 fn water_top(f: &mut Fixture, x: i32, z: i32) -> Option<f64> {
     let w = f.server.world();
-    // Up to 128 m: the playground's 64-block dam's lake stands 71 m up.
-    (0..256)
+    // The flat world's ground is at 576 m: up to 700 m.
+    (0..row_of_m(700.0))
         .rev()
         .find(|&r| dwell_blocks::info(w.get_voxel(x, r, z)).liquid)
         .map(|r| dwell_world::m_of_row(r + 1))
@@ -424,6 +424,16 @@ fn the_dam_playground_holds_four_dams_8_16_32_and_64_blocks_high_over_lower_rive
     }
     heights.sort_unstable();
     assert_eq!(heights, [8, 16, 32, 64]);
+    // Owner, 2026-11-30 ("It looks like we're looking at the lake top?"): every playground's land is the
+    // flat world's ground, so its valleys open to the sky (they had been carved ~500 m under it).
+    for s in &scenes {
+        assert_eq!(
+            s.valley.land_m,
+            dwell_world::FLAT_TOP_M,
+            "{}: its land at the flat world's ground",
+            s.name
+        );
+    }
     // The spawn stands on the land beside the 16-block dam: ground under its feet, air at them.
     let [x, y, z] = main.spawn.expect("a spawn");
     let w = f.server.world();
@@ -440,6 +450,13 @@ fn the_dam_playground_holds_four_dams_8_16_32_and_64_blocks_high_over_lower_rive
         ground.is_some_and(|g| row_of_m(y) - g < 8),
         "ground just under the feet"
     );
+    for up in [2.0, 10.0, 40.0] {
+        assert_eq!(
+            w.get_voxel(x, row_of_m(y + up), z),
+            dwell_blocks::AIR,
+            "open sky {up} m over the spawn"
+        );
+    }
 }
 
 /// A measurement (owner, 2026-11-30: "Let's measure cost right now for really heavy water flows
@@ -637,19 +654,19 @@ fn the_aqueduct_river_splits_and_its_shallow_branch_crosses_over_the_steep_one()
     // Owner, 2026-11-30: "a new test river where it splits and crosses over itself, one is steeper
     // and then goes under the other, the other is shallower and crosses over, like an aquaduct".
     let mut f = aqueduct(0);
-    // The crossing: the steep branch's sand bed 6 m up, the shallow branch's stone trough over it
-    // (its slab under its 15.3 m floor), open air between.
+    // The crossing: the steep branch's sand bed 562 m up, the shallow branch's stone trough over it
+    // (its slab under its 571.3 m floor), open air between.
     let (x, z) = CROSSING;
     let stone = dwell_blocks::require("dwell:stone");
     let sand = dwell_blocks::require("dwell:sand");
     let w = f.server.world();
-    assert_eq!(w.get_voxel(x, row_of_m(5.75), z), sand, "the steep bed");
+    assert_eq!(w.get_voxel(x, row_of_m(561.75), z), sand, "the steep bed");
     assert_eq!(
-        w.get_voxel(x, row_of_m(14.75), z),
+        w.get_voxel(x, row_of_m(570.75), z),
         stone,
         "the trough's slab"
     );
-    for m in [7.0, 10.0, 14.0] {
+    for m in [563.0, 566.0, 570.0] {
         assert_eq!(
             w.get_voxel(x, row_of_m(m), z),
             dwell_blocks::AIR,
@@ -676,16 +693,16 @@ fn the_aqueduct_river_splits_and_its_shallow_branch_crosses_over_the_steep_one()
         water.sunk
     );
     assert!(
-        liquid_at(&mut f, CROSSING, 15.75),
+        liquid_at(&mut f, CROSSING, 571.75),
         "water in the trough over the crossing"
     );
-    assert!(!liquid_at(&mut f, CROSSING, 10.0), "air under it");
+    assert!(!liquid_at(&mut f, CROSSING, 566.0), "air under it");
     let steep = f
         .server
         .water()
         .level_at(dwell_world::FaceFrame::A, -320, 130);
     assert!(
-        steep.is_some_and(|l| l < 12.0),
+        steep.is_some_and(|l| l < 568.0),
         "the steep branch runs in its cut toward the crossing: {steep:?}"
     );
 }
@@ -699,7 +716,7 @@ fn the_aqueduct_rivers_steep_branch_runs_under_the_trough_to_its_sink() {
     // face-a-only: the flat world the scenes build on is face A's.
     let mut f = aqueduct(300);
     assert!(
-        liquid_at(&mut f, CROSSING, 6.25),
+        liquid_at(&mut f, CROSSING, 562.25),
         "water in the steep branch under the trough"
     );
     let below = f

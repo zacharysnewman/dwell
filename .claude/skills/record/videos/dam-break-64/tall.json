@@ -1,18 +1,18 @@
 {
  "formatVersion": 1,
- "name": "the 64-block dam break, 9:16: high over the lake looking down the valley, drifting downstream after the flood front",
+ "name": "the 64-block dam break, 9:16: from the valley's side 70 m downstream, looking back at the dam's face (the lake behind it, the flood coming down the valley toward the camera's side); owner 2026-11-30: \"it should show from the side of the dam that breaks\"",
  "keyframes": [
   {
    "t": 0,
-   "position": [300, 125, 120],
-   "target": [310, 40, 330],
+   "position": [385, 605, 325],
+   "target": [310, 538, 252],
    "fov": 60,
    "timeOfDay": 0.72
   },
   {
    "t": 30,
-   "position": [300, 120, 260],
-   "target": [310, 15, 480]
+   "position": [390, 610, 345],
+   "target": [310, 530, 270]
   }
  ],
  "segments": [{ "move": "ease", "easing": "inOutSine" }]

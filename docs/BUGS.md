@@ -57,6 +57,12 @@ with the same trap). Red → green: `loopback.test.ts`. The crash itself stays t
 
 ### 240. The dam-break scene is built 544 m underground since 0.76
 
+Also the Dam playground (2026-11-30): its four dams and the aqueduct were made with the old heights (land 20–76 m), so
+the whole playground was carved ~500 m under the flat world's ground, a cave lit through the ground's back faces (the
+owner: "It looks like we're looking at the lake top?"). Fixed for the playground (its land at 576 m; test:
+`the_dam_playground_holds_four_dams…` checks each land is `FLAT_TOP_M` and open sky over the spawn, red before);
+`dam_break.json` itself is still open.
+
 Found 2026-11-24 (building `dam_blast`): `shared/theater/scenes/dam_break.json` puts its land at 32 m, the flat world's
 ground before 0.76; since 0.76 that ground is at 576 m, so in the browser (`?world=flat`) the scene carves its valley
 deep under the surface. Its tests pass (they read the same absolute heights), and so would the recording take

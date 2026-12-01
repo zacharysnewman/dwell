@@ -115,6 +115,13 @@ same run as above): drawing ~900 → ~110 ms a second at the peak, the same writ
 work at the peak ~1.45 → ~0.68 s a second (tick mean 26 → 13 ms). Left: the flow ~340 ms, applying the writes ~210
 ms, the clients' re-meshing ~1.2 s a second (fixes 2 and 3). The before/after recordings: `.claude/skills/record/videos/
 dam-break-64` (real time, 9:16; the before captured at 11.5 fps).
+Owner (2026-11-30) on the before recording: "The angles on that recording is incredibly hard to understand, it should
+show from the side of the dam that breaks? It looks like we're looking at the lake top?" Re-shot from the valley's side
+downstream of the dam, looking back at its face, both before and after. Owner should see: the dam's face breaking
+mid-frame, the lake behind it, the flood coming down the valley.
+Found doing that: the whole Dam playground was ~500 m underground (BUGS.md #240: scenes made with the flat world's
+ground before 0.76); its land moved to the flat world's ground (576 m). A playground world made before keeps the cave:
+make a new one.
 
 ## Cherry-picked next (owner, 2026-11-26)
 
