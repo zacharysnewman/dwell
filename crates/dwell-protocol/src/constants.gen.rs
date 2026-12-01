@@ -117,7 +117,7 @@ pub mod region_edit {
     pub const MAX_SELECTION_SIDE: usize = 256;
     pub const CELLS_PER_SECOND: usize = 65536;
     pub const BURST_CELLS: usize = 131072;
-    pub const REACH: f32 = 64.0;
+    pub const REACH: f32 = 16.0;
     pub const MAX_QUEUED: usize = 4;
     pub const KEEP: usize = 65535;
 }

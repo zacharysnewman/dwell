@@ -82,7 +82,7 @@ export const RegionEdit = {
   maxSelectionSide: 256,
   cellsPerSecond: 65536,
   burstCells: 131072,
-  reach: 64,
+  reach: 16,
   maxQueued: 4,
   keep: 65535,
 } as const;
