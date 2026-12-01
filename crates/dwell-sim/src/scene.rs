@@ -1251,8 +1251,8 @@ impl Scene {
         plan
     }
 
-    /// Its springs and sinks as the water takes them (world x, z; floors found under 4 m over
-    /// the ground at each).
+    /// Its springs and sinks as the water takes them (world x, z; floors found from just over the
+    /// ground at each, a cell the build carved, so its chunk is loaded).
     pub fn sources(&self) -> Vec<crate::water::Source> {
         self.springs
             .iter()
@@ -1262,7 +1262,7 @@ impl Scene {
                 crate::water::Source {
                     f: self.frame,
                     at: [x, z],
-                    top_m: g + 4.0,
+                    top_m: g + 0.25,
                     radius: s.radius_m,
                     rate: s.rate_m3s,
                 }

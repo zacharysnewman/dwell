@@ -1,5 +1,5 @@
 {
-  "$comment": "The Dam playground's aqueduct river (owner, 2026-11-30: \"a new test river where it splits and crosses over itself, one is steeper and then goes under the other, the other is shallower and crosses over, like an aquaduct\"), built with dam_playground.json (its `also`) 200 m west of the 8-block dam. Level land at 20 m; a spring (10 m3/s, the owner's \"A river\") at the head of an 8 m channel that splits 60 m down: the steep branch falls 10 m in 90 m into a cut and passes under the shallow branch at (150, 0), which runs nearly level across it in a stone trough on piers; both end in sinks 255 m down. Paths are [along, across, floor m] from the origin down +z. Prototype content.",
+  "$comment": "The Dam playground's aqueduct river (owner, 2026-11-30: \"a new test river where it splits and crosses over itself, one is steeper and then goes under the other, the other is shallower and crosses over, like an aquaduct\"), built with dam_playground.json (its `also`) 200 m west of the 8-block dam. Level land at the flat world's ground (576 m); a spring (10 m3/s, the owner's \"A river\") at the head of an 8 m channel that splits 60 m down: the steep branch falls 10 m in 90 m into a cut and passes under the shallow branch at (150, 0), which runs nearly level across it in a stone trough on piers; both end in sinks 255 m down. Paths are [along, across, floor m] from the origin down +z. Prototype content.",
   "formatVersion": 1,
   "name": "dam_playground_aqueduct",
   "description": "The Dam playground's aqueduct river: a spring, a split, the steep branch under the shallow one's aqueduct.",
@@ -10,7 +10,7 @@
   "waterClock": "real",
   "terrain": {
     "kind": "channels",
-    "landM": 20,
+    "landM": 576,
     "clearM": 2,
     "surface": "dwell:grass",
     "under": "dwell:dirt",
@@ -18,16 +18,16 @@
     "rock": "dwell:stone",
     "bed": "dwell:sand",
     "channels": [
-      { "name": "head", "path": [[5, 0, 17], [60, 0, 16]], "floorWidthM": 8, "sideSlope": 1.5 },
+      { "name": "head", "path": [[5, 0, 573], [60, 0, 572]], "floorWidthM": 8, "sideSlope": 1.5 },
       {
         "name": "steep",
-        "path": [[60, 0, 16], [110, -40, 13.5], [150, 0, 6], [190, 40, 4], [260, 40, 3]],
+        "path": [[60, 0, 572], [110, -40, 569.5], [150, 0, 562], [190, 40, 560], [260, 40, 559]],
         "floorWidthM": 6,
         "sideSlope": 3
       },
       {
         "name": "shallow",
-        "path": [[60, 0, 16], [110, 40, 15.6], [150, 0, 15.3], [190, -40, 15], [260, -40, 14.6]],
+        "path": [[60, 0, 572], [110, 40, 571.6], [150, 0, 571.3], [190, -40, 571], [260, -40, 570.6]],
         "floorWidthM": 6,
         "sideSlope": 1.5,
         "trough": {
