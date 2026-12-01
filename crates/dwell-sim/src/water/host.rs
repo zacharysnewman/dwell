@@ -259,19 +259,19 @@ impl WaterCore {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn now() -> std::time::Instant {
+pub(crate) fn now() -> std::time::Instant {
     std::time::Instant::now()
 }
 #[cfg(not(target_arch = "wasm32"))]
-fn elapsed_ms(t: std::time::Instant) -> f64 {
+pub(crate) fn elapsed_ms(t: std::time::Instant) -> f64 {
     t.elapsed().as_secs_f64() * 1000.0
 }
 #[cfg(target_arch = "wasm32")]
-fn now() -> f64 {
+pub(crate) fn now() -> f64 {
     js_now()
 }
 #[cfg(target_arch = "wasm32")]
-fn elapsed_ms(t: f64) -> f64 {
+pub(crate) fn elapsed_ms(t: f64) -> f64 {
     js_now() - t
 }
 /// `performance.now()` where there is one (a worker), else 0.

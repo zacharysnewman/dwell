@@ -993,6 +993,7 @@ dependencies = [
  "dwell-game",
  "dwell-lava",
  "dwell-look",
+ "dwell-mesh",
  "dwell-physics",
  "dwell-protocol",
  "dwell-storage",

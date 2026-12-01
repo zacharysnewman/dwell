@@ -441,3 +441,168 @@ fn the_dam_playground_holds_four_dams_8_16_32_and_64_blocks_high_over_lower_rive
         "ground just under the feet"
     );
 }
+
+/// A measurement (owner, 2026-11-30: "Let's measure cost right now for really heavy water flows
+/// and where the costs are mainly"): the Dam playground's dam (`DWELL_DAM`: 8, 16, 32 or 64,
+/// default 64) deleted at once, a player on the land beside it. Each second prints the server's
+/// tick (mean, max, the top phases), the water's own time split (taking in edits, the flow's
+/// substeps, the currents, drawing its cells), the water time run against the game time, what
+/// went to the player (modifications, chunk changes, distinct chunks, cells) and what re-meshing
+/// those chunks costs a client (each chunk meshed once per modification that touches it, as the
+/// client does, unlit: `dwell_mesh::mesh_chunk_at`). The water runs inline with no step budget
+/// (what keeping up in real time costs) unless `DWELL_BUDGET` gives one (the thread's: 200000).
+#[test]
+#[ignore = "a measurement: cargo test --release -p dwell-sim --test scenes measure_the_dam -- --ignored --nocapture"]
+fn measure_the_dam_playgrounds_dam_break() {
+    // face-a-only: a measurement on the flat world's face A.
+    use dwell_sim::water::host::{CoreConfig, Placement, WaterHost};
+    let dam = std::env::var("DWELL_DAM").unwrap_or_else(|_| "64".into());
+    let name = if dam == "16" {
+        "dam_playground".to_string()
+    } else {
+        format!("dam_playground_{dam}")
+    };
+    let path = format!(
+        "{}/../../shared/theater/scenes/{name}.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let mut json: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    json["events"] = serde_json::json!([{ "atS": 0, "do": "remove", "target": "dam" }]);
+    json["also"] = serde_json::json!([]);
+    json.as_object_mut().unwrap().remove("spawn");
+    json.as_object_mut().unwrap().remove("newWorld");
+    let scene = Scene::parse(&json.to_string()).expect("valid");
+    let budget = std::env::var("DWELL_BUDGET")
+        .ok()
+        .and_then(|b| b.parse().ok())
+        .unwrap_or(usize::MAX / 4);
+    let mut f = Fixture::new(flat());
+    f.server.set_water_host(WaterHost::with_config(
+        Placement::Inline,
+        dwell_sim::water::Water::new(),
+        CoreConfig {
+            budget,
+            max_owed: 0.0,
+            slow: std::time::Duration::ZERO,
+        },
+    ));
+    let w = f.join(1, &Client::new(1));
+    let mut v = dwell_world::Chunk::default();
+    dwell_world::generate_flat_chunk(
+        dwell_world::ChunkCoord::from_array(w.verification_chunk),
+        &mut v,
+    );
+    f.send(
+        1,
+        dwell_protocol::Message::WorldgenCheck(dwell_world::chunk_hash(&v)),
+    );
+    let t0 = std::time::Instant::now();
+    let report = f.server.build_scene(&scene);
+    println!(
+        "built in {:.0} ms: {report}",
+        t0.elapsed().as_secs_f64() * 1000.0
+    );
+    // On the land beside the dam, its valley's half-width out from its axis.
+    let x0 = scene.origin[0];
+    let land = scene.valley.land_m;
+    let h = f.server.player_handle_of(1).expect("a player");
+    {
+        let (_, physics, players) = f.server.sim();
+        players.teleport(
+            physics,
+            h,
+            dwell_physics::DVec3::new(x0 + 30.0 + land, land + 1.0, 250.0),
+            dwell_physics::Vec3::ZERO,
+        );
+    }
+    for _ in 0..240 {
+        f.server.step();
+        f.take_all();
+    }
+    println!("{:?}", f.server.scene_event(&scene, 0));
+    f.server.tick_phases();
+    let cost0 = f.server.water().cost;
+    let (mut cost_was, mut cols_was, mut t_was) = (
+        cost0,
+        f.server.water().column_steps,
+        f.server.water().time(),
+    );
+    let mut total_mesh_ms = 0.0;
+    for second in 0..20 {
+        let mut ms = Vec::new();
+        let (mut bytes, mut mods, mut changes, mut cells) = (0usize, 0usize, 0usize, 0usize);
+        let mut distinct: std::collections::HashSet<[i32; 3]> = Default::default();
+        let mut touched: Vec<[i32; 3]> = Vec::new();
+        for _ in 0..60 {
+            let t = std::time::Instant::now();
+            f.server.step();
+            ms.push(t.elapsed().as_secs_f64() * 1000.0);
+            for (m, n) in f.take(1) {
+                bytes += n;
+                if let dwell_protocol::Message::VoxelModification(v) = &m {
+                    mods += 1;
+                    changes += v.chunks.len();
+                    for c in &v.chunks {
+                        cells += c.changes.len();
+                        distinct.insert(c.coord);
+                        touched.push(c.coord);
+                    }
+                }
+            }
+        }
+        // A client's re-meshing: each chunk once per modification that touched it.
+        let mesh_ms = {
+            let server_world = f.server.world();
+            let mut t = 0.0;
+            for c in &touched {
+                let coord = dwell_world::ChunkCoord::from_array(*c);
+                let padded = server_world.padded_box(coord, dwell_world::SKY_APRON);
+                let s = std::time::Instant::now();
+                let _ = dwell_mesh::mesh_chunk_at(
+                    &padded,
+                    false,
+                    [coord.x * 32, coord.y * 32, coord.z * 32],
+                );
+                t += s.elapsed().as_secs_f64() * 1000.0;
+            }
+            t
+        };
+        total_mesh_ms += mesh_ms;
+        let water = f.server.water();
+        let c = water.cost;
+        let cols = water.column_steps - cols_was;
+        let water_s = water.time() - t_was;
+        t_was = water.time();
+        cols_was = water.column_steps;
+        let awake = water.awake_chunks();
+        let max = ms.iter().copied().fold(0.0, f64::max);
+        let mean = ms.iter().sum::<f64>() / ms.len() as f64;
+        let mut phases: Vec<(&str, f64)> = f
+            .server
+            .tick_phases()
+            .into_iter()
+            .filter(|&(_, v)| v > 1.0)
+            .collect();
+        phases.sort_by(|a, b| b.1.total_cmp(&a.1));
+        let top: Vec<String> = phases
+            .iter()
+            .take(5)
+            .map(|(n, v)| format!("{n} {v:.0}"))
+            .collect();
+        println!(
+            "s{second:>2}: tick mean {mean:.1} max {max:.1} ms | water {water_s:.2} s run, {awake} chunks awake, {:.1} M column-steps; ms: prep {:.0}, flow {:.0}, currents {:.0}, draw {:.0}; {} writes | sent {:.0} kB, {mods} mods, {changes} chunk changes ({} distinct), {cells} cells | client mesh {mesh_ms:.0} ms | phases ms: {}",
+            cols as f64 / 1e6,
+            c.prep_ms - cost_was.prep_ms,
+            c.flow_ms - cost_was.flow_ms,
+            c.currents_ms - cost_was.currents_ms,
+            c.draw_ms - cost_was.draw_ms,
+            c.writes - cost_was.writes,
+            bytes as f64 / 1000.0,
+            distinct.len(),
+            top.join(", ")
+        );
+        cost_was = c;
+    }
+    println!("client meshing in all: {total_mesh_ms:.0} ms over 20 s");
+}

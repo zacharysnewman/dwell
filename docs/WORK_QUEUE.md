@@ -58,6 +58,34 @@ Built 2026-11-30: `dam_playground_8`, `_32`, `_64` beside `dam_playground` (now 
 valley 600 m, its floor 3 m up at the end, its land 3 m over its dam's top (20, 32, 44, 76 m). Built natively in 23 s
 (the 64: 12 M cells, 3.8 M water); in Chrome the first open built all four in about 45 s, then 60 fps. Test: `scenes.rs`
 `the_dam_playground_holds_four_dams_8_16_32_and_64_blocks_high_over_lower_rivers`.
+Owner (2026-11-30): "I had another agent put together optimization patterns, which we should update anything incorrect
+and document somewhere, maybe as a Claude doc: once you're done with that, let me know what forms of optimization we're
+currently using on Water." Done: the Claude doc "Game Optimization Techniques & Bottleneck Solutions"
+(https://claude.ai/artifact/HVVBxYptB2FdhtPSkc8oF6), corrected (its section 5 lists what changed); the water's current
+optimizations answered in chat, mapped to the doc's categories. Owner should see: the doc, and the list.
+Owner (2026-11-30), a direction for the water: "One of the patterns I'd like to generally get away from is the
+time-slicing pattern where we slow the simulation down. Unless it's truly causing huge slow downs, but ideally we'd
+optimize the implementation if we're getting big slow downs, real time is sort of the baseline goal, even for large
+flows of water." Today's slowing: the per-run step budgets (`stepBudget` 40,000, `threadStepBudget` 200,000), the
+owed time carried over, and past `maxOwedS` 360 s the water's clock slowing. Not started: the owner's step 3
+measurements say where a dam break spends its time; the fix is to make that faster, with the budget only a last-resort
+guard. Owner should see: a dam break in the playground (even the 64) flowing at real speed, the water's clock never
+falling behind.
+Owner (2026-11-30): "Let's measure cost right now for really heavy water flows and where the costs are mainly. I
+remember we had something like 2000 chunk rewrites in a short period of time, since we were rewriting chunks in
+realtime for all water column changes." Owner should see: a breakdown of a heavy dam break's cost (the flow step, the
+cell writes, the chunk rewrites and re-meshes) with numbers.
+Measured 2026-11-30 (`scenes.rs` `measure_the_dam_playgrounds_dam_break`, native release, the 64-block dam deleted,
+inline with no budget, a player on the land beside it; per second of flood, peak around 12 s in):
+- The water's own time: drawing its cells ~900 ms (each changed column re-checked from its floor to its top and the
+  four columns beside it, a hashed lookup a cell: ~130 rows deep here), the flow's substeps ~340 ms (3.3 M
+  column-steps), taking in edits 13 ms, currents 4 ms. Writes 400–600 k a second.
+- The server applying those writes as modifications ("collect"): ~210 ms; its LOD ~100 ms.
+- So ~1.4 s of work a second at the peak: slower than real time on one core. On the game's water thread the budget
+  (200 k column-steps a run; the peak needs ~330 k) slows the water from about 9 s in.
+- A client near the dam: ~20 chunks changed 10 times a second, re-meshed each time (~6 ms each): ~1.2–1.5 s of
+  meshing a second (unlit; lighting comes on top), on the mesh workers.
+Owner should see: (pending) the fixes these point at, measured again.
 
 ## Cherry-picked next (owner, 2026-11-26)
 
