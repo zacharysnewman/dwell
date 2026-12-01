@@ -685,3 +685,27 @@ fn a_floods_sections_hold_their_parents_longer_the_higher_they_are() {
         );
     }
 }
+
+#[test]
+fn a_floods_first_change_climbs_to_the_index_at_once() {
+    // face-a-only: propagation's queue, no up.
+    // Fix 3's holds (2026-12-01) kept a freshly flooded region's sections from climbing to the
+    // index level for up to half a minute a level, so a client went on drawing it as generated (the
+    // Dam playground's valley showed as a hole or as flat ground). A section's first change climbs
+    // at once; only the water's later changes to a section already modified wait. Red before: the
+    // index section waited for the holds.
+    let stone = stone();
+    let mut modified = |c: ChunkCoord| (c.y == GC).then(|| stone.voxels().to_vec());
+    let mut lod = LodPropagation::new(flat_generator(), 0);
+    let water = ChunkCoord::new(40, GC, 40);
+    lod.mark_chunk_settling(water, 120);
+    let index = above(water, INDEX_LEVEL);
+    let mut ticks = 0;
+    while lod.find(index).is_none() {
+        lod.mark_chunk_settling(water, 120);
+        lod.step(&[[0.0, 600.0, 0.0]], &mut modified, 8, Duration::from_secs(1));
+        ticks += 1;
+        assert!(ticks <= 600, "the first change's index section waited {ticks} ticks");
+    }
+    assert!(ticks <= 120 + INDEX_LEVEL as usize + 2, "{ticks} ticks");
+}

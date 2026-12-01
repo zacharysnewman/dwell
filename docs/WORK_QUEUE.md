@@ -243,6 +243,10 @@ water changed now holds its parent in turn, longer the higher (`lod_propagation:
 doubling, 32 s from level 6); an edit's chain still climbs at once. The server's LOD at the peak ~100 → ~30–58 ms a
 second (levels 4 and up ~0–2 a second). Test: `lod_server` `a_floods_sections_hold_their_parents_longer_the_higher_they_are`
 (red: level 5 and up written 9 times in 20 s). The dam measurement prints the sections written by level.
+Fix 3 regression, caught recording and fixed the same day: the holds also kept a freshly built or freshly flooded region's
+sections from reaching the index level for up to half a minute a level, so the page drew the Dam playground's valley as
+a hole or flat ground. A section the water changes now holds its parent only if the parent is already modified; a first
+change climbs at once. Test: `a_floods_first_change_climbs_to_the_index_at_once` (red: 600+ ticks). Savings unchanged.
 
 ## Cherry-picked next (owner, 2026-11-26)
 
