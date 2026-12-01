@@ -167,6 +167,11 @@ pub struct Scene {
     pub walls: Vec<Wall>,
     pub lakes: Vec<Lake>,
     pub events: Vec<Event>,
+    /// Where the player stands once it is built (face-local m), for a scene offered as a new
+    /// world (`newWorld`; owner, 2026-11-30: the dam playground).
+    pub spawn: Option<[f64; 3]>,
+    /// Offered in New world → World (its label): built once on a new flat world.
+    pub new_world: Option<String>,
 }
 
 /// The validation's reader: every problem found, each with its path.
@@ -283,6 +288,8 @@ impl Scene {
             "water",
             "structures",
             "events",
+            "newWorld",
+            "spawn",
         ];
         let Some(m) = r.obj(Some(&v), "scene", &top) else {
             return Err(r.errs.join("\n"));
@@ -529,10 +536,37 @@ impl Scene {
                 )),
             }
         }
+        let spawn = match m.get("spawn") {
+            None => None,
+            Some(Value::Array(a))
+                if a.len() == 3 && a.iter().all(|x| x.as_f64().is_some_and(f64::is_finite)) =>
+            {
+                Some(std::array::from_fn(|k| a[k].as_f64().unwrap_or(0.0)))
+            }
+            Some(_) => {
+                r.errs
+                    .push("scene.spawn: expected [x, y, z] (face-local m)".into());
+                None
+            }
+        };
+        let new_world = match m.get("newWorld") {
+            None => None,
+            Some(v) => {
+                let n = r.obj(Some(v), "scene.newWorld", &["label", "description"]);
+                let label = n.map(|n| r.text(n, "label", "scene.newWorld"));
+                if n.is_some() && spawn.is_none() {
+                    r.errs
+                        .push("scene.newWorld: a scene offered as a world needs its spawn".into());
+                }
+                label
+            }
+        };
         if !r.errs.is_empty() {
             return Err(format!("scene {name:?}:\n  {}", r.errs.join("\n  ")));
         }
         Ok(Self {
+            spawn,
+            new_world,
             name,
             world,
             frame,

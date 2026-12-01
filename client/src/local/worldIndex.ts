@@ -60,6 +60,12 @@ export interface WorldMeta {
    * (the world file keeps the orbit after that). Absent: today's sky.
    */
   sky?: string;
+  /**
+   * A playground's scene (shared/theater/scenes, by name: `dam_playground`; owner, 2026-11-30):
+   * built on the flat world once, at its first open, then `sceneBuilt`. Absent: none.
+   */
+  scene?: string;
+  sceneBuilt?: boolean;
 }
 
 /** The part of `Storage` the index uses. */
@@ -283,6 +289,8 @@ export class WorldIndex {
       radiusScale?: number;
       /** A Realistic world's Sky preset (`WorldMeta.sky`); absent: today's sky. */
       sky?: string;
+      /** A playground's scene (`WorldMeta.scene`). */
+      scene?: string;
     },
     now: number,
     random: () => number = Math.random,
@@ -304,6 +312,7 @@ export class WorldIndex {
       ...(options.worldgen ? { worldgen: options.worldgen } : {}),
       ...(options.type === 'terrain' ? sizeOptions(options.radiusScale) : {}),
       ...(options.sky ? { sky: options.sky } : {}),
+      ...(options.scene ? { scene: options.scene } : {}),
     };
     this.put(world);
     return world;
