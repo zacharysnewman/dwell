@@ -1,0 +1,1 @@
+{"changes": ["Copy takes boxes up to 256 blocks a side; a big paste goes in pieces as one undo.", "In adventure, box tools and drag-building reach 16 m (was 64 m); creative stays at 256 m."]}

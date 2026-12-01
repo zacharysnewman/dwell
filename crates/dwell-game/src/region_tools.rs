@@ -509,7 +509,22 @@ impl RegionTools {
                     self.note = "Select a box first (B, N)".into();
                     None
                 })?;
-                self.fit(size)?;
+                // Up to a selection's side (owner, 2026-12-01: "Yes, 256 like the rest"), within the
+                // clipboard's cells; a paste over one edit's side goes as tiles (`paste_tiles`).
+                if size
+                    .iter()
+                    .any(|&s| s < 1 || s as usize > region_edit::MAX_SELECTION_SIDE)
+                {
+                    self.note = format!(
+                        "Too big: at most {} a side",
+                        region_edit::MAX_SELECTION_SIDE
+                    );
+                    return None;
+                }
+                if size.iter().map(|&n| n as usize).product::<usize>() > MAX_CLIPBOARD_CELLS {
+                    self.note = format!("Too big: at most {MAX_CLIPBOARD_CELLS} blocks");
+                    return None;
+                }
                 let Some(cells) = world.read_box(min, size) else {
                     self.note = "Not loaded yet".into();
                     return None;
@@ -562,7 +577,8 @@ impl RegionTools {
                     return self.body_paste(p, &c, min, size, local);
                 }
                 if fits(size).is_none() {
-                    // A library structure over one edit's side: one undo step of tiles.
+                    // A clipboard over one edit's side (a library structure, a big copy): one undo
+                    // step of tiles.
                     self.paste_tiles(p, &c, min, size, local, ctx, world);
                     return None;
                 }
@@ -1296,11 +1312,13 @@ mod tests {
         }
     }
 
+    /// A creative world's tools: brushes, structures and the brush reach.
     fn tools() -> RegionTools {
         RegionTools {
             enabled: true,
             keep: true,
             structures: true,
+            reach: dwell_world::brush::REACH.max(region_edit::REACH),
             ..RegionTools::new()
         }
     }
@@ -1595,6 +1613,56 @@ mod tests {
         assert_eq!(t.act(ToolAction::Fill, &ctx(None, stone), &mut w), None);
         assert!(t.note.contains("at most 256"), "{}", t.note);
         assert!(t.progress().is_none());
+    }
+
+    #[test]
+    fn a_copy_over_one_edits_side_pastes_as_tiles() {
+        // face-a-only: the tools' clipboard and tiling.
+        // Owner, 2026-12-01, asked whether Copy follows the 256 selection: "Yes, 256 like the rest".
+        // Red before: "Too big: at most 32 a side".
+        let (stone, sand) = (require("dwell:stone"), require("dwell:sand"));
+        let mut w = world();
+        for x in 0..40 {
+            w.set_voxel(x, 0, 0, if x % 2 == 0 { stone } else { sand });
+        }
+        let mut t = tools();
+        t.act(ToolAction::CornerA, &ctx(Some([0, 0, 0]), stone), &mut w);
+        t.act(ToolAction::CornerB, &ctx(Some([39, 0, 0]), stone), &mut w);
+        t.act(ToolAction::Copy, &ctx(None, 0), &mut w);
+        assert_eq!(t.note, "Copied 40×1×1");
+        t.act(ToolAction::PasteMode, &ctx(None, 0), &mut w);
+        // Pasted on the row at z = 6 (its bottom centre on the aimed-at cell's top).
+        let mut c = ctx(Some([0, 0, 6]), 0);
+        c.placement = Some([0, 1, 6]);
+        assert_eq!(t.act(ToolAction::Paste, &c, &mut w), None);
+        assert_eq!(drain(&mut t, &mut w), 2, "two tiles");
+        let row: Vec<StateId> = (-20..20).map(|x| w.get_voxel(x, 1, 6)).collect();
+        assert_eq!(row.iter().filter(|&&s| s == stone).count(), 20, "{row:?}");
+        assert_eq!(row.iter().filter(|&&s| s == sand).count(), 20, "{row:?}");
+    }
+
+    #[test]
+    fn adventures_region_reach_is_16_m_and_creatives_the_brushes() {
+        // face-a-only: distances.
+        // Owner, 2026-12-01, asked adventure's region reach (box tools, drag-building, blueprint
+        // placements): "16 m"; creative's (the brush reach) "256m in creative seems reasonable".
+        // Red before: 64 m in adventure.
+        use dwell_world::region::region_reach;
+        assert_eq!(region_reach(false), 16.0 + dwell_world::edit::REACH_SLACK);
+        assert_eq!(region_reach(true), 256.0 + dwell_world::edit::REACH_SLACK);
+        let stone = require("dwell:stone");
+        let mut w = world();
+        let mut t = RegionTools {
+            enabled: true,
+            ..RegionTools::new() // no brushes: adventure's reach
+        };
+        assert_eq!(t.reach, 16.0);
+        // A cell 20 m off the eye: too far; 12 m: within.
+        t.act(ToolAction::CornerA, &ctx(Some([20, 7, 0]), stone), &mut w);
+        assert_eq!(t.act(ToolAction::Fill, &ctx(None, stone), &mut w), None);
+        assert!(t.note.contains("Too far"), "{}", t.note);
+        t.act(ToolAction::CornerA, &ctx(Some([12, 7, 0]), stone), &mut w);
+        assert!(t.act(ToolAction::Fill, &ctx(None, stone), &mut w).is_some());
     }
 
     #[test]

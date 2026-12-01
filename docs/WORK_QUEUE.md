@@ -253,6 +253,13 @@ keeps telling me: "Too big: at most 32 a side"." Built the same day: a selection
 (256) a side; Fill, Clear, Replace and Hollow over 32 go as tiles of one edit each (32 a side, the server's limit, unchanged:
 any server on the line takes them), one undo step, sent at the server's rate. Owner should see: a dam-sized box
 (e.g. 120 × 64 × 8) filled or replaced in one action, its progress in the status line, one undo.
+Owner (2026-12-01): "Ask me options. Seems like your making changes instead of talking to me about build limits? I said
+"ask me options"" (built before asking). Asked: the selection's size limit → "Keep 256 a side".
+The edit reach → "Creative only" (asked on a wrong premise: creative already reaches 256 m, the brush reach; 64 m is
+adventure's). Corrected and asked again → "Adventure's seems too high? 256m in creative seems reasonable"; asked what
+covers it (box tools, drag-building, the player's blueprint placements; not NPC builders, not click placing at 5 m) →
+adventure "16 m". Copy's size (32 a side) → "Yes, 256 like the rest". Owner should see: in adventure a box or a drag
+line refused past 16 m; in creative 256 m as before; a 100-wide build copied and pasted in one go.
 
 ## Cherry-picked next (owner, 2026-11-26)
 

@@ -4365,9 +4365,9 @@ in the code yet.
 | `REACH_DISTANCE` | 5 m | Block break/place reach from the eye (§6.5; the server allows 1 m more for latency) |
 | `BLOCK_EDIT_INTERVAL_MS` | 100 ms | Minimum time between a player's block edits (§6.5; server: token bucket, bursts of 3) |
 | `REGION_EDIT_MAX_SIDE` | 32 | Cells per side of a `RegionEdit` box (≤ 32³ = 32 768 cells; §6.5) |
-| `REGION_EDIT_MAX_SELECTION_SIDE` | 256 | Cells per side of a region tools selection; over `MAX_SIDE` its Fill, Clear, Replace or Hollow goes as tiles of one edit each, one undo step (`RegionTools::big_box`, owner 2026-12-01; client only) |
+| `REGION_EDIT_MAX_SELECTION_SIDE` | 256 | Cells per side of a region tools selection and a copy (within `MAX_CLIPBOARD_CELLS`); over `MAX_SIDE` its Fill, Clear, Replace, Hollow or paste goes as tiles of one edit each, one undo step (`RegionTools::big_box`, `paste_tiles`; owner 2026-12-01; client only) |
 | `REGION_EDIT_CELLS_PER_SECOND` / `BURST_CELLS` | 65 536 / 131 072 | Region edit rate: a token bucket of cells, each request costing its box's volume |
-| `REGION_EDIT_REACH` | 64 m | A region edit's nearest cell from the eye (the server allows 1 m more for latency) |
+| `REGION_EDIT_REACH` | 16 m | A region edit's nearest cell from the eye where the mode has no brushes (adventure: the box tools, drag-building, blueprint placements; owner 2026-12-01, was 64 m); with brushes (creative) the brush reach, 256 m; the server allows 1 m more for latency |
 | `REGION_EDIT_MAX_QUEUED` | 4 | Region edits queued per session per tick; more are dropped |
 | `REGION_EDIT_KEEP` | 0xFFFF | A paste cell the server leaves as it is (brush strokes; only with the `brushes` Welcome flag) |
 | `MAX_EDIT_ACK_REJECTED` | 1024 | Refused edit numbers one `EditAck` names (edit prediction, §6.5); more go in further acks |
