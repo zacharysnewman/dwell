@@ -1,1 +1,0 @@
-{"changes": ["Floods redraw the terrain less often (at most a few times a second per chunk), and a block broken or placed in a flood shows at once instead of waiting behind the water."]}
