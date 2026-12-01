@@ -2,6 +2,12 @@
   "$comment": "What changed in each build (docs/RELEASES.md §3): a few short lines per version, newest first, shown on the launcher's version page and in the main menu's Versions page. Every release needs its entry: a client test fails when client/package.json's version has none, and the release script refuses to publish without one. Earlier entries were drafted from the merged pull requests' titles (2026-10-28).",
   "versions": [
     {
+      "version": "0.76.42",
+      "changes": [
+        "Fixed a crash meshing a flood: water over flooded slopes at a chunk's edge read past its edge."
+      ]
+    },
+    {
       "version": "0.76.41",
       "changes": [
         "Flood water is drawn into the world faster: it only checks for slopes to flood where there are slopes."
