@@ -252,3 +252,31 @@ crate::both_faces!(
         assert_eq!(s.falls().len(), 1, "into flooded ramps");
     }
 );
+
+crate::both_faces!(
+    fn a_fall_shows_once_it_has_stood_in_place_and_a_moving_one_never(f: FaceFrame) {
+        // Owner, 2026-12-01, asked to add "must stay put": "Yes, 2 s". A fall found in every update
+        // for 2 s shows; one found a column further on each update (a flood's front) never does; one
+        // that goes away starts again. Red before: no such filter (every fall shown at once).
+        let fall = Scene::ledge(f, 3, [0.6, 0.0]).falls()[0];
+        let mut steady = SteadyFalls::default();
+        let mut shown_at = None;
+        for step in 0..12 {
+            let t = f64::from(step) * 0.25;
+            if !steady.update(&[fall], t, 2.0).is_empty() && shown_at.is_none() {
+                shown_at = Some(t);
+            }
+        }
+        assert_eq!(shown_at, Some(2.0), "shown after standing 2 s");
+        // A front moving a column along its way each update: never shown.
+        let mut moving = SteadyFalls::default();
+        for step in 0..40 {
+            let mut g = fall;
+            g.x += step;
+            assert!(moving.update(&[g], f64::from(step) * 0.25, 2.0).is_empty());
+        }
+        // Gone for an update: its age starts again.
+        assert!(steady.update(&[], 3.25, 2.0).is_empty());
+        assert!(steady.update(&[fall], 3.5, 2.0).is_empty(), "age restarted");
+    }
+);

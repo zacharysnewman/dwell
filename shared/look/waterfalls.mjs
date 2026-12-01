@@ -76,10 +76,11 @@ export function liquidNames(data) {
 
 /** Checks the data; returns it. */
 export function validateWaterfalls(data) {
-  checkKeys('the file', data, ['drawM', 'maxFalls', 'refreshS', 'liquids']);
+  checkKeys('the file', data, ['drawM', 'maxFalls', 'refreshS', 'showAfterS', 'liquids']);
   checkNumber('drawM', data.drawM, 4, 512);
   checkNumber('maxFalls', data.maxFalls, 1, 256, { whole: true });
   checkNumber('refreshS', data.refreshS, 0.02, 5);
+  checkNumber('showAfterS', data.showAfterS, 0, 60);
   if (typeof data.liquids !== 'object' || data.liquids === null || Array.isArray(data.liquids)) {
     fail('liquids must be an object');
   }
@@ -126,6 +127,7 @@ export function waterfallsRust(data) {
     `    draw_m: ${rf(data.drawM)},`,
     `    max_falls: ${data.maxFalls},`,
     `    refresh_s: ${rf(data.refreshS)},`,
+    `    show_after_s: ${rf(data.showAfterS)},`,
     '};',
     '',
     "/// The liquids' falls looks, by fluid name.",
