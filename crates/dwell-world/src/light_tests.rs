@@ -1035,7 +1035,8 @@ crate::both_faces!(
 );
 
 crate::both_faces!(
-    /// A cell's packed light read alone (`LightMap::packed_at`, `VoxelWorld::light_at`) is what the
+    /// A cell's packed light read alone (`LightMap::packed_at`, `VoxelWorld::light_at`, and through
+    /// `padded_light_reader`) is what the
     /// padded block holds there, held chunks and not: a water tile reads the few cells it needs
     /// instead of copying the 34³ (owner's step 1, 2026-12-02: ~40% of a tile's build).
     fn a_cells_light_read_alone_is_the_padded_blocks(f: FaceFrame) {
@@ -1045,6 +1046,7 @@ crate::both_faces!(
         // the middle chunk (its neighbours held) and a corner one (some of its apron not held)
         for c in [chunks[chunks.len() / 2], chunks[0]] {
             let padded = w.padded_light(c);
+            let reader = w.padded_light_reader(c);
             let n = CHUNK_SIZE;
             for y in -1..=n {
                 for z in -1..=n {
@@ -1052,6 +1054,7 @@ crate::both_faces!(
                         let i = ((x + 1) + (n + 2) * ((z + 1) + (n + 2) * (y + 1))) as usize;
                         let cell = [c.x * n + x, c.y * n + y, c.z * n + z];
                         assert_eq!(w.light_at(cell), padded[i], "{c:?} ({x}, {y}, {z})");
+                        assert_eq!(reader([x, y, z]), padded[i], "reader {c:?} ({x}, {y}, {z})");
                     }
                 }
             }

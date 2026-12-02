@@ -109,6 +109,35 @@ pub fn water_tile_lit(
     )
 }
 
+/// `base` (this chunk's raw tile as last built) with only the padded columns `columns` (index
+/// x + 1 + [`TILE`] × (z + 1), x and z chunk-local −1..=32) rebuilt from `block` and `light`, as
+/// [`water_tile_lit`] builds them: a water change redraws the columns it touched, not the 34²
+/// (owner's step 1, 2026-12-02: a flood rewrites ~90 tiles a frame, most for an edge column).
+/// The result is what a whole rebuild gives, but for its fluid, kept from `base` while it has one.
+pub fn patch_tile(
+    base: &WaterTile,
+    block: &[u16],
+    light: &dyn Fn([i32; 3]) -> u8,
+    mirror: bool,
+    columns: &[usize],
+) -> Option<WaterTile> {
+    let kinds = crate::mesher::Kinds::build();
+    let inner = crate::mesher::inner_of(block);
+    let mut mask = vec![false; TILE * TILE];
+    for &c in columns {
+        if let Some(m) = mask.get_mut(c) {
+            *m = true;
+        }
+    }
+    let outside = crate::mesher::outside_columns_in(kinds, &inner, mirror, Some(&mask));
+    let (levels, lights, fluid) =
+        crate::mesher::water_levels_in(kinds, &inner, &outside, light, mirror, Some((&mask, base)));
+    // as a whole build: a fluid only while a column in the chunk shows its surface
+    let shows = (1..=COLUMNS).any(|z| (1..=COLUMNS).any(|x| drawn(levels[x + TILE * z])));
+    let fluid = if shows { fluid } else { crate::NO_FLUID };
+    tile_from(levels, lights, fluid, mirror)
+}
+
 /// A level marking a column whose water runs on over the chunk's top ([`resolve_stacked`] reads
 /// its surface in the chunk above's tile); dry to the shader if left.
 pub const LOOK_UP: f32 = -2.0e4;
@@ -280,6 +309,11 @@ pub(crate) fn tile_with(
     mirror: bool,
 ) -> Option<WaterTile> {
     let (levels, lights, fluid) = water_levels_with(kinds, padded, outside, light, mirror);
+    tile_from(levels, lights, fluid, mirror)
+}
+
+/// A tile from its built levels, lights and fluid; none where it holds no water at all.
+fn tile_from(levels: Levels, lights: Vec<f32>, fluid: f32, mirror: bool) -> Option<WaterTile> {
     // A chunk whose columns hold water but no surface it draws (water only in its padded ring,
     // a neighbour's edge column; whole water, under a deep surface) keeps a tile too, drawing
     // nothing ([`crate::NO_FLUID`]): the chunks under and over it read those columns there

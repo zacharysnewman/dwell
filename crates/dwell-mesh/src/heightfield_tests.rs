@@ -908,3 +908,53 @@ fn water_on_ground_ending_at_a_chunks_top_is_wet_in_the_chunk_under_it_on_both_f
         );
     }
 }
+
+dwell_world::both_faces!(
+    /// A tile patched where the water changed (`patch_tile`) is the tile rebuilt whole: random
+    /// water changes over a pool and its ring, the patch given the changed cells' columns
+    /// (owner's step 1, 2026-12-02: a flood's tiles rebuilt whole were most of its main thread).
+    fn a_patched_tile_is_the_tile_rebuilt_whole(f: FaceFrame) {
+        let mirror = f.is_b();
+        let water = water();
+        let low = liquid_at_fill(water, 0.5);
+        let mut cells = Vec::new();
+        for z in -1..=32 {
+            for x in -1..=32 {
+                for y in -1..6 {
+                    cells.push((x, y, z, stone()));
+                }
+                if (4..28).contains(&x) && (4..28).contains(&z) {
+                    for y in 6..14 {
+                        cells.push((x, y, z, water));
+                    }
+                }
+            }
+        }
+        let mut local = voxels(&cells);
+        let light = |_: [i32; 3]| dwell_world::light::OPEN;
+        let block = |l: &Vec<u16>| if mirror { mirror_padded(l) } else { l.clone() };
+        let mut tile = water_tile_lit(&block(&local), &light, mirror).expect("a tile");
+        let mut seed = 0x2545_f491_u32;
+        let mut rand = move |n: i32| {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            (seed % n as u32) as i32
+        };
+        for round in 0..40 {
+            let mut columns = Vec::new();
+            for _ in 0..1 + rand(12) {
+                let (x, y, z) = (rand(34) - 1, 4 + rand(16), rand(34) - 1);
+                let m = [0, water, low, stone()][rand(4) as usize];
+                local[padded_index(x, y, z)] = m;
+                columns.push((x + 1) as usize + TILE * (z + 1) as usize);
+            }
+            let whole = water_tile_lit(&block(&local), &light, mirror);
+            let patched = patch_tile(&tile, &block(&local), &light, mirror, &columns);
+            assert_eq!(patched, whole, "round {round}, face b {mirror}");
+            if let Some(t) = whole {
+                tile = t;
+            }
+        }
+    }
+);

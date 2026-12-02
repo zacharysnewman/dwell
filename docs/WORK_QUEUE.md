@@ -423,7 +423,12 @@ BUGS.md #252: the world was Creative (owner, 2026-12-02), so not adventure's 16 
 Faster builder, part 1 (2026-12-02): a tile reads the flood light of the cells it needs (the one over each column's
 surface, `LightMap::packed_at`), not a copy of the chunk's padded light; water_runs skips air without a lookup. Dam flood:
 `mesh_dirty` p95 20.6 → 17.9 ms, dropped frames 174 → 145 (meshed water 23); seam check 0 / 2 / 0 side, 0 stacked.
-Next: the tile builds on the mesh worker.
+Faster builder, part 2 (2026-12-02): the light read through a reader that looks up the chunk's 27 neighbours once;
+a tile patched at the columns its water changed (`heightfield::patch_tile`; the streamer keeps a bitset of each chunk's
+changed columns, its own, its ring's beside it and the same columns over and under it; whole after a mesh lands).
+Builds whole 79% → 23%. Dam flood: `mesh_dirty` p95 17.9 → 11.2 ms, `msg.modification` 11.4 → 8.4, dropped frames
+145 → 114 (meshed water 18), `frame.cpu` p95 31 vs 20; the GPU's p95 35 vs 24 (its median 11 vs 12). Seams 0–3 side,
+0 stacked. Next: the tile builds on the mesh worker; the GPU's p95.
 **Owner should see:** the measurements; then the height grid drawing all water but the falls with no seams on the
 map (side and stacked near 0, falls' joins counted); then both in game to compare.
 

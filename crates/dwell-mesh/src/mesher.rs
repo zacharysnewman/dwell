@@ -4083,6 +4083,19 @@ pub(crate) fn water_levels_with(
     light: &dyn Fn([i32; 3]) -> u8,
     mirror: bool,
 ) -> (Vec<f32>, Vec<f32>, f32) {
+    water_levels_in(kinds, padded, outside, light, mirror, None)
+}
+
+/// [`water_levels_with`] of the columns `only` marks, over `base`'s levels, lights and fluid
+/// (none: all columns, from nothing): a tile patched where its water changed.
+pub(crate) fn water_levels_in(
+    kinds: &Kinds,
+    padded: &[u16],
+    outside: &[Outside],
+    light: &dyn Fn([i32; 3]) -> u8,
+    mirror: bool,
+    only: Option<(&[bool], &crate::heightfield::WaterTile)>,
+) -> (Vec<f32>, Vec<f32>, f32) {
     // a face-local cell's light: the cell over each surface only, read as needed (copying the
     // padded block's light was ~40% of a tile's build, owner's step 1, 2026-12-02)
     let lit = |[x, y, z]: [i32; 3]| {
@@ -4099,11 +4112,22 @@ pub(crate) fn water_levels_with(
     } else {
         padded
     };
-    let mut out = vec![crate::heightfield::DRY; PAD * PAD];
-    let mut fluid = crate::NO_FLUID;
-    let mut lights = vec![crate::heightfield::pack_column([1.0, 0.0], 0); PAD * PAD];
+    let (mut out, mut lights, mut fluid) = match only {
+        Some((_, base)) => (base.levels.clone(), base.lights.clone(), base.fluid),
+        None => (
+            vec![crate::heightfield::DRY; PAD * PAD],
+            vec![crate::heightfield::pack_column([1.0, 0.0], 0); PAD * PAD],
+            crate::NO_FLUID,
+        ),
+    };
+    let mask = only.map(|(m, _)| m);
     let at_cell = |x: i32, y: i32, z: i32| padded.get(padded_index(x, y, z)).copied().unwrap_or(0);
-    for (at, run) in water_runs(kinds, padded).into_iter().enumerate() {
+    for (at, run) in water_runs_in(kinds, padded, mask).into_iter().enumerate() {
+        if mask.is_some_and(|m| !m[at]) {
+            continue;
+        }
+        out[at] = crate::heightfield::DRY;
+        lights[at] = crate::heightfield::pack_column([1.0, 0.0], 0);
         let Some(run) = run else {
             match outside.get(at) {
                 Some(Outside::Level(l)) => {
@@ -4178,10 +4202,22 @@ pub(crate) struct WaterRun {
 /// liquid cell, if its surface shows (nothing of the same fluid, flooded or occluding over it),
 /// and the run of the same fluid under it.
 pub(crate) fn water_runs(kinds: &Kinds, padded: &[u16]) -> Vec<Option<WaterRun>> {
+    water_runs_in(kinds, padded, None)
+}
+
+/// [`water_runs`] of the columns `only` marks (none: all), the rest none.
+pub(crate) fn water_runs_in(
+    kinds: &Kinds,
+    padded: &[u16],
+    only: Option<&[bool]>,
+) -> Vec<Option<WaterRun>> {
     let at = |x: i32, y: i32, z: i32| padded.get(padded_index(x, y, z)).copied().unwrap_or(0);
     let mut out = vec![None; PAD * PAD];
     for z in -1..=N {
         for x in -1..=N {
+            if only.is_some_and(|o| !o[(x + 1) as usize + PAD * (z + 1) as usize]) {
+                continue;
+            }
             for y in (0..N).rev() {
                 // most cells over the water are air: skipped without a kind lookup (a tile's
                 // build is a flood's main-thread cost, owner's step 1, 2026-12-02)
@@ -4255,6 +4291,17 @@ pub(crate) enum Toward {
 /// cells: a surface up to 8 m away is found), world-oriented (`mirror`: a face-B chunk, read
 /// face-local).
 pub(crate) fn outside_columns(kinds: &Kinds, block: &[u16], mirror: bool) -> Vec<Outside> {
+    outside_columns_in(kinds, block, mirror, None)
+}
+
+/// [`outside_columns`] of the columns `only` marks (padded column index; none: all), the rest
+/// [`Outside::Inside`].
+pub(crate) fn outside_columns_in(
+    kinds: &Kinds,
+    block: &[u16],
+    mirror: bool,
+    only: Option<&[bool]>,
+) -> Vec<Outside> {
     let (ext, apron) = if block.len() == SKY_VOLUME {
         (SKY_EXTENT, SKY_APRON)
     } else {
@@ -4272,6 +4319,9 @@ pub(crate) fn outside_columns(kinds: &Kinds, block: &[u16], mirror: bool) -> Vec
     for z in -1..=N {
         for x in -1..=N {
             let at = (x + 1) as usize + PAD * (z + 1) as usize;
+            if only.is_some_and(|o| !o[at]) {
+                continue;
+            }
             let top = kind(x, N - 1, z);
             if top.liquid && same_fluid(&top, &kind(x, N, z)) {
                 // its water runs on over the chunk: its surface, if the block reaches it
