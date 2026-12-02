@@ -8,7 +8,7 @@
 //! face-B chunk's tile matches its face-A twin's and the shader crosses into the world through
 //! `face_y`.
 
-use crate::mesher::{Kinds, PAD, water_levels_with};
+use crate::mesher::{Kinds, PAD, outside_columns, water_levels_with};
 
 /// A tile's side in texels: the chunk's columns and a one-column apron (neighbours' edges), so
 /// corners on a chunk's border are shared with its neighbour's tile.
@@ -26,7 +26,7 @@ pub const CORNERS: usize = COLUMNS + 1;
 /// The chunk's surface levels from its padded voxels ([`crate::padded_index`] order), face-local
 /// (`mirror` for face B).
 pub fn water_levels(padded: &[u16], mirror: bool) -> Levels {
-    water_levels_with(Kinds::build(), padded, &[], mirror).0
+    water_levels_with(Kinds::build(), padded, &[], &[], mirror).0
 }
 
 /// A flood light (sky, block as shares of 15; the meshes' `light` stream) packed into one float:
@@ -66,21 +66,32 @@ pub struct WaterTile {
     pub face_b: bool,
 }
 
-/// Chunk `padded`'s tile with its flood light (`light`: the mesh job's; empty: open sky), as the
-/// mesher makes it; none where no column inside the chunk is wet. The client's re-mesh skip: a
-/// chunk whose only changes are its water's levels gets its tile from this, not a mesh job.
-pub fn water_tile(padded: &[u16], light: &[u8], mirror: bool) -> Option<WaterTile> {
-    tile_with(crate::mesher::Kinds::build(), padded, light, mirror)
+/// Chunk `block`'s tile with its flood light (`light`: the mesh job's; empty: open sky), as the
+/// mesher makes it; none where no column inside the chunk is wet. `block` is its padded block or
+/// its sky volume (`dwell_world::SKY_VOLUME`: the columns' water over and under the chunk is
+/// read, so the corners at its top and floor match the next chunk's). The client's re-mesh skip:
+/// a chunk whose only changes are its water's levels gets its tile from this, not a mesh job.
+pub fn water_tile(block: &[u16], light: &[u8], mirror: bool) -> Option<WaterTile> {
+    let kinds = crate::mesher::Kinds::build();
+    let inner = crate::mesher::inner_of(block);
+    tile_with(
+        kinds,
+        &inner,
+        &outside_columns(kinds, block, mirror),
+        light,
+        mirror,
+    )
 }
 
 /// Chunk `padded`'s tile over `kinds`; none where no column inside the chunk is wet.
 pub(crate) fn tile_with(
     kinds: &Kinds,
     padded: &[u16],
+    outside: &[crate::mesher::Outside],
     light: &[u8],
     mirror: bool,
 ) -> Option<WaterTile> {
-    let (levels, lights, fluid) = water_levels_with(kinds, padded, light, mirror);
+    let (levels, lights, fluid) = water_levels_with(kinds, padded, outside, light, mirror);
     (fluid != crate::NO_FLUID).then_some(WaterTile {
         levels,
         lights,
@@ -97,9 +108,19 @@ pub fn grid_indices_both() -> Vec<u32> {
     [a, b].concat()
 }
 
-/// Whether column level `h` is wet.
+/// Whether column level `h` is wet (its surface in the chunk, or over or under it: [`drawn`]).
 pub fn wet(h: f32) -> bool {
     h > DRY / 2.0
+}
+
+/// A chunk's height in face-local metres: a column's level in `(0, CHUNK_M]` is its surface in
+/// the chunk.
+pub const CHUNK_M: f32 = (crate::mesher::N as f64 * dwell_world::CELL_H) as f32;
+
+/// Whether column level `h` is a surface this chunk draws: wet, and in the chunk (a level over
+/// its top or under its floor is the next chunk's, kept so the corners round it match).
+pub fn drawn(h: f32) -> bool {
+    wet(h) && h > 0.0 && h <= CHUNK_M
 }
 
 /// A grid corner's height from the four columns around it: the mean of the wet ones within
@@ -292,7 +313,7 @@ pub fn grid_vertex_grounded(
     let column = vertex / COLUMN_VERTICES;
     let (cx, cz) = (column % COLUMNS, column / COLUMNS);
     let l = |x: usize, z: usize| levels[x + TILE * z];
-    if !wet(l(cx + 1, cz + 1)) {
+    if !drawn(l(cx + 1, cz + 1)) {
         return None;
     }
     let [ox, oz] = column_corners(face_b)[vertex % COLUMN_VERTICES];
@@ -347,6 +368,9 @@ pub fn skirt_vertex(
     let (cx, cz) = ((column % COLUMNS) as i32, (column / COLUMNS) as i32);
     let texel = |x: i32, z: i32| (x + 1) as usize + TILE * (z + 1) as usize;
     let own = texel(cx, cz);
+    if !drawn(levels[own]) {
+        return None;
+    }
     let [dx, dz] = SIDES[side];
     let bottom = skirt_bottom(
         levels[own],

@@ -331,6 +331,30 @@ water-flood water-river --configs heightfield` (M1, against the smooth meshed wa
 3.49 ms, `frame.cpu` p95 8.0 → 2.9 ms; flood `gpu.near.water` 2.07 → 2.50 ms, `gpu.frame` 7.89 → 8.18 ms, chunk uploads
 1999 → 1746 (−13 %). (2) Holes: fewer; thin tan shorelines where the water now slopes to slightly higher sand, and a
 patch at a far bank, left. The heightfield stays off until the owner says.
+**Fell short (2026-12-01):** the owner saw the tan lines in the top-down shot: "No the main ones are the tan seams";
+"My guess is that they're still gaps between columns that have vertical separation." "You should be able to read the
+vertices of columns or something like that right? To give a real concrete answer instead of a visual one?" A native
+probe (the 64-block dam break at 12 s, every chunk's tile) confirmed it: 2383 corners pulled ≥ 0.25 m below the water,
+1364 of them at a chunk's top or bottom — a column whose surface is in the chunk above (1047) or below (317) counts as
+dry in its neighbour's chunk, its "ground" the chunk's floor, so the shared corners drop and open a slot along the line
+where the surface crosses a chunk boundary (the rings). Options given; the owner: "Oh I see if it fixes the meshed
+version, go ahead and do 3 (1 and 2). I'd like both to work so we can properly compare once they both look good."
+(1) a stopgap: water continuing over or under the chunk is not dry ground; (2) the fix: the tile reads a column's real
+surface across the chunk boundary, so both chunks' corners agree. Both in the meshed water and the heightfield.
+**Owner should see:** no tan rings or lines in the flood, top-down or close, in either the meshed water or
+`?heightfield=1`; the probe's chunk-boundary count 0.
+Built 2026-12-01 (both): the mesher reads each column's water or ground over and under the chunk from the sky volume
+the page's jobs already carry (16 cells, 8 m; `outside_columns`), the tile-only rewrites too; a column whose surface is
+the next chunk's is wet for the corners and not drawn here (`heightfield::drawn`, the shader's `hf_drawn`); from a
+one-cell block, or past 8 m, it is unknown, not ground (the stopgap). Tests (both faces, red → green):
+`a_surface_crossing_a_chunks_top_meets_itself_in_both_chunks_on_both_faces` (corners 10 m vs 16 m before),
+`water_running_on_over_a_one_cell_block_is_not_taken_for_ground`. Probe
+(`probe_heightfield_corners_across_chunk_boundaries_in_the_dam_break`, 64-block dam at 12 s): corners two chunks one
+over the other both draw, 1074; apart > 5 cm 1074 → 233; the ones left are columns more than 8 m from their neighbour
+(the falling front), past the volume's reach. Screens: the rings gone; the heightfield close-up clean. Left: tan where
+the front steps > 8 m (heightfield top-down, a scattered patch; meshed close-up, wedges), and the meshed water's straight
+seam along a chunk's side (its neighbours re-meshed at different times, the seam rolled back in #1168). Open until the
+owner looks.
 
 ## Cherry-picked next (owner, 2026-11-26)
 
