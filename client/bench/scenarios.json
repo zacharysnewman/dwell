@@ -11418,6 +11418,92 @@
           "name": "after"
         }
       ]
+    },
+    {
+      "name": "water-surface-dam",
+      "world": "flat",
+      "notes": "Owner, 2026-12-02 (WORK_QUEUE, water seams step 1): the height grid against the meshed water surface on High. Builds shared/theater/scenes/dam_playground_64.json on the flat world, views the dam from the camera `npm run water-seams -- --page` uses, opens the dam (event 0) and records the 12 s of the flood; then shoots it from 60 m and 200 m out for the far LOD. Compare with `--compare water-surface-dam --configs raster,heightfield`.",
+      "query": {
+        "preset": "high"
+      },
+      "settings": {
+        "timeOfDay": 0.5
+      },
+      "steps": [
+        {
+          "do": "settle",
+          "maxS": 120
+        },
+        {
+          "do": "scene",
+          "build": "dam_playground_64"
+        },
+        {
+          "do": "teleport",
+          "feet": [360, 578, 290]
+        },
+        {
+          "do": "camera",
+          "position": [345, 556, 300],
+          "yaw": 226,
+          "pitch": -19
+        },
+        {
+          "do": "wait",
+          "s": 10
+        },
+        {
+          "do": "shot",
+          "name": "before"
+        },
+        {
+          "do": "mark"
+        },
+        {
+          "do": "scene",
+          "event": 0
+        },
+        {
+          "do": "wait",
+          "s": 12
+        },
+        {
+          "do": "record",
+          "name": "flood"
+        },
+        {
+          "do": "shot",
+          "name": "flooding"
+        },
+        {
+          "do": "camera",
+          "position": [380, 600, 340],
+          "yaw": 226,
+          "pitch": -30
+        },
+        {
+          "do": "wait",
+          "s": 3
+        },
+        {
+          "do": "shot",
+          "name": "far-60"
+        },
+        {
+          "do": "camera",
+          "position": [470, 700, 430],
+          "yaw": 226,
+          "pitch": -35
+        },
+        {
+          "do": "wait",
+          "s": 4
+        },
+        {
+          "do": "shot",
+          "name": "far-200"
+        }
+      ]
     }
   ]
 }
