@@ -2,6 +2,12 @@
   "$comment": "What changed in each build (docs/RELEASES.md §3): a few short lines per version, newest first, shown on the launcher's version page and in the main menu's Versions page. Every release needs its entry: a client test fails when client/package.json's version has none, and the release script refuses to publish without one. Earlier entries were drafted from the merged pull requests' titles (2026-10-28).",
   "versions": [
     {
+      "version": "0.76.57",
+      "changes": [
+        "Fewer slits along chunk edges in moving water: neighbouring chunks' water now redraws together."
+      ]
+    },
+    {
       "version": "0.76.56",
       "changes": [
         "Water's surface slopes smoothly between columns instead of stepping in terraces with flat walls."
