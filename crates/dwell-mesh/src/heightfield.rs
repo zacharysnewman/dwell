@@ -120,6 +120,27 @@ pub fn corner_height(columns: [f32; 4], join_m: f32) -> f32 {
     sum / n
 }
 
+/// [`corner_height`] meeting the ground: where a dry column round the corner has its ground
+/// (`grounds`, face-local metres; [`column_floor`] of a dry texel, 0: none known) below the water there, the
+/// corner is that ground (the highest such), so the water's edge slopes down to meet lower dry
+/// ground (owner, 2026-12-01: "Slope down to the ground"); a higher bank leaves it level.
+pub fn corner_height_grounded(columns: [f32; 4], grounds: [f32; 4], join_m: f32) -> f32 {
+    let h = corner_height(columns, join_m);
+    if !wet(h) {
+        return h;
+    }
+    let top = columns
+        .iter()
+        .copied()
+        .filter(|v| wet(*v))
+        .fold(DRY, f32::max);
+    let low = (0..4)
+        .filter(|&k| !wet(columns[k]) && grounds[k] > 0.0 && grounds[k] < top)
+        .map(|k| grounds[k])
+        .fold(f32::MIN, f32::max);
+    if low > f32::MIN { low } else { h }
+}
+
 /// The heights of a tile's [`CORNERS`]² grid corners (x fastest): corner (i, j) lies between
 /// columns i − 1 and i (chunk-local), so its four columns are tile texels (i, j) to (i + 1, j + 1).
 /// The vertex shader computes the same (`render/heightfield.rs`); this is its reference.
@@ -256,6 +277,18 @@ pub fn column_corners(face_b: bool) -> [[usize; 2]; COLUMN_VERTICES] {
 /// else its corner at [`corner_height`]. A wet column's corners are all wet, so the surface ends
 /// at the shoreline's column edge as the meshed water's tops do. The shader's reference.
 pub fn grid_vertex(levels: &[f32], join_m: f32, vertex: usize, face_b: bool) -> Option<[f32; 3]> {
+    grid_vertex_grounded(levels, &[], join_m, vertex, face_b)
+}
+
+/// [`grid_vertex`] with each texel's [`column_floor`] (`floors`; empty: no ground known), its
+/// corners meeting lower dry ground ([`corner_height_grounded`]).
+pub fn grid_vertex_grounded(
+    levels: &[f32],
+    floors: &[f32],
+    join_m: f32,
+    vertex: usize,
+    face_b: bool,
+) -> Option<[f32; 3]> {
     let column = vertex / COLUMN_VERTICES;
     let (cx, cz) = (column % COLUMNS, column / COLUMNS);
     let l = |x: usize, z: usize| levels[x + TILE * z];
@@ -264,7 +297,12 @@ pub fn grid_vertex(levels: &[f32], join_m: f32, vertex: usize, face_b: bool) -> 
     }
     let [ox, oz] = column_corners(face_b)[vertex % COLUMN_VERTICES];
     let (i, j) = (cx + ox, cz + oz);
-    let h = corner_height([l(i, j), l(i + 1, j), l(i, j + 1), l(i + 1, j + 1)], join_m);
+    let g = |x: usize, z: usize| floors.get(x + TILE * z).copied().unwrap_or(f32::MAX);
+    let h = corner_height_grounded(
+        [l(i, j), l(i + 1, j), l(i, j + 1), l(i + 1, j + 1)],
+        [g(i, j), g(i + 1, j), g(i, j + 1), g(i + 1, j + 1)],
+        join_m,
+    );
     Some([i as f32, h, j as f32])
 }
 
@@ -321,7 +359,12 @@ pub fn skirt_vertex(
     let up = [true, true, false, true, false, false][vertex % COLUMN_VERTICES];
     let (i, j) = (cx as usize + corner[0], cz as usize + corner[1]);
     let l = |x: usize, z: usize| levels[x + TILE * z];
-    let top = corner_height([l(i, j), l(i + 1, j), l(i, j + 1), l(i + 1, j + 1)], join_m);
+    let g = |x: usize, z: usize| floors[x + TILE * z];
+    let top = corner_height_grounded(
+        [l(i, j), l(i + 1, j), l(i, j + 1), l(i + 1, j + 1)],
+        [g(i, j), g(i + 1, j), g(i, j + 1), g(i + 1, j + 1)],
+        join_m,
+    );
     Some([i as f32, if up { top } else { bottom.min(top) }, j as f32])
 }
 

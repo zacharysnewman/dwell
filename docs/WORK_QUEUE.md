@@ -312,6 +312,14 @@ Started 2026-12-01: forced on (`?heightfield=1`) in the dam break's close-up it 
 streaks all over the flood, holes, lines in the sky); a joinM of 2 m made the flood one smooth surface. Asked the join
 (always slope; 2 m; 1 m) → "Always slope (match)": joinM 1000 (every wet column joins; skirts only toward dry ground).
 Left: the pale walls toward dry ground, a few holes at the flood's edge, thin lines in the sky, the cost, the seams.
+Owner (2026-12-01): "Go ahead and work on all 5" (the pale walls, the holes, the sky lines, the cost, the seams).
+The pale sheets are vertical water toward lower dry ground reflecting the sky (the meshed smooth water's front too).
+Asked the edge (slope down to the ground; keep walls, shaded; both) → "Slope down to the ground": where dry ground lies
+below the water round a corner, the corner meets the ground (a wedge front); against a higher bank, level to it.
+Built 2026-12-01 in both (`smooth_surface`'s corners; the heightfield's tile carries a dry column's ground in its floor
+field, `corner_height_grounded` and the shader's `hf_corner`). Left: columns whose ground lies in the chunk below (most
+of a flood's front falling off the dam, the heightfield's pale panels at the bank) still wall; holes at the flood's
+edge; the heightfield's sky lines; its cost; the seams.
 
 ## Cherry-picked next (owner, 2026-11-26)
 

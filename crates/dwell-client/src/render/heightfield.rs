@@ -97,6 +97,14 @@ fn hf_corner(tile: vec2i, corner: vec2i) -> f32 {{\n\
     var top = HF_DRY;\n\
     for (var k = 0; k < 4; k++) {{ if hf_wet(h[k]) {{ top = max(top, h[k]); }} }}\n\
     if !hf_wet(top) {{ return HF_DRY; }}\n\
+    // A dry column whose ground lies under the water: the corner meets it (dwell-mesh\n\
+    // `corner_height_grounded`; owner, 2026-12-01: \"Slope down to the ground\").\n\
+    var low = -1.0e9;\n\
+    for (var k = 0; k < 4; k++) {{\n\
+        let c = corner + vec2i(k % 2, k / 2);\n\
+        if !hf_wet(h[k]) {{ let g = hf_floor(tile, c); if g > 0.0 && g < top {{ low = max(low, g); }} }}\n\
+    }}\n\
+    if low > -1.0e8 {{ return low; }}\n\
     var sum = 0.0;\n\
     var n = 0.0;\n\
     for (var k = 0; k < 4; k++) {{\n\
