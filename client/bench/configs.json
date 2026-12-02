@@ -202,6 +202,21 @@
       }
     },
     {
+      "name": "cheapwater",
+      "notes": "The meshed water with its costly shading off (`?waterdbg=refraction,ssr,caustics,clouds,sky`): with `heightfield-cheapwater`, whether the height grid's GPU p95 is its pixels (owner's item 2, 2026-12-02).",
+      "params": {
+        "waterdbg": "refraction,ssr,caustics,clouds,sky"
+      }
+    },
+    {
+      "name": "heightfield-cheapwater",
+      "notes": "The height grid with the costly water shading off, as `cheapwater`.",
+      "params": {
+        "heightfield": "1",
+        "waterdbg": "refraction,ssr,caustics,clouds,sky"
+      }
+    },
+    {
       "name": "heightfield-noskirts",
       "notes": "The heightfield (`?heightfield=1`) without its skirts (`?waterdbg=skirts`): the skirts' share of its cost (owner's step 1, 2026-12-02).",
       "params": {

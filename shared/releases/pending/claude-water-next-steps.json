@@ -1,0 +1,5 @@
+{
+  "changes": [
+    "Fixed: Replace, Fill and Clear over a big selection now change the whole box (the top of a tall one was left)."
+  ]
+}

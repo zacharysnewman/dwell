@@ -825,6 +825,18 @@ mod tests {
     }
 
     /// The server's side: validates and applies what the tools send.
+    /// Every queued edit, pumped from `now_ms` on as the server's ticks allow
+    /// (`region_tools::SEND_BATCH` a batch, a batch every two ticks).
+    fn pump_all(r: &mut RegionTools, now_ms: f64) -> Vec<Message> {
+        let mut out = r.pump(now_ms);
+        let mut now = now_ms;
+        while r.progress().is_some() {
+            now += 34.0;
+            out.extend(r.pump(now));
+        }
+        out
+    }
+
     fn apply_all(w: &mut VoxelWorld, msgs: Vec<Message>) {
         for m in msgs {
             let Message::RegionEdit(r) = m else {
@@ -939,7 +951,7 @@ mod tests {
             slope_side: None,
         }));
         assert!(t.apply(true, &ctx(stone, 0.0), &mut r, &mut w));
-        let sent = r.pump(0.0);
+        let sent = pump_all(&mut r, 0.0);
         assert!(sent.len() > 1, "{}", sent.len());
         assert_eq!(r.progress(), None);
         apply_all(&mut w, sent);
@@ -956,7 +968,7 @@ mod tests {
             assert!(r.status().contains("Sending"), "{}", r.status());
         }
         apply_all(&mut w, first);
-        apply_all(&mut w, r.pump(5000.0));
+        apply_all(&mut w, pump_all(&mut r, 5000.0));
         assert_eq!(snapshot(&mut w), original);
         assert_eq!(r.undo_depth(), (0, 1));
         r.act(
@@ -964,7 +976,7 @@ mod tests {
             &ctx(0, 6000.0),
             &mut w,
         );
-        apply_all(&mut w, r.pump(10_000.0));
+        apply_all(&mut w, pump_all(&mut r, 10_000.0));
         assert_eq!(snapshot(&mut w), painted);
     }
 
@@ -1041,7 +1053,7 @@ mod tests {
             slope_side: None,
         }));
         assert!(t.apply(false, &ctx(stone, 0.0), &mut r, &mut w));
-        apply_all(&mut w, r.pump(0.0));
+        apply_all(&mut w, pump_all(&mut r, 0.0));
         for z in 0..=10 {
             assert_eq!(w.get_voxel(5, 0, z), stone, "{z}");
         }
@@ -1102,7 +1114,7 @@ mod tests {
         let o = t.outline().expect("preview");
         assert!(!o.segments.is_empty() && !o.faces.is_empty());
         assert!(click(&mut t, &mut r, &mut w, [0, 0, 8]));
-        apply_all(&mut w, r.pump(0.0));
+        apply_all(&mut w, pump_all(&mut r, 0.0));
         for c in [[0, 0, 0], [8, 0, 0], [0, 0, 8], [2, 0, 2]] {
             assert_eq!(w.get_voxel(c[0], c[1], c[2]), stone, "{c:?}");
         }
@@ -1136,12 +1148,12 @@ mod tests {
             slope_side: None,
         }));
         assert!(t.apply(false, &ctx(grass, 0.0), &mut r, &mut w));
-        apply_all(&mut w, r.pump(0.0));
+        apply_all(&mut w, pump_all(&mut r, 0.0));
         assert_eq!(w.get_voxel(1, 0, 1), grass);
         assert_eq!(w.get_voxel(0, 0, 0), stone);
         select(&mut t, "overlay");
         assert!(t.apply(false, &ctx(sand, 0.0), &mut r, &mut w));
-        apply_all(&mut w, r.pump(0.0));
+        apply_all(&mut w, pump_all(&mut r, 0.0));
         assert_eq!((w.get_voxel(2, 0, 2), w.get_voxel(2, -1, 2)), (sand, stone));
         // The preview follows the target; nothing shows while the tool is off.
         t.update_preview(t.materials(grass, 0), &mut w, 0.0);

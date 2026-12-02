@@ -435,6 +435,16 @@ that has a helm won't ever settle regardless of block type." Built: `shared/phys
 at rest, afloat or sunk (`Falling::may_settle`, every settle check). Test: a natural body of planks with a helm at rest
 never comes due, one without does (both faces).
 **Owner should see:** a body with a helm stays a body however long it rests, even one made of blocks that settle.
+Owner (2026-12-02), once the helm change was in: "go ahead and work on these: Tile builds on the mesh worker. 2. The
+GPU's p95 ... 3. #252, Replace leaving the top of the dam ... 4. Step 2: the waterfalls' joins in the seam check. 5. Step
+4: your side-by-side comparison."
+Item 1 asked again with the numbers (the tile build 4.7 ms p95 after patching; ~7 MB of chunk cells a flood burst to send
+to the worker, copied at least twice) → "Skip, do GPU p95": tile builds stay on the main thread for now.
+#252 fixed (2026-12-02): the server queues 4 region edits a tick and refused the rest; a 43 × 65 × 6 selection's 6 tiles
+went in one frame, its top 2 refused. The tools now send 2 a batch, a batch every two ticks (BUGS.md #252).
+GPU p95 ablation (dam flood; that run overlapped a test build, to repeat alone): with the water's costly shading off
+(`?waterdbg=refraction,ssr,caustics,clouds,sky`, configs `cheapwater`, `heightfield-cheapwater`) `gpu.near.water` p95 is
+15.0 meshed vs 23.4 height grid (full shading ~21 vs 35.6): the shading is part of the gap, ~8 ms is not.
 **Owner should see:** the measurements; then the height grid drawing all water but the falls with no seams on the
 map (side and stacked near 0, falls' joins counted); then both in game to compare.
 

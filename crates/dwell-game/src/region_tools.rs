@@ -263,8 +263,18 @@ pub struct RegionTools {
     /// Cells the server's rate allows now (its token bucket, mirrored).
     credit: f64,
     credit_ms: f64,
+    /// When the last batch was sent ([`SEND_EVERY_TICKS`]).
+    sent_ms: f64,
     note: String,
 }
+
+/// Edits sent at most in one batch, and server ticks between batches: the server queues at most
+/// `region_edit::MAX_QUEUED` region edits between its ticks and refuses the rest (BUGS.md #252,
+/// owner, 2026-12-02: a 43 × 65 × 6 Replace's top tiles were refused, leaving the dam's top), so a
+/// batch is half that, a batch every two ticks, whatever the frame rate or the frames' timing.
+pub const SEND_BATCH: usize = region_edit::MAX_QUEUED / 2;
+/// See [`SEND_BATCH`].
+pub const SEND_EVERY_TICKS: f64 = 2.0;
 
 impl Default for RegionTools {
     fn default() -> Self {
@@ -326,6 +336,7 @@ impl RegionTools {
             queued: 0,
             credit: region_edit::BURST_CELLS as f64,
             credit_ms: f64::NEG_INFINITY,
+            sent_ms: f64::NEG_INFINITY,
             note: String::new(),
         }
     }
@@ -1115,7 +1126,14 @@ impl RegionTools {
             return out;
         }
         self.refill(now_ms);
+        let tick_ms = 1000.0 / f64::from(dwell_protocol::SIM_HZ);
+        if now_ms - self.sent_ms < SEND_EVERY_TICKS * tick_ms {
+            return out;
+        }
         while let Some((e, _)) = self.queue.front() {
+            if out.len() >= SEND_BATCH {
+                break;
+            }
             let cost = e.volume() as f64;
             if self.credit < cost {
                 break;
@@ -1123,6 +1141,9 @@ impl RegionTools {
             self.credit -= cost;
             let (e, id) = self.queue.pop_front().expect("front");
             out.push((Message::RegionEdit(e), id));
+        }
+        if !out.is_empty() {
+            self.sent_ms = now_ms;
         }
         out
     }
@@ -1613,6 +1634,64 @@ mod tests {
         assert_eq!(t.act(ToolAction::Fill, &ctx(None, stone), &mut w), None);
         assert!(t.note.contains("at most 256"), "{}", t.note);
         assert!(t.progress().is_none());
+    }
+
+    #[test]
+    fn a_big_replaces_tiles_go_no_faster_than_the_server_queues_them() {
+        // face-a-only: the tools' sending; the server's queue is face-blind.
+        // BUGS.md #252 (owner, 2026-12-02): "It didn't remove the top level of the 2nd largest
+        // dam" — a 43 × 65 × 6 Replace is 6 tiles, all sent in one frame, and the server queues at
+        // most `MAX_QUEUED` (4) region edits between ticks, refusing the rest: the top 2. Pumped
+        // each frame at 120 Hz into a 60 Hz server's queue, none is refused and the box clears.
+        // Red before: 2 refused, the top layer left.
+        let (stone, air) = (require("dwell:stone"), M.air);
+        let mut w = world();
+        let size = [43, 65, 6];
+        for y in 0..size[1] {
+            for z in 0..size[2] {
+                for x in 0..size[0] {
+                    w.set_voxel(x, y, z, stone);
+                }
+            }
+        }
+        let mut t = tools();
+        t.act(ToolAction::CornerA, &ctx(Some([0, 0, 0]), stone), &mut w);
+        t.act(
+            ToolAction::CornerB,
+            &ctx(Some([size[0] - 1, size[1] - 1, size[2] - 1]), stone),
+            &mut w,
+        );
+        let mut c = ctx(Some([3, 3, 0]), air);
+        c.target_state = stone;
+        t.act(ToolAction::Replace, &c, &mut w);
+        let (mut queued, mut refused) = (Vec::new(), 0);
+        let (frame_ms, tick_ms) = (1000.0 / 120.0, 1000.0 / 60.0);
+        let mut next_tick = tick_ms;
+        let mut now = 0.0;
+        while t.progress().is_some() || !queued.is_empty() {
+            now += frame_ms;
+            for m in t.pump(now) {
+                if queued.len() < region_edit::MAX_QUEUED {
+                    queued.push(m);
+                } else {
+                    refused += 1;
+                }
+            }
+            if now >= next_tick {
+                next_tick += tick_ms;
+                for m in queued.drain(..) {
+                    apply(&mut w, Some(m));
+                }
+            }
+            assert!(now < 60_000.0, "sent within a minute");
+        }
+        assert_eq!(refused, 0, "none refused");
+        let left = read_box(&mut w, [0, 0, 0], size)
+            .expect("reads")
+            .iter()
+            .filter(|&&s| s == stone)
+            .count();
+        assert_eq!(left, 0, "the whole box replaced, its top too");
     }
 
     #[test]
