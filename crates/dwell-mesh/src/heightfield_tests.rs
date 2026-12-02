@@ -409,3 +409,55 @@ fn steps_between_columns_of_one_water_are_the_surfaces_not_the_meshes() {
         );
     }
 }
+
+// both-faces: the same face-local fixture as either face's chunk gives the same corners.
+#[test]
+fn the_waters_edge_meets_lower_dry_ground_and_stays_level_at_a_bank() {
+    // Owner, 2026-12-01, asked how the water's edge over lower dry ground should look (its skirt
+    // read white): "Slope down to the ground". A pool on a ledge (water rows 3..=4) with lower dry
+    // ground beyond (x ≥ 10, its top at row 1) and a high bank before (x < 4): the grid's corners
+    // at x = 10 are the low ground's, at x = 4 the water's level. Red before: the water's level at
+    // x = 10 (a wall down to the floor).
+    let mut cells = Vec::new();
+    for z in 2..12 {
+        for x in 0..14 {
+            cells.push((x, 0, z, stone()));
+            if x < 10 {
+                cells.push((x, 1, z, stone()));
+                cells.push((x, 2, z, stone()));
+            }
+            if x < 4 {
+                for y in 3..=6 {
+                    cells.push((x, y, z, stone()));
+                }
+            } else if x < 10 {
+                cells.push((x, 3, z, water()));
+                cells.push((x, 4, z, water()));
+            }
+        }
+    }
+    let local = voxels(&cells);
+    for mirror in [false, true] {
+        let cells = if mirror {
+            mirror_padded(&local)
+        } else {
+            local.clone()
+        };
+        let tile = water_tile(&cells, &[], mirror).expect("a tile");
+        let fl = floors(&tile);
+        let join = 1000.0;
+        let corner = |x: usize, z: usize| {
+            (0..COLUMNS * COLUMNS * COLUMN_VERTICES)
+                .filter_map(|v| grid_vertex_grounded(&tile.levels, &fl, join, v, mirror))
+                .find(|p| p[0] as usize == x && p[2] as usize == z)
+                .map(|p| p[1])
+        };
+        let edge = corner(10, 6).expect("a corner at x = 10");
+        assert!(
+            (edge - CELL_H as f32).abs() < 1e-4,
+            "meets the low ground: {edge}, mirror {mirror}"
+        );
+        let bank = corner(4, 6).expect("a corner at x = 4");
+        assert!(bank > 2.0, "level at the bank: {bank}, mirror {mirror}");
+    }
+}

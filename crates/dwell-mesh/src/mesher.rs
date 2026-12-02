@@ -3897,8 +3897,10 @@ fn mesh_cells(
 /// The water's surface smooth ([`ChunkFlags::smooth_water`]; owner, 2026-12-01: "Always
 /// slope"): each wet column's top (its top water, `runs`) a quad whose corners are the mean of
 /// the wet columns round each corner, so neighbouring columns share their corners and the surface
-/// slopes from one to the next with no wall between them; toward a dry column a wall from the
-/// surface's edge down to the column's water floor. Face-local cells.
+/// slopes from one to the next with no wall between them; where a dry column's ground lies under
+/// the water round a corner, that corner meets the ground (the edge a wedge down to it). Toward a
+/// dry column a wall from the surface's edge down to the column's water floor (mostly inside the
+/// ground beside it). Face-local cells.
 fn smooth_surface(b: &mut Builder, cells: &Cells<'_>, runs: &[Option<WaterRun>]) {
     let run = |x: i32, z: i32| -> Option<WaterRun> {
         ((-1..=N).contains(&x) && (-1..=N).contains(&z))
@@ -3906,16 +3908,37 @@ fn smooth_surface(b: &mut Builder, cells: &Cells<'_>, runs: &[Option<WaterRun>])
             .flatten()
     };
     let level = |x: i32, z: i32| run(x, z).map(|r| f64::from(r.level) / CELL_H);
-    // the corner between columns (i − 1, j − 1) .. (i, j): the mean of the wet ones
+    // A dry column's ground (the top of its highest solid cell in the padded block; its floor
+    // under nothing solid): where it lies below the water round a corner, the surface meets it.
+    let ground = |x: i32, z: i32| -> Option<f64> {
+        (0..N).rev().find_map(|y| {
+            let k = cells.kind(x, y, z);
+            (!k.liquid && (k.occludes || k.shape != Shape::Empty || k.flooded))
+                .then(|| f64::from(y + 1))
+        })
+    };
+    // the corner between columns (i − 1, j − 1) .. (i, j): where a dry column's ground lies under
+    // the water there, that ground (the edge slopes down to meet it; owner, 2026-12-01: "Slope
+    // down to the ground"); else the mean of the wet ones (a higher bank leaves the water level)
     let corner = |i: i32, j: i32| -> f64 {
-        let (mut sum, mut n) = (0.0, 0.0);
-        for (x, z) in [(i - 1, j - 1), (i, j - 1), (i - 1, j), (i, j)] {
+        let cols = [(i - 1, j - 1), (i, j - 1), (i - 1, j), (i, j)];
+        let (mut sum, mut n, mut top) = (0.0, 0.0, f64::MIN);
+        for &(x, z) in &cols {
             if let Some(l) = level(x, z) {
                 sum += l;
                 n += 1.0;
+                top = top.max(l);
             }
         }
-        sum / n
+        let low = cols
+            .iter()
+            .filter(|&&(x, z)| {
+                (-1..=N).contains(&x) && (-1..=N).contains(&z) && level(x, z).is_none()
+            })
+            .filter_map(|&(x, z)| ground(x, z))
+            .filter(|&g| g < top)
+            .fold(f64::MIN, f64::max);
+        if low > f64::MIN { low } else { sum / n }
     };
     for cz in 0..N {
         for cx in 0..N {
@@ -4021,8 +4044,23 @@ pub(crate) fn water_levels_with(
     let mut out = vec![crate::heightfield::DRY; PAD * PAD];
     let mut fluid = crate::NO_FLUID;
     let mut lights = vec![crate::heightfield::pack_column([1.0, 0.0], 0); PAD * PAD];
+    let at_cell = |x: i32, y: i32, z: i32| padded.get(padded_index(x, y, z)).copied().unwrap_or(0);
     for (at, run) in water_runs(kinds, padded).into_iter().enumerate() {
-        let Some(run) = run else { continue };
+        let Some(run) = run else {
+            // A dry column's ground (the top of its highest solid cell; 0: none in the chunk, not
+            // used) rides as its floor: where it lies under the water round a corner, the surface meets
+            // it (owner, 2026-12-01: "Slope down to the ground").
+            let (x, z) = ((at % PAD) as i32 - 1, (at / PAD) as i32 - 1);
+            let ground = (0..N)
+                .rev()
+                .find(|&y| {
+                    let k = kinds.of(at_cell(x, y, z));
+                    !k.liquid && (k.occludes || k.shape != Shape::Empty || k.flooded)
+                })
+                .map_or(0, |y| y + 1);
+            lights[at] = crate::heightfield::pack_column([1.0, 0.0], ground);
+            continue;
+        };
         let (x, z) = ((at % PAD) as i32 - 1, (at / PAD) as i32 - 1);
         out[at] = run.level;
         // The cell over it lights its top, as the mesher's top face takes the light of the

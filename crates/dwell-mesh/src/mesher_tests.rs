@@ -4382,3 +4382,57 @@ fn smooth_water_slopes_between_columns_and_is_closed() {
         );
     }
 }
+
+#[test]
+fn smooth_waters_edge_slopes_down_to_lower_ground_and_stays_level_at_a_bank() {
+    // face-a-only: the mesher's water, chunk-local cells.
+    // Owner, 2026-12-01, asked how the water's edge over lower dry ground should look (its vertical
+    // wall read white): "Slope down to the ground". A pool on a ledge (its water rows 3..=4) with
+    // lower dry ground beyond (x ≥ 10, ground at row 1) and a high bank before (x < 4): the
+    // surface meets the low ground at x = 10, and stays at its level at the bank. Red before: a
+    // wall up to the water's level at x = 10.
+    let water = water();
+    let mut cells = Vec::new();
+    for z in 2..12 {
+        for x in 0..14 {
+            cells.push((x, 0, z, stone()));
+            if x < 10 {
+                for y in 1..=2 {
+                    cells.push((x, y, z, stone()));
+                }
+            }
+            if x < 4 {
+                for y in 3..=6 {
+                    cells.push((x, y, z, stone()));
+                }
+            } else if x < 10 {
+                cells.push((x, 3, z, water));
+                cells.push((x, 4, z, water));
+            }
+        }
+    }
+    let flags = ChunkFlags {
+        smooth_water: true,
+        ..ChunkFlags::default()
+    };
+    let m = super::mesh_chunk_flags(&voxels(&cells), &[], false, [0, 0, 0], &[], None, flags)
+        .map(in_cells)
+        .expect("meshes");
+    let t = &m.transparent;
+    let at_x = |x: f64| -> Vec<f64> {
+        (0..t.positions.len() / 3)
+            .map(|i| vertex(&t.positions, i as u32))
+            .filter(|p| (p[0] - x).abs() < 1e-6 && p[2] > 3.0 && p[2] < 11.0)
+            .map(|p| p[1])
+            .collect()
+    };
+    let edge = at_x(10.0);
+    assert!(!edge.is_empty(), "the water reaches x = 10");
+    let top = edge.iter().copied().fold(f64::MIN, f64::max);
+    assert!(
+        top <= 1.0 + 1e-6,
+        "meets the low ground (row 1's floor) at the edge: {top}"
+    );
+    let bank = at_x(4.0).into_iter().fold(f64::MIN, f64::max);
+    assert!(bank > 4.5, "level against the bank: {bank}");
+}
