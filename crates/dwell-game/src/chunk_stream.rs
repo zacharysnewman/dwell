@@ -448,6 +448,11 @@ pub trait TerrainView<M> {
     ) -> bool {
         false
     }
+    /// Whether it draws the water from tiles (the GPU heightfield): then a chunk's tile is rewritten
+    /// from its water as it is now at every change, whatever re-mesh it waits for too.
+    fn draws_tiles(&self) -> bool {
+        false
+    }
 }
 
 /// Mesh-dirty passes (about frames) a chunk whose water levels changed without a re-mesh waits,
@@ -741,6 +746,9 @@ pub struct ChunkStreamer<S, G, M: Mesher, V> {
     /// within `mesh_dirty`'s budget, and no chunk is meshed while it or a neighbour waits here.
     unlit: std::collections::VecDeque<Coord>,
     unlit_set: HashSet<Coord>,
+    /// Chunks whose water changed, their tiles to rewrite from the water as it is now (where the
+    /// view draws tiles): every one at the same pass, so neighbouring tiles agree at their seams.
+    tiles_now: HashSet<Coord>,
     /// With a light worker: the unlit chunks whose loads went to it, lit once their light is back.
     light_sent: HashSet<Coord>,
     /// Bumped whenever what is loaded, Air or meshed may have changed ([`Self::drawable_revision`]).
@@ -835,6 +843,7 @@ where
             token: 0,
             unlit: Default::default(),
             unlit_set: HashSet::default(),
+            tiles_now: HashSet::default(),
             light_sent: HashSet::default(),
             drawn_revision: 0,
             volume: BUILD_VOLUME,
@@ -1165,6 +1174,7 @@ where
         let start = now();
         let deadline = start + budget.ms;
         self.redraw_pending_levels();
+        self.rewrite_tiles_now();
         // Water redrawn from its levels alone is re-meshed once it has settled.
         let mut settled = Vec::new();
         self.settling.retain(|c, passes| {
@@ -1454,6 +1464,11 @@ where
             .set_terrain_chunk(coord, coord.map(|c| c * CHUNK_SIZE), Some(meshes));
         self.drawn_revision += 1;
         self.meshed.insert(coord);
+        // its water changed again while it was meshed: its tile from the water as it is now, not
+        // the job's older snapshot
+        if self.view.draws_tiles() && self.dirty.contains(&coord) {
+            self.rewrite_tile(coord);
+        }
         // Its water changed while it was meshed: its surface from its levels now, as a level
         // change would have (queued for the frame's mesh pump).
         if water_moved && !self.dirty.contains(&coord) && self.levels_pending_set.insert(coord) {
@@ -1923,6 +1938,17 @@ where
             }
         }
         self.relit_by_water_only &= near_levels_only;
+        // Its tile and its neighbours' rewritten now from the water as it is (the heightfield),
+        // whatever re-mesh they wait for: a re-mesh's tile is its job's snapshot, older than its
+        // neighbours' rewritten tiles, and the seams between them opened.
+        if near_levels_only && self.view.draws_tiles() {
+            self.tiles_now.insert(key);
+            for dz in -1..=1 {
+                for dx in -1..=1 {
+                    self.tiles_now.insert([key[0] + dx, key[1], key[2] + dz]);
+                }
+            }
+        }
     }
 
     /// Relights the cells the writes since the last call changed, all together (`ChunkStore::
@@ -1991,10 +2017,31 @@ where
                 self.levels_after_mesh.insert(c);
                 continue;
             }
-            if !self.levels_only(c) {
+            if self.levels_only(c) {
+                self.tiles_now.remove(&c); // redrawn now already
+            } else {
                 self.mark_for(c, 5);
             }
         }
+    }
+
+    /// Rewrites the changed chunks' tiles from the water as it is now ([`Self::tiles_now`]).
+    fn rewrite_tiles_now(&mut self) {
+        let now: Vec<Coord> = self.tiles_now.drain().collect();
+        for c in now {
+            self.rewrite_tile(c);
+        }
+    }
+
+    /// Rewrites chunk `c`'s tile from its water as it is now, if it is shown.
+    fn rewrite_tile(&mut self, c: Coord) {
+        if !self.meshed.contains(&c) || !self.loaded.contains_key(&c) || self.air.contains(&c) {
+            return;
+        }
+        let padded = self.store.padded_chunk(c);
+        let light = self.store.mesh_light(c);
+        let mirror = face_of_chunk_y(c[1]) == Face::B;
+        self.view.set_water_levels(c, &padded, &light, mirror);
     }
 
     /// Redraws chunk `c`'s water surface alone (its tile) when the view can and the chunk's
@@ -2314,6 +2361,9 @@ mod tests {
                 Some(()) => self.chunks.insert(coord, origin),
                 None => self.chunks.remove(&coord),
             };
+        }
+        fn draws_tiles(&self) -> bool {
+            self.tiles
         }
         fn set_water_levels(&mut self, coord: Coord, _: &[u16], _: &[u8], mirror: bool) -> bool {
             if self.tiles {
@@ -3128,6 +3178,36 @@ mod tests {
         cap.mesher_mut().capacity = Some(1);
         cap.mesh_dirty([0.0; 3], budget, || 1200.0);
         assert_eq!(jobs(&cap), vec![[2, 0, 0]], "the block change first");
+    }
+
+    // face-a-only: the streamer's bookkeeping is face-blind (the view takes the face's mirror).
+    #[test]
+    fn a_tile_is_rewritten_at_its_waters_change_while_its_re_mesh_is_in_flight() {
+        // The heightfield (owner, 2026-12-01: "work on all 5", the seams): a chunk whose re-mesh
+        // was in flight kept its old tile until the job landed, a square out of step with its
+        // neighbours' rewritten tiles. Its tile is rewritten in the pass its water changes. Red
+        // before: no tile until the job landed.
+        let water = dwell_blocks::require("dwell:water");
+        let low = dwell_blocks::liquid_at_fill(water, 0.5);
+        let (mut s, _) = setup();
+        s.view_mut().tiles = true;
+        s.on_chunk_data(explicit([0, 0, 0], 3, water));
+        s.mesh_dirty([0.0; 3], StreamBudget::new(200.0, 100.0), no_clock);
+        flush(&mut s);
+        // a block change: re-meshing, its job in flight
+        let stone = dwell_blocks::require("dwell:stone");
+        s.on_voxel_modification(&[modification([0, 0, 0], 4, &[1, stone])]);
+        s.mesh_dirty([0.0; 3], StreamBudget::new(200.0, 100.0), || 1000.0);
+        assert_eq!(jobs(&s), vec![[0, 0, 0]], "in flight");
+        s.view_mut().tiled.clear();
+        // its water changes meanwhile
+        s.on_voxel_modification(&[modification([0, 0, 0], 5, &[5 | (5 << 5), low])]);
+        s.mesh_dirty([0.0; 3], StreamBudget::new(200.0, 100.0), || 1100.0);
+        assert!(
+            s.view().tiled.contains(&[0, 0, 0]),
+            "rewritten at once: {:?}",
+            s.view().tiled
+        );
     }
 
     // face-a-only: the streamer's bookkeeping is face-blind (the view takes the face's mirror).

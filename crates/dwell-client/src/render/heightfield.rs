@@ -102,7 +102,7 @@ fn hf_corner(tile: vec2i, corner: vec2i) -> f32 {{\n\
     var low = -1.0e9;\n\
     for (var k = 0; k < 4; k++) {{\n\
         let c = corner + vec2i(k % 2, k / 2);\n\
-        if !hf_wet(h[k]) {{ let g = hf_floor(tile, c); if g > 0.0 && g < top {{ low = max(low, g); }} }}\n\
+        if !hf_wet(h[k]) {{ let g = hf_floor(tile, c); if g < top {{ low = max(low, g); }} }}\n\
     }}\n\
     if low > -1.0e8 {{ return low; }}\n\
     var sum = 0.0;\n\

@@ -418,6 +418,9 @@ impl<S: Scene> TerrainView<ChunkMeshes> for View<S> {
         scene.set_water_tile(coord, tile.as_ref());
         true
     }
+    fn draws_tiles(&self) -> bool {
+        self.0.borrow().draws_heightfield()
+    }
 }
 
 impl<S: Scene> LodView<SectionMeshes> for View<S> {
