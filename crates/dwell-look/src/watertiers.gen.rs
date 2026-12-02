@@ -72,4 +72,4 @@ pub const CAUSTIC_EVERY_FRAMES: u32 = 2;
 pub const SMOOTH_MESHED: bool = true;
 
 /// The GPU heightfield (`heightfield` tiers).
-pub const HEIGHTFIELD: Heightfield = Heightfield { join_m: 0.2 };
+pub const HEIGHTFIELD: Heightfield = Heightfield { join_m: 1000.0 };
