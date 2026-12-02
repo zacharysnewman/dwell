@@ -70,6 +70,8 @@ test('bad body kinds fail with their path named', () => {
     [(d) => delete d.water, /water must be an object/],
     [(d) => (d.kinds[1].builtOn = ['dwell:nope']), /kinds\[1\]\.builtOn: "dwell:nope" is not a block of the registry/],
     [(d) => (d.kinds[0].builtOn = ['dwell:build_platform']), /builtOn: dwell:build_platform already builds natural/],
+    [(d) => (d.neverSettlesWith.blocks = ['dwell:nope']), /neverSettlesWith\.blocks: "dwell:nope" is not a block of the registry/],
+    [(d) => delete d.neverSettlesWith, /neverSettlesWith must be an object/],
   ]) {
     const d = bodies();
     change(d);

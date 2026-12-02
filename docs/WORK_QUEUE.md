@@ -429,6 +429,12 @@ changed columns, its own, its ring's beside it and the same columns over and und
 Builds whole 79% → 23%. Dam flood: `mesh_dirty` p95 17.9 → 11.2 ms, `msg.modification` 11.4 → 8.4, dropped frames
 145 → 114 (meshed water 18), `frame.cpu` p95 31 vs 20; the GPU's p95 35 vs 24 (its median 11 vs 12). Seams 0–3 side,
 0 stacked. Next: the tile builds on the mesh worker; the GPU's p95.
+Side quest (owner, 2026-12-02): "Can we do a quick side quest and make it so blocks that are part of a dynamic object
+that has a helm won't ever settle regardless of block type." Built: `shared/physics/bodies.json` `neverSettlesWith`
+(`dwell:helm`): a moving body holding one of those blocks never settles into the grid, whatever its kind and other blocks,
+at rest, afloat or sunk (`Falling::may_settle`, every settle check). Test: a natural body of planks with a helm at rest
+never comes due, one without does (both faces).
+**Owner should see:** a body with a helm stays a body however long it rests, even one made of blocks that settle.
 **Owner should see:** the measurements; then the height grid drawing all water but the falls with no seams on the
 map (side and stacked near 0, falls' joins counted); then both in game to compare.
 

@@ -84,7 +84,7 @@ export function validateBodies(data, blocks = registryBlockNames()) {
     throw new Error(`bodies.json: ${m}`);
   };
   if (typeof data !== 'object' || data === null || Array.isArray(data)) bad('(root) must be an object');
-  for (const k of Object.keys(data)) if (!['$comment', 'kinds', 'water', 'hold'].includes(k)) bad(`unknown entry (root).${k}`);
+  for (const k of Object.keys(data)) if (!['$comment', 'kinds', 'water', 'hold', 'neverSettlesWith'].includes(k)) bad(`unknown entry (root).${k}`);
   const h = data.hold;
   if (typeof h !== 'object' || h === null || Array.isArray(h)) bad('hold must be an object');
   const holdRanges = { holdSeconds: [0.05, 3], bailSeconds: [0.1, 30], rightRadPerS: [0.05, 10], rightLiftMs: [0, 10], uprightDeg: [0.5, 45], reachM: [1, 32] };
@@ -101,6 +101,11 @@ export function validateBodies(data, blocks = registryBlockNames()) {
   for (const k of ['drag', 'heaveDrag', 'angularDrag']) {
     if (typeof w[k] !== 'number' || !(w[k] >= 0 && w[k] <= 50)) bad(`water.${k} must be a number in [0, 50] (/s)`);
   }
+  const keep = data.neverSettlesWith;
+  if (typeof keep !== 'object' || keep === null || Array.isArray(keep)) bad('neverSettlesWith must be an object');
+  for (const k of Object.keys(keep)) if (!['$comment', 'blocks'].includes(k)) bad(`neverSettlesWith: unknown ${k}`);
+  if (!Array.isArray(keep.blocks)) bad('neverSettlesWith.blocks must be a list of block names');
+  for (const b of keep.blocks) if (!blocks.has(b)) bad(`neverSettlesWith.blocks: ${JSON.stringify(b)} is not a block of the registry`);
   if (!Array.isArray(data.kinds) || data.kinds.length === 0) bad('kinds must be a non-empty list');
   if (data.kinds.length > 256) bad('kinds: at most 256 (the wire has a byte)');
   const names = new Set();
@@ -135,6 +140,8 @@ export function bodiesRust(data) {
   const h = data.hold;
   lines.push('/// Hold E on a body (shared/physics/bodies.json `hold`).');
   lines.push(`pub const HOLD: HoldRules = HoldRules { hold_seconds: ${rf(h.holdSeconds)}, bail_seconds: ${rf(h.bailSeconds)}, right_rad_per_s: ${rf(h.rightRadPerS)}, right_lift_ms: ${rf(h.rightLiftMs)}, upright_deg: ${rf(h.uprightDeg)}, reach_m: ${rf(h.reachM)} };`, '');
+  lines.push('/// Blocks that keep any body holding one from settling (shared/physics/bodies.json `neverSettlesWith`).');
+  lines.push(`pub const NEVER_SETTLES_WITH: &[&str] = &[${data.neverSettlesWith.blocks.map((b) => JSON.stringify(b)).join(', ')}];`, '');
   lines.push('/// The body kinds, in wire order (shared/physics/bodies.json).');
   lines.push(`pub const BODY_KINDS: [BodyKind; ${data.kinds.length}] = [`);
   for (const k of data.kinds) {
