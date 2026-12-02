@@ -28,6 +28,17 @@ pub fn weight(d: f64) -> f64 {
     (1.0 - x * x).powi(2) / (1.0 + (d / ambient::RUSH_NEAR_M).powi(2))
 }
 
+/// The level (0–1) the ambience's `rush` input (the flood bed's) takes from `heard`: its level,
+/// or 0 while the rush is off (`ambient.rush.on`; owner, 2026-12-02: "get rid of the water roar":
+/// the flood bed, the rushing river loop that rose with it, was the roar's too).
+pub fn bed_level(heard: &Heard) -> f64 {
+    bed_level_when(ambient::RUSH_ON, heard)
+}
+
+fn bed_level_when(on: bool, heard: &Heard) -> f64 {
+    if on { heard.level() } else { 0.0 }
+}
+
 /// The level (0–1) of a weighted flux: the square root of its share of `RUSH_FULL_FLUX`.
 pub fn level(flux: f64) -> f64 {
     (flux / ambient::RUSH_FULL_FLUX).clamp(0.0, 1.0).sqrt()
@@ -442,6 +453,19 @@ mod tests {
             }
             assert!(out.is_empty(), "{out:?}");
             assert!(!rush.playing());
+        }
+    );
+
+    both_faces!(
+        /// The flood bed (the ambience's `rush` input) rises with moving water only while the
+        /// rush is on: off, it stays silent (owner, 2026-12-02, the roar). Red before: the bed
+        /// took the moving water's level with the rush off.
+        fn the_flood_bed_is_silent_while_the_rush_is_off(f: FaceFrame) {
+            let moving = channel(f, 128, 16, 8, [3.0, 0.0]);
+            let eye = over(f, 64.0, 40.0, -40.0);
+            let heard = hear(&moving, eye, &[]);
+            assert!(bed_level_when(true, &heard) > 0.1, "on: it rises");
+            assert_eq!(bed_level(&heard), 0.0, "off in the data: silent");
         }
     );
 

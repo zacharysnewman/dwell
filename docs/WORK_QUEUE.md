@@ -455,6 +455,23 @@ water sound FX do we have currently?" Built: `ambient.rush.on: false` in shared/
 (the grid's moving water heard out to 160 m) and the flood's burst; the waterfalls' own loop, the river/sea beds, and the
 splash, step, swim and place sounds stay.
 **Owner should see:** no roar near moving water or a dam break; the waterfalls and splashes still heard.
+Asked how catch-up should behave (cap its speed / owe less / both / leave it) → owner: "I thought our water clock ran in
+real time?" Explained: it does on average; a water tick not finished in time is owed and run faster on the next ticks
+until level with the wall clock (only past 360 s owed does the clock slip). Waiting on the owner's choice.
+Owner (2026-12-02): "I never got a list of water fxs?" Listed (sounds, beds, the underwater muffle); the `flood` bed
+(the river loop, the loudest bed, rising with the rush's level) was the roar's too: off with `ambient.rush.on`.
+GPU p95 ablation rerun alone (dam flood, `gpu.near.water` p50/p95 ms): meshed 9.4/21 (earlier run), height grid 8.6/33.9,
+cheap shading 8.2/15.1 vs 9.5/24.9, height grid without skirts 8.3/33.5. The gap is ~10 ms with cheap shading too and
+the skirts are ~0.4 ms of it.
+Owner (2026-12-02): "Ok, two things I want to properly support for water. Distant chunks don't update to align with
+closer chunks leaving small to huge gaps. And showing completely inaccurate water farther away." (message cut off)
+Asked how live far water should be → "Let's compare all 3." Compared (live everywhere / live, coarser far out / updated on
+change); recommended updated-on-change first (fix what isn't propagated or is late), then distance tiers. Waiting on the owner.
+Owner (2026-12-02): "The second thing is water doesn't seem to drop first. Like if you were to remove a wall, there would be
+inertia first before it moved, then it would drop distributing down and forward first, creating a curved slope that then
+gets pushed forward (a standard wave)."
+**Owner should see:** a dam removed: the water face drops and slumps into a curved slope running forward, not a wall
+sliding out.
 **Owner should see:** the measurements; then the height grid drawing all water but the falls with no seams on the
 map (side and stacked near 0, falls' joins counted); then both in game to compare.
 
