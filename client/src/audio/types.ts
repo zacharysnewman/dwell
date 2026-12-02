@@ -188,6 +188,8 @@ export interface AmbientDef {
   /** The grid's moving water heard (BUGS.md #176): the fields' meanings in the data's `$comment`. */
   rush: {
     $comment?: string;
+    /** Heard at all (default true; off: no rushing loop, no flood burst). */
+    on?: boolean;
     radiusM: number;
     strideColumns: number;
     minSpeedMs: number;
