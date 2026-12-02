@@ -18,7 +18,7 @@ use dwell_world::{
 };
 pub use dwell_world::{MAX_CHUNK_Y, MIN_CHUNK_Y};
 
-use crate::chunk_diff::{PADDED_VOLUME, padded_index};
+use crate::chunk_diff::{PAD, PADDED_VOLUME, padded_index};
 use crate::stream_budget::ItemCost;
 pub use crate::stream_budget::StreamBudget;
 
@@ -132,10 +132,11 @@ pub trait ChunkStore {
     fn mesh_light(&mut self, _coord: Coord) -> Vec<u8> {
         Vec::new()
     }
-    /// World cell `c`'s packed flood light as [`Self::mesh_light`] holds it (open sky without
-    /// one): a water tile reads the few cells it needs.
-    fn light_at(&self, _c: [i32; 3]) -> u8 {
-        dwell_world::light::OPEN
+    /// Chunk `coord`'s padded flood light as [`Self::mesh_light`] holds it, read a cell at a time
+    /// (chunk-local cells, −1..=32 per axis; open sky without one): a water tile reads the few
+    /// cells it needs.
+    fn light_reader(&self, _coord: Coord) -> Box<dyn Fn([i32; 3]) -> u8 + '_> {
+        Box::new(|_| dwell_world::light::OPEN)
     }
     /// The chunks whose meshes show a flood-light change since the last call.
     fn light_changed(&mut self) -> Vec<Coord> {
@@ -254,8 +255,8 @@ impl ChunkStore for VoxelWorld {
     fn mesh_light(&mut self, coord: Coord) -> Vec<u8> {
         self.padded_light(ChunkCoord::from_array(coord))
     }
-    fn light_at(&self, c: [i32; 3]) -> u8 {
-        VoxelWorld::light_at(self, c)
+    fn light_reader(&self, coord: Coord) -> Box<dyn Fn([i32; 3]) -> u8 + '_> {
+        self.padded_light_reader(ChunkCoord::from_array(coord))
     }
     fn light_changed(&mut self) -> Vec<Coord> {
         self.light_mut()
@@ -454,6 +455,7 @@ pub trait TerrainView<M> {
         _padded: &[u16],
         _light: &dyn Fn([i32; 3]) -> u8,
         _mirror: bool,
+        _columns: Option<&[usize]>,
     ) -> bool {
         false
     }
@@ -783,6 +785,9 @@ pub struct ChunkStreamer<S, G, M: Mesher, V> {
     /// Chunks whose water changed, their tiles to rewrite from the water as it is now (where the
     /// view draws tiles): every one at the same pass, so neighbouring tiles agree at their seams.
     tiles_now: HashSet<Coord>,
+    /// Each chunk's tile columns (padded index) changed since its tile was last built: patched
+    /// there ([`TerrainView::set_water_levels`]'s `columns`); none (or no entry): rebuilt whole.
+    tile_columns: HashMap<Coord, Option<Vec<u64>>>,
     /// With a light worker: the unlit chunks whose loads went to it, lit once their light is back.
     light_sent: HashSet<Coord>,
     /// Bumped whenever what is loaded, Air or meshed may have changed ([`Self::drawable_revision`]).
@@ -878,6 +883,7 @@ where
             unlit: Default::default(),
             unlit_set: HashSet::default(),
             tiles_now: HashSet::default(),
+            tile_columns: HashMap::default(),
             light_sent: HashSet::default(),
             drawn_revision: 0,
             volume: BUILD_VOLUME,
@@ -1488,6 +1494,8 @@ where
         self.meshing.remove(&coord);
         self.water_meshing.remove(&coord);
         let water_moved = self.levels_after_mesh.remove(&coord);
+        // its tile is the job's snapshot now: the next one is built whole, not patched over it
+        self.tile_columns.insert(coord, None);
         if self.stale.remove(&coord) {
             return; // a cell in it was hidden or shown since: meshed again
         }
@@ -1979,12 +1987,59 @@ where
         // rewritten when a changed cell lies on the edge it shares, not for every change (each
         // of the eight rewritten every time was most of a flood's main-thread time, owner's
         // step 1, 2026-12-02).
+        // Each tile is patched where the water changed: the columns noted here (the changed
+        // cells' in it, its ring's in the neighbours beside it); one over or under it is rebuilt.
         if near_levels_only && self.view.draws_tiles() {
             self.tiles_now.insert(key);
             for n in ring_neighbours(&changes.changes) {
                 self.tiles_now
                     .insert([key[0] + n[0], key[1], key[2] + n[1]]);
             }
+            for v in &changes.changes {
+                let i = i32::from(v.index);
+                let (x, y, z) = (i & 31, (i >> 5) & 31, (i >> 10) & 31);
+                let sides = |a: i32| {
+                    [
+                        (a == 0).then_some(-1),
+                        Some(0),
+                        (a == CHUNK_SIZE - 1).then_some(1),
+                    ]
+                };
+                // a column's tile texel reads that column only (one row past the chunk too): the
+                // chunks over and under read this row-0 or row-31 cell in the same column
+                for dy in sides(y).into_iter().flatten() {
+                    for dz in sides(z).into_iter().flatten() {
+                        for dx in sides(x).into_iter().flatten() {
+                            let (px, pz) = (x - CHUNK_SIZE * dx + 1, z - CHUNK_SIZE * dz + 1);
+                            let column = (px + PAD as i32 * pz) as usize;
+                            self.note_tile_column([key[0] + dx, key[1] + dy, key[2] + dz], column);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Chunk `c`'s tile columns changed since its last build, taken (none: build it whole).
+    fn changed_tile_columns(&mut self, c: Coord) -> Option<Vec<usize>> {
+        let bits = self.tile_columns.remove(&c).flatten()?;
+        Some(
+            (0..PAD * PAD)
+                .filter(|&i| bits[i / 64] & (1 << (i % 64)) != 0)
+                .collect(),
+        )
+    }
+
+    /// Notes padded column `column` of chunk `c`'s tile as changed since its last build (a chunk
+    /// already to be rebuilt whole stays so).
+    fn note_tile_column(&mut self, c: Coord, column: usize) {
+        // a bit a column: a flood notes thousands of cells a frame
+        if let Some(bits) = self
+            .tile_columns
+            .entry(c)
+            .or_insert_with(|| Some(vec![0; (PAD * PAD).div_ceil(64)]))
+        {
+            bits[column / 64] |= 1 << (column % 64);
         }
     }
 
@@ -2078,12 +2133,11 @@ where
         // the padded chunk: what lies over and under it is read from the stacked chunks' tiles
         // when drawn (`dwell_mesh::heightfield::StackedTiles`)
         let padded = self.store.padded_chunk(c);
-        let store = &self.store;
-        let origin = c.map(|v| v * CHUNK_SIZE);
-        let light =
-            |l: [i32; 3]| store.light_at([origin[0] + l[0], origin[1] + l[1], origin[2] + l[2]]);
+        let columns = self.changed_tile_columns(c);
+        let light = self.store.light_reader(c);
         let mirror = face_of_chunk_y(c[1]) == Face::B;
-        self.view.set_water_levels(c, &padded, &light, mirror);
+        self.view
+            .set_water_levels(c, &padded, &*light, mirror, columns.as_deref());
     }
 
     /// Redraws chunk `c`'s water surface alone (its tile) when the view can and the chunk's
@@ -2095,12 +2149,13 @@ where
         // the padded chunk: what lies over and under it is read from the stacked chunks' tiles
         // when drawn (`dwell_mesh::heightfield::StackedTiles`)
         let padded = self.store.padded_chunk(c);
-        let store = &self.store;
-        let origin = c.map(|v| v * CHUNK_SIZE);
-        let light =
-            |l: [i32; 3]| store.light_at([origin[0] + l[0], origin[1] + l[1], origin[2] + l[2]]);
+        let columns = self.changed_tile_columns(c);
+        let light = self.store.light_reader(c);
         let mirror = face_of_chunk_y(c[1]) == Face::B;
-        if !self.view.set_water_levels(c, &padded, &light, mirror) {
+        if !self
+            .view
+            .set_water_levels(c, &padded, &*light, mirror, columns.as_deref())
+        {
             return false;
         }
         self.settling.insert(c, 0);
@@ -2136,7 +2191,6 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::chunk_diff::PAD;
 
     #[test]
     fn padding_from_neighbours_equals_reading_each_voxel() {
@@ -2401,6 +2455,8 @@ mod tests {
         tiled: Vec<Coord>,
         /// Each redraw's mirror (face B).
         mirrors: Vec<bool>,
+        /// Each redraw's columns to patch (none: built whole).
+        columns: Vec<Option<Vec<usize>>>,
     }
     impl TerrainView<()> for FakeView {
         fn set_terrain_chunk(&mut self, coord: Coord, origin: [i32; 3], meshes: Option<()>) {
@@ -2418,10 +2474,12 @@ mod tests {
             _: &[u16],
             _: &dyn Fn([i32; 3]) -> u8,
             mirror: bool,
+            columns: Option<&[usize]>,
         ) -> bool {
             if self.tiles {
                 self.tiled.push(coord);
                 self.mirrors.push(mirror);
+                self.columns.push(columns.map(<[usize]>::to_vec));
             }
             self.tiles
         }
@@ -3300,6 +3358,84 @@ mod tests {
         tiled.sort_unstable();
         tiled.dedup();
         assert_eq!(tiled, vec![[0, 0, 0], [1, 0, 0]], "an edge change");
+    }
+
+    // face-a-only: the streamer's bookkeeping is face-blind (the view takes the face's mirror).
+    #[test]
+    fn a_tile_is_patched_at_the_columns_its_water_changed() {
+        // Owner's step 1 (2026-12-02, "Both": a faster builder): a flood's ~90 tiles a frame were
+        // each rebuilt whole (34² columns) where a few changed. Red before: every redraw whole.
+        let water = dwell_blocks::require("dwell:water");
+        let low = dwell_blocks::liquid_at_fill(water, 0.5);
+        let (mut s, _) = setup();
+        s.view_mut().tiles = true;
+        for x in -1..=1 {
+            s.on_chunk_data(explicit([x, 0, 0], 3, water));
+        }
+        s.mesh_dirty([0.0; 3], StreamBudget::new(200.0, 100.0), no_clock);
+        flush(&mut s);
+        // each chunk's first redraw after its mesh landed is whole (its tile the job's snapshot)
+        for x in -1..=1 {
+            s.on_voxel_modification(&[modification([x, 0, 0], 4, &[3 | (3 << 5), low])]);
+        }
+        s.mesh_dirty([0.0; 3], StreamBudget::new(200.0, 100.0), || 500.0);
+        assert!(
+            s.view().columns.iter().all(Option::is_none),
+            "whole after landing"
+        );
+        s.view_mut().tiled.clear();
+        s.view_mut().columns.clear();
+        let column = |x: i32, z: i32| (x + 1 + 34 * (z + 1)) as usize;
+        // two cells of one column mid-chunk, one at its +x edge
+        s.on_voxel_modification(&[modification(
+            [0, 0, 0],
+            5,
+            &[
+                5 | (5 << 5) | (6 << 10),
+                low,
+                5 | (6 << 5) | (6 << 10),
+                low,
+                31 | (5 << 5) | (9 << 10),
+                low,
+            ],
+        )]);
+        s.mesh_dirty([0.0; 3], StreamBudget::new(200.0, 100.0), || 1000.0);
+        let v = s.view();
+        let of = |c: Coord| {
+            let i = v.tiled.iter().position(|t| *t == c).expect("redrawn");
+            v.columns[i].clone()
+        };
+        let mut own = of([0, 0, 0]).expect("patched");
+        own.sort_unstable();
+        assert_eq!(
+            own,
+            vec![column(5, 6), column(31, 9)],
+            "its changed columns"
+        );
+        assert_eq!(
+            of([1, 0, 0]),
+            Some(vec![column(-1, 9)]),
+            "the +x neighbour's ring column"
+        );
+        // a mesh landing: its next tile is built whole
+        s.on_voxel_modification(&[modification(
+            [0, 0, 0],
+            6,
+            &[5 | (5 << 5), dwell_blocks::require("dwell:stone")],
+        )]);
+        s.mesh_dirty([0.0; 3], StreamBudget::new(200.0, 100.0), || 2000.0);
+        flush(&mut s);
+        s.view_mut().tiled.clear();
+        s.view_mut().columns.clear();
+        s.on_voxel_modification(&[modification([0, 0, 0], 7, &[7 | (5 << 5) | (7 << 10), low])]);
+        s.mesh_dirty([0.0; 3], StreamBudget::new(200.0, 100.0), || 3000.0);
+        let v = s.view();
+        let i = v
+            .tiled
+            .iter()
+            .position(|t| *t == [0, 0, 0])
+            .expect("redrawn");
+        assert_eq!(v.columns[i], None, "built whole after its mesh landed");
     }
 
     // face-a-only: the streamer's bookkeeping is face-blind (the view takes the face's mirror).

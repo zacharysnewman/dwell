@@ -212,6 +212,11 @@ pub trait Scene: TerrainRenderer {
     fn collision_ahead(&self) -> dwell_physics::terrain::CollisionAhead {
         dwell_physics::terrain::CollisionAhead::default()
     }
+    /// Chunk `coord`'s heightfield tile as last set, raw (before its stacked neighbours are read
+    /// in), if it has one: a water change patches it (`dwell_mesh::heightfield::patch_tile`).
+    fn water_tile_raw(&self, _coord: ChunkCoord) -> Option<&dwell_mesh::heightfield::WaterTile> {
+        None
+    }
     /// Rewrites chunk `coord`'s heightfield tile alone (none: its water is gone), its meshes kept.
     fn set_water_tile(
         &mut self,
@@ -405,6 +410,7 @@ impl<S: Scene> TerrainView<ChunkMeshes> for View<S> {
         padded: &[u16],
         light: &dyn Fn([i32; 3]) -> u8,
         mirror: bool,
+        columns: Option<&[usize]>,
     ) -> bool {
         let mut scene = self.0.borrow_mut();
         let coord = ChunkCoord::from_array(coord);
@@ -416,8 +422,18 @@ impl<S: Scene> TerrainView<ChunkMeshes> for View<S> {
             return false;
         }
         telemetry::count("water.tile.n", 1.0);
+        // patched where the water changed when the tile is known, else built whole
         let tile = telemetry::span("water.tile.build", || {
-            dwell_mesh::heightfield::water_tile_lit(padded, light, mirror)
+            match (columns, scene.water_tile_raw(coord)) {
+                (Some(columns), Some(base)) => {
+                    telemetry::count("water.tile.columns", columns.len() as f64);
+                    dwell_mesh::heightfield::patch_tile(base, padded, light, mirror, columns)
+                }
+                _ => {
+                    telemetry::count("water.tile.whole", 1.0);
+                    dwell_mesh::heightfield::water_tile_lit(padded, light, mirror)
+                }
+            }
         });
         telemetry::span("water.tile.set", || {
             scene.set_water_tile(coord, tile.as_ref()); // recorded resolved (render/heightfield.rs)

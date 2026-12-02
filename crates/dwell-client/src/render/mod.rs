@@ -7278,6 +7278,9 @@ impl crate::game::Scene for Renderer {
     fn draws_heightfield(&self) -> bool {
         heightfield_drawn(self.water().tier().heightfield, self.heightfield_override)
     }
+    fn water_tile_raw(&self, coord: ChunkCoord) -> Option<&dwell_mesh::heightfield::WaterTile> {
+        self.heightfield.raw(coord)
+    }
     fn set_water_tile(
         &mut self,
         coord: ChunkCoord,

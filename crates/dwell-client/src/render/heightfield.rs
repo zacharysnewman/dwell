@@ -426,6 +426,11 @@ impl HeightfieldGpu {
         }
     }
 
+    /// Chunk `coord`'s raw tile as last set, if it has one.
+    pub fn raw(&self, coord: dwell_world::ChunkCoord) -> Option<&WaterTile> {
+        self.stacked.raw(coord.to_array())
+    }
+
     /// Chunk `coord`'s resolved tile into the atlas (none: dropped). A chunk past the atlas's
     /// room draws no surface.
     fn put(&mut self, coord: dwell_world::ChunkCoord, tile: Option<&WaterTile>) {

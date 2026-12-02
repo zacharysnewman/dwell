@@ -948,6 +948,15 @@ impl VoxelWorld {
         }
     }
 
+    /// A reader of chunk `coord`'s padded light (chunk-local cells, −1..=32 per axis) as
+    /// [`Self::padded_light`] holds it, each cell read directly (`LightMap::padded_reader`).
+    pub fn padded_light_reader(&self, coord: ChunkCoord) -> Box<dyn Fn([i32; 3]) -> u8 + '_> {
+        match self.light.as_deref() {
+            Some(l) => Box::new(l.padded_reader(coord)),
+            None => Box::new(|_| crate::light::OPEN),
+        }
+    }
+
     /// World cell `c`'s packed flood light as [`Self::padded_light`] holds it (open sky without
     /// a flood light).
     pub fn light_at(&self, c: [i32; 3]) -> u8 {

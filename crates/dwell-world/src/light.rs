@@ -358,6 +358,35 @@ impl LightMap {
         Some(self.slots[s as usize].get(local(l[0], l[1], l[2])))
     }
 
+    /// A reader of chunk `coord`'s padded block's light (chunk-local cells, −1..=32 per axis), as
+    /// [`Self::padded`] holds it: the 27 chunks looked up once, each cell then read directly (a
+    /// water tile reads ~1000 cells; one lookup a cell was most of that).
+    pub fn padded_reader(&self, coord: ChunkCoord) -> impl Fn([i32; 3]) -> u8 + '_ {
+        let near: [Result<&Slot, u8>; 27] = std::array::from_fn(|k| {
+            let k = k as i32;
+            let c = ChunkCoord::new(
+                coord.x + k % 3 - 1,
+                coord.y + k / 9 - 1,
+                coord.z + (k / 3) % 3 - 1,
+            );
+            match self.index.get(&c) {
+                Some(&s) => Ok(&self.slots[s as usize]),
+                None => Err(self.outside(c)),
+            }
+        });
+        move |[x, y, z]: [i32; 3]| {
+            let split = |v: i32| (v.div_euclid(N), v.rem_euclid(N));
+            let ((dx, lx), (dy, ly), (dz, lz)) = (split(x), split(y), split(z));
+            if [dx, dy, dz].iter().any(|d| !(-1..=1).contains(d)) {
+                return OPEN;
+            }
+            match near[((dx + 1) + 3 * (dz + 1) + 9 * (dy + 1)) as usize] {
+                Ok(slot) => slot.get(local(lx, ly, lz)),
+                Err(fill) => fill,
+            }
+        }
+    }
+
     /// World cell `c`'s packed light as [`Self::padded`] holds it: a chunk with none held reads
     /// open sky or dark as the padded block does. One cell, for a reader that needs a few (a
     /// water tile reads the cell over each column's surface, not the chunk's 34³).
