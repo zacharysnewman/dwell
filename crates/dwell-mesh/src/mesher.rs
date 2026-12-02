@@ -33,7 +33,7 @@ use dwell_blocks::shape::plant_sink;
 use dwell_look::{face_tint, normal_tint};
 use dwell_world::{CELL_H, SKY_APRON, SKY_EXTENT, SKY_VOLUME, normal_to_m};
 
-const N: i32 = CHUNK_SIZE;
+pub(crate) const N: i32 = CHUNK_SIZE;
 
 mod damage_mask;
 mod damage_mesh;
@@ -2903,6 +2903,8 @@ pub(crate) fn mesh_chunk_full(
         }
     };
     let occ = Occupancy::new(padded, ext, apron, mirror, |id| kinds.of(id).blocks_light);
+    // the columns' water and ground over and under the chunk (its surface's corners), face-local
+    let outside = outside_columns(kinds, padded, mirror);
     let flood = Flood::new(light, mirror);
     let m = if mirror {
         // Meshed in the face-local frame (BIFACIAL_WORLD.md §11): the mirror image's minimum
@@ -2931,6 +2933,7 @@ pub(crate) fn mesh_chunk_full(
             trees,
             &damaged,
             &border,
+            &outside,
         );
         append_ground_before_logs(&mut m.opaque, |o| {
             ground_mesh::append(o, kinds, &flood, &items, origin, true)
@@ -2951,7 +2954,7 @@ pub(crate) fn mesh_chunk_full(
         let damaged = damaged_cells(&inner, damage, false);
         let border = damaged_border(damage, false);
         let mut m = mesh_cells(
-            kinds, &inner, &occ, &flood, origin, &carved, flags, trees, &damaged, &border,
+            kinds, &inner, &occ, &flood, origin, &carved, flags, trees, &damaged, &border, &outside,
         );
         append_ground_before_logs(&mut m.opaque, |o| {
             ground_mesh::append(o, kinds, &flood, &items, origin, false)
@@ -2959,7 +2962,7 @@ pub(crate) fn mesh_chunk_full(
         m
     };
     let water = (!flags.water_tops)
-        .then(|| crate::heightfield::tile_with(kinds, &inner, light, mirror))
+        .then(|| crate::heightfield::tile_with(kinds, &inner, &outside, light, mirror))
         .flatten();
     let mut opaque = to_metres(m.opaque);
     group_by_facing(&mut opaque);
@@ -3226,6 +3229,15 @@ pub fn facing_mask_toward(toward: [f64; 3]) -> u8 {
     mask
 }
 
+/// The one-voxel padded block of `block`: itself, or the one inside a sky volume.
+pub(crate) fn inner_of(block: &[u16]) -> std::borrow::Cow<'_, [u16]> {
+    if block.len() == SKY_VOLUME {
+        std::borrow::Cow::Owned(inner_block(block))
+    } else {
+        std::borrow::Cow::Borrowed(block)
+    }
+}
+
 /// The one-voxel padded block ([`PADDED_VOLUME`]) inside a sky volume ([`SKY_VOLUME`]).
 fn inner_block(sky: &[u16]) -> Vec<u16> {
     let [ex, _, ez] = SKY_EXTENT;
@@ -3267,6 +3279,7 @@ fn mesh_cells(
     trees: Trees<'_>,
     damaged: &[([i32; 3], u16, DamageView)],
     border: &HashSet<[i32; 3]>,
+    outside: &[Outside],
 ) -> ChunkMeshes {
     // Damaged cubes with a damage look (a cell holding another state than the one hit is
     // undamaged) leave the merge on every face, by cell and face: each drawn as the pieces its
@@ -3880,7 +3893,7 @@ fn mesh_cells(
         cutout.m.tree_leaf_runs = runs;
     }
     if smooth && let Some(runs) = &runs {
-        smooth_surface(&mut transparent, &cells, runs);
+        smooth_surface(&mut transparent, &cells, runs, outside);
     }
     // Fluids and see-through faces are lit by their own shader: no baked light, but the flood
     // light (docs/DAY_NIGHT.md §11), so water in a cave or under a roof is dark.
@@ -3901,17 +3914,41 @@ fn mesh_cells(
 /// the water round a corner, that corner meets the ground (the edge a wedge down to it). Toward a
 /// dry column a wall from the surface's edge down to the column's water floor (mostly inside the
 /// ground beside it). Face-local cells.
-fn smooth_surface(b: &mut Builder, cells: &Cells<'_>, runs: &[Option<WaterRun>]) {
-    let run = |x: i32, z: i32| -> Option<WaterRun> {
+fn smooth_surface(
+    b: &mut Builder,
+    cells: &Cells<'_>,
+    runs: &[Option<WaterRun>],
+    outside: &[Outside],
+) {
+    let index = |x: i32, z: i32| {
         ((-1..=N).contains(&x) && (-1..=N).contains(&z))
-            .then(|| runs[(x + 1) as usize + PAD * (z + 1) as usize])
-            .flatten()
+            .then(|| (x + 1) as usize + PAD * (z + 1) as usize)
     };
-    let level = |x: i32, z: i32| run(x, z).map(|r| f64::from(r.level) / CELL_H);
+    let run = |x: i32, z: i32| -> Option<WaterRun> { index(x, z).and_then(|i| runs[i]) };
+    let beyond = |x: i32, z: i32| {
+        index(x, z)
+            .and_then(|i| outside.get(i).copied())
+            .unwrap_or(Outside::Inside)
+    };
+    // a column's surface: in the chunk, or over or under it (the next chunk's, so the corners
+    // there match it)
+    let level = |x: i32, z: i32| {
+        run(x, z)
+            .map(|r| f64::from(r.level) / CELL_H)
+            .or(match beyond(x, z) {
+                Outside::Level(l) => Some(f64::from(l) / CELL_H),
+                _ => None,
+            })
+    };
     // A dry column's ground (the top of its highest solid cell in the padded block; its floor
     // under nothing solid): where it lies below the water round a corner, the surface meets it.
     // Nothing solid in the chunk: its ground is under it, the edge slopes to the chunk's floor.
     let ground = |x: i32, z: i32| -> Option<f64> {
+        match beyond(x, z) {
+            Outside::Ground(g) => return Some(f64::from(g) / CELL_H),
+            Outside::Unknown => return None,
+            _ => {}
+        }
         Some(
             (0..N)
                 .rev()
@@ -4036,6 +4073,7 @@ mod tests;
 pub(crate) fn water_levels_with(
     kinds: &Kinds,
     padded: &[u16],
+    outside: &[Outside],
     light: &[u8],
     mirror: bool,
 ) -> (Vec<f32>, Vec<f32>, f32) {
@@ -4053,6 +4091,26 @@ pub(crate) fn water_levels_with(
     let at_cell = |x: i32, y: i32, z: i32| padded.get(padded_index(x, y, z)).copied().unwrap_or(0);
     for (at, run) in water_runs(kinds, padded).into_iter().enumerate() {
         let Some(run) = run else {
+            match outside.get(at) {
+                Some(Outside::Level(l)) => {
+                    // its surface is the next chunk's: wet for the corners, not drawn here
+                    out[at] = *l;
+                    continue;
+                }
+                Some(Outside::Ground(g)) => {
+                    lights[at] = crate::heightfield::pack_column(
+                        [1.0, 0.0],
+                        (f64::from(*g) / CELL_H).round() as i32,
+                    );
+                    continue;
+                }
+                Some(Outside::Unknown) => {
+                    // neither water known nor ground: its floor out of reach, never under the water
+                    lights[at] = crate::heightfield::pack_column([1.0, 0.0], UNKNOWN_GROUND_CELL);
+                    continue;
+                }
+                _ => {}
+            }
             // A dry column's ground (the top of its highest solid cell; 0, the chunk's floor, with
             // nothing solid in the chunk: its ground is under it) rides as its floor: where it lies under the water round a corner, the surface meets
             // it (owner, 2026-12-01: "Slope down to the ground").
@@ -4078,6 +4136,10 @@ pub(crate) fn water_levels_with(
     }
     (out, lights, fluid)
 }
+
+/// The floor row a tile packs for a column whose ground isn't known ([`Outside::Unknown`]): far
+/// over any water, so no corner meets it.
+pub(crate) const UNKNOWN_GROUND_CELL: i32 = 4096;
 
 /// A column's top water in the chunk, as the heightfield's tile holds it.
 #[derive(Clone, Copy, Debug)]
@@ -4119,6 +4181,96 @@ pub(crate) fn water_runs(kinds: &Kinds, padded: &[u16]) -> Vec<Option<WaterRun>>
                     });
                 }
                 break;
+            }
+        }
+    }
+    out
+}
+
+/// A padded column's water or ground outside the chunk, where the chunk holds neither its surface
+/// nor its ground: what the surface's corners round it take, so two chunks one above the other
+/// draw the same corner (owner, 2026-12-01: the tan rings were slots where a column's surface lay
+/// in the next chunk and the chunk took it for dry ground at its floor).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Outside {
+    /// The column's surface or ground is in the chunk (or it has none): as before.
+    Inside,
+    /// Its water's surface, face-local metres from the chunk's floor (over its top or under its
+    /// floor): a wet column for the corners, not drawn here.
+    Level(f32),
+    /// Its ground under the chunk, face-local metres from the chunk's floor (≤ 0).
+    Ground(f32),
+    /// Its water runs on past what the block holds: neither dry ground nor a known level (the
+    /// corners leave it out).
+    Unknown,
+}
+
+/// Each padded column's ([`PAD`]², x fastest) [`Outside`] from `block`, the chunk's padded block
+/// ([`PADDED_VOLUME`], one cell over and under it) or the jobs' sky volume ([`SKY_VOLUME`], 16
+/// cells: a surface up to 8 m away is found), world-oriented (`mirror`: a face-B chunk, read
+/// face-local).
+pub(crate) fn outside_columns(kinds: &Kinds, block: &[u16], mirror: bool) -> Vec<Outside> {
+    let (ext, apron) = if block.len() == SKY_VOLUME {
+        (SKY_EXTENT, SKY_APRON)
+    } else {
+        ([PAD as i32; 3], [1; 3])
+    };
+    let reach = apron[1];
+    let kind = |x: i32, r: i32, z: i32| -> Kind {
+        let row = if mirror { N - 1 - r } else { r };
+        let at = (x + apron[0]) + ext[0] * ((z + apron[2]) + ext[2] * (row + apron[1]));
+        let id = block.get(at as usize).copied().unwrap_or(0);
+        kinds.of(if mirror { mirror_material(id) } else { id })
+    };
+    let solid = |k: &Kind| !k.liquid && (k.occludes || k.shape != Shape::Empty || k.flooded);
+    let mut out = vec![Outside::Inside; PAD * PAD];
+    for z in -1..=N {
+        for x in -1..=N {
+            let at = (x + 1) as usize + PAD * (z + 1) as usize;
+            let top = kind(x, N - 1, z);
+            if top.liquid && same_fluid(&top, &kind(x, N, z)) {
+                // its water runs on over the chunk: its surface, if the block reaches it
+                out[at] = (N..N + reach - 1)
+                    .find(|&r| !same_fluid(&top, &kind(x, r + 1, z)))
+                    .map_or(Outside::Unknown, |r| {
+                        let k = kind(x, r, z);
+                        let over = kind(x, r + 1, z);
+                        if over.flooded || over.occludes {
+                            Outside::Unknown
+                        } else {
+                            Outside::Level((fluid_top(r, &k.style, k.fill) * CELL_H) as f32)
+                        }
+                    });
+            } else if solid(&top) && solid(&kind(x, N, z)) {
+                // its ground runs on over the chunk: its top, if the block reaches it
+                out[at] = (N + 1..N + reach).find(|&r| !solid(&kind(x, r, z))).map_or(
+                    Outside::Unknown,
+                    |r| {
+                        let k = kind(x, r, z);
+                        if k.liquid {
+                            // water on it, over the chunk
+                            Outside::Unknown
+                        } else {
+                            Outside::Ground((f64::from(r) * CELL_H) as f32)
+                        }
+                    },
+                );
+            } else if (0..N).all(|r| {
+                let k = kind(x, r, z);
+                !k.liquid && !solid(&k)
+            }) {
+                // open through the chunk: its water or ground under it (none within reach: the
+                // edge slopes to the chunk's floor)
+                out[at] = (1..=reach)
+                    .map(|d| (-d, kind(x, -d, z)))
+                    .find(|(_, k)| k.liquid || solid(k))
+                    .map_or(Outside::Ground(0.0), |(r, k)| {
+                        if k.liquid {
+                            Outside::Level((fluid_top(r, &k.style, k.fill) * CELL_H) as f32)
+                        } else {
+                            Outside::Ground(((r + 1) as f64 * CELL_H) as f32)
+                        }
+                    });
             }
         }
     }

@@ -462,3 +462,152 @@ fn the_waters_edge_meets_lower_dry_ground_and_stays_level_at_a_bank() {
         assert!(bank > 2.0, "level at the bank: {bank}, mirror {mirror}");
     }
 }
+
+/// Chunk `k`'s (0 the lower, 1 the one over it) mesh block as a page's jobs carry it (the sky
+/// volume), from face-local `world(x, row, z)` (rows from the lower chunk's floor), as face A's or
+/// face B's (`mirror`: world-oriented rows turned over, the states mirrored).
+fn sky_block(world: &dyn Fn(i32, i32, i32) -> u16, k: i32, mirror: bool) -> Vec<u16> {
+    use crate::mesher::N;
+    use dwell_world::{SKY_APRON, SKY_EXTENT, SKY_VOLUME};
+    let [ex, ey, ez] = SKY_EXTENT;
+    let [ax, ay, az] = SKY_APRON;
+    let mut out = vec![0u16; SKY_VOLUME];
+    for j in 0..ey {
+        for z in 0..ez {
+            for x in 0..ex {
+                let r = j - ay; // the block's world-oriented row from the chunk's floor
+                let local = if mirror { N - 1 - r } else { r };
+                let id = world(x - ax, k * N + local, z - az);
+                out[(x + ex * (z + ez * j)) as usize] = if mirror {
+                    crate::style::mirror_material(id)
+                } else {
+                    id
+                };
+            }
+        }
+    }
+    out
+}
+
+// both-faces: the same face-local fixture as either face's chunks gives the same corners.
+#[test]
+fn a_surface_crossing_a_chunks_top_meets_itself_in_both_chunks_on_both_faces() {
+    // Owner, 2026-12-01: tan rings in the flood, "gaps between columns that have vertical
+    // separation"; the probe: a column whose surface lies in the chunk above (or below) counted
+    // as dry in its neighbour's chunk, its ground the chunk's floor, and the corners between them
+    // dropped there. Water on a floor at 10 m: to the top of the lower chunk (row 31) for x < 10,
+    // two rows over it (row 33, the chunk above) for x ≥ 10. The corners at x = 10 must be the
+    // same height drawn from either chunk: the heightfield's grid and the meshed smooth water.
+    // Red before: the lower chunk's dropped to its own floor.
+    let water = water();
+    let world = move |x: i32, r: i32, z: i32| -> u16 {
+        if !(2..12).contains(&z) || r < 0 {
+            return 0;
+        }
+        let top = if x < 10 { 31 } else { 33 };
+        if r < 20 {
+            stone()
+        } else if r <= top {
+            water
+        } else {
+            0
+        }
+    };
+    let chunk_m = CHUNK_M;
+    for mirror in [false, true] {
+        let blocks = [0, 1].map(|k| sky_block(&world, k, mirror));
+        // the heightfield's corners at x = 10, z 4..=9, in the lower chunk's metres
+        let grid: Vec<Vec<f32>> = (0..2)
+            .map(|k| {
+                let tile = water_tile(&blocks[k], &[], mirror).expect("a tile");
+                let fl = floors(&tile);
+                let mut hs: Vec<(usize, f32)> = (0..GRID_VERTICES)
+                    .filter_map(|v| grid_vertex_grounded(&tile.levels, &fl, 1000.0, v, mirror))
+                    .filter(|p| p[0] == 10.0 && (4.0..=9.0).contains(&p[2]))
+                    .map(|p| (p[2] as usize, p[1] + k as f32 * chunk_m))
+                    .collect();
+                hs.sort_by(|a, b| a.partial_cmp(b).unwrap());
+                hs.dedup();
+                hs.into_iter().map(|(_, h)| h).collect()
+            })
+            .collect();
+        assert_eq!(
+            grid[0].len(),
+            6,
+            "the lower chunk draws x = 9's corners: {grid:?}"
+        );
+        for (a, b) in grid[0].iter().zip(&grid[1]) {
+            assert!(
+                (a - b).abs() < 1e-4,
+                "heightfield, mirror {mirror}: {grid:?}"
+            );
+        }
+        // the meshed smooth water's vertices at x = 10, z 4..=9, in the lower chunk's metres
+        let flags = ChunkFlags {
+            smooth_water: true,
+            ..ChunkFlags::default()
+        };
+        let meshed: Vec<Vec<f32>> = (0..2)
+            .map(|k| {
+                let m = mesh_chunk_flags(&blocks[k], &[], mirror, [0; 3], &[], None, flags)
+                    .expect("meshes");
+                let p = &m.transparent.positions;
+                let mut hs: Vec<f32> = (0..p.len() / 3)
+                    .filter(|&i| p[3 * i] == 10.0 && (4.0..=9.0).contains(&p[3 * i + 2]))
+                    .map(|i| {
+                        let y = if mirror {
+                            chunk_m - p[3 * i + 1]
+                        } else {
+                            p[3 * i + 1]
+                        };
+                        y + k as f32 * chunk_m
+                    })
+                    .collect();
+                hs.sort_by(|a, b| a.partial_cmp(b).unwrap());
+                hs.dedup_by(|a, b| (*a - *b).abs() < 1e-4);
+                hs
+            })
+            .collect();
+        assert!(!meshed[0].is_empty() && !meshed[1].is_empty(), "{meshed:?}");
+        assert_eq!(meshed[0], meshed[1], "meshed, mirror {mirror}");
+    }
+}
+
+// both-faces: the same face-local fixture as either face's chunk gives the same corners.
+#[test]
+fn water_running_on_over_a_one_cell_block_is_not_taken_for_ground() {
+    // The stopgap (owner, 2026-12-01: "do 3 (1 and 2)"): from a padded block one cell deep, a
+    // column whose water runs on over the chunk has no known surface; it is neither a level nor
+    // dry ground, so the corners beside it keep the water's level, not its floor (10 m). Red
+    // before: 10 m.
+    let water = water();
+    let mut cells = Vec::new();
+    for z in 2..12 {
+        for x in -1..=32 {
+            for y in -1..20 {
+                cells.push((x, y, z, stone()));
+            }
+            let top = if x < 10 { 31 } else { 32 };
+            for y in 20..=top {
+                cells.push((x, y, z, water));
+            }
+        }
+    }
+    let local = voxels(&cells);
+    for mirror in [false, true] {
+        let block = if mirror {
+            mirror_padded(&local)
+        } else {
+            local.clone()
+        };
+        let tile = water_tile(&block, &[], mirror).expect("a tile");
+        let fl = floors(&tile);
+        let edge: Vec<f32> = (0..GRID_VERTICES)
+            .filter_map(|v| grid_vertex_grounded(&tile.levels, &fl, 1000.0, v, mirror))
+            .filter(|p| p[0] == 10.0 && (4.0..=9.0).contains(&p[2]))
+            .map(|p| p[1])
+            .collect();
+        assert!(!edge.is_empty());
+        assert!(edge.iter().all(|&h| h > 15.0), "mirror {mirror}: {edge:?}");
+    }
+}

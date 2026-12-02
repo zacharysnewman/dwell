@@ -435,7 +435,8 @@ pub trait Mesher {
 pub trait TerrainView<M> {
     /// Shows a chunk's meshes at `origin`, or removes the chunk (`None`).
     fn set_terrain_chunk(&mut self, coord: Coord, origin: [i32; 3], meshes: Option<M>);
-    /// Redraws only chunk `coord`'s water surface from its new padded voxels and flood light
+    /// Redraws only chunk `coord`'s water surface from its new voxels (its mesh block, so the water
+    /// over and under it is read too) and flood light
     /// (the GPU heightfield's tile, proposals/WATER_GPU_SURFACE.md §3), when only its water
     /// changed (levels, or cells wetting or drying; a tile made or freed); whether that stands in
     /// for a re-mesh (false: the chunk is re-meshed).
@@ -2038,7 +2039,7 @@ where
         if !self.meshed.contains(&c) || !self.loaded.contains_key(&c) || self.air.contains(&c) {
             return;
         }
-        let padded = self.store.padded_chunk(c);
+        let padded = self.store.mesh_block(c); // the sky volume: the water over and under it too
         let light = self.store.mesh_light(c);
         let mirror = face_of_chunk_y(c[1]) == Face::B;
         self.view.set_water_levels(c, &padded, &light, mirror);
@@ -2050,7 +2051,7 @@ where
         if !self.meshed.contains(&c) || self.dirty.contains(&c) || self.meshing.contains_key(&c) {
             return false;
         }
-        let padded = self.store.padded_chunk(c);
+        let padded = self.store.mesh_block(c); // the sky volume: the water over and under it too
         let light = self.store.mesh_light(c);
         let mirror = face_of_chunk_y(c[1]) == Face::B;
         if !self.view.set_water_levels(c, &padded, &light, mirror) {

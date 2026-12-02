@@ -87,6 +87,9 @@ fn hf_corner_light(tile: vec2i, corner: vec2i) -> vec2f {{\n\
     return l;\n\
 }}\n\
 fn hf_wet(h: f32) -> bool {{ return h > HF_DRY * 0.5; }}\n\
+// A surface this chunk draws: wet and in the chunk (a level over its top or under its floor is\n\
+// the next chunk's, kept so the corners match; dwell-mesh heightfield.rs `drawn`).\n\
+fn hf_drawn(h: f32) -> bool {{ return hf_wet(h) && h > 0.0 && h <= HF_CHUNK_H; }}\n\
 // A corner's height: the mean of the wet columns around it within HF_JOIN_M of the highest\n\
 // (dwell-mesh heightfield.rs `corner_height`); HF_DRY if none is wet. Corner (i, j) touches\n\
 // tile texels (i, j) to (i + 1, j + 1).\n\
@@ -134,7 +137,7 @@ fn hf_skirt(tile: vec2i, index: u32, o: ptr<function, FluidOut>) -> bool {{\n\
     let own = column + vec2i(1);\n\
     let level = hf_level(tile, own);\n\
     let beside = hf_level(tile, own + sides[side]);\n\
-    if !hf_wet(level) || (hf_wet(beside) && level - beside <= HF_JOIN_M) {{ return false; }}\n\
+    if !hf_drawn(level) || (hf_wet(beside) && level - beside <= HF_JOIN_M) {{ return false; }}\n\
     var bottom = hf_floor(tile, own);\n\
     if hf_wet(beside) {{ bottom = max(bottom, beside); }}\n\
     if bottom >= level {{ return false; }}\n\
@@ -180,7 +183,7 @@ fn heightfield_vs(@builtin(vertex_index) index: u32, @builtin(instance_index) k:
         o.wrapped = draw.rotation.zw + o.wrapped * draw.offset.w;\n\
         return o;\n\
     }}\n\
-    if !hf_wet(hf_level(tile, column + vec2i(1))) {{\n\
+    if !hf_drawn(hf_level(tile, column + vec2i(1))) {{\n\
         o.clip = vec4f(2.0, 2.0, 2.0, 1.0);\n\
         return o;\n\
     }}\n\
