@@ -1879,8 +1879,12 @@ A column whose water shows that no chunk covers is a **hole**.
 
 - **Native, one moment** (the rules): `npm run water-seams -- [--scene dam_playground_64] [--at 12]` (client/) runs the
   scene to that second (`crates/dwell-sim/tests/water_seams.rs`), builds every chunk's water from its sky volume as
-  the page's jobs do, as the heightfield's tile and as the meshed smooth water, and compares them. Timing can't open a
-  seam here: what it finds, the rules do.
+  the page's jobs do, as the heightfield's tile (from the padded chunk, then resolved against its stacked neighbours'
+  tiles, `StackedTiles`, as the renderer draws it) and as the meshed smooth water, and compares them. Timing can't
+  open a seam here: what it finds, the rules do. **Column probe:** `DWELL_PROBE="x,z,cy1,cy2;…"` with the cargo test
+  (`cargo test --release -p dwell-sim --test water_seams -- --ignored --nocapture`) prints the four columns round
+  world corner (x, z) in chunks cy1 and cy2, raw and resolved (level / floor, m; −20000 a column reading up, −30000
+  one reading down, −10000 dry): which column the two chunks see differently.
 - **The page, as drawn** (the timing): `npm run water-seams -- --page [--heightfield] [--at 4,8,12]` plays the scene
   in Chrome on the GPU (the warm preview), records the surface each shown chunk was drawn with and when
   (`__dwell.waterSeams('start' | 'stop' | 'report')`, `dwell-client` `water_seams.rs`), and at each second reports
@@ -1895,6 +1899,10 @@ First readings (2026-12-01, the 64-block dam break): native at 12 s, heightfield
 side 6 / stacked 250 (the stacked ones: neighbours more than 8 m apart, past the sky volume). The page at 4, 8, 12 s:
 meshed drawn side 451 / 402 / 672 against rebuilt 10 / 20 / 32 (timing), stacked 1051–1357 against 259–542; the
 heightfield drawn equal to rebuilt (side 0–2, stacked 295–521: the rules').
+
+Step 3 (2026-12-02, the owner's "Read neighbour's tile"): tiles from the padded chunk, their columns past it read
+from the stacked chunks' tiles through up to four chunks, and water on ground ending at a chunk's top marked to read
+up. Native at 12 s: heightfield side 0 / stacked 0 / holes 0 (meshed side 10 / stacked 238).
 
 ## Water cost (M1 Air)
 

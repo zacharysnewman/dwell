@@ -245,6 +245,8 @@ pub struct HeightfieldGpu {
     pub scene: crate::render::pipeline::Lazy,
     atlas: HeightAtlas<dwell_world::ChunkCoord>,
     tiles: std::collections::HashMap<dwell_world::ChunkCoord, (f32, bool)>,
+    /// The raw tiles, each drawn resolved against its stacked neighbours' (step 3).
+    stacked: dwell_mesh::heightfield::StackedTiles,
 }
 
 /// One draw's vertices: the grid's (six a column, unshared; `dwell_mesh::heightfield::grid_vertex`)
@@ -409,14 +411,30 @@ impl HeightfieldGpu {
             scene: pipeline(true),
             atlas: HeightAtlas::new(),
             tiles: Default::default(),
+            stacked: Default::default(),
         }
     }
 
-    /// Chunk `coord`'s tile from its new meshes (none: dropped). A chunk past the atlas's room
-    /// draws no surface.
+    /// Chunk `coord`'s raw tile, from its new meshes or a rewrite (none: dropped): it and the
+    /// stacked chunks' over and under it drawn resolved against each other as they are now
+    /// (`dwell_mesh::heightfield::StackedTiles`; owner, 2026-12-02: "Read neighbour's tile").
     pub fn set(&mut self, coord: dwell_world::ChunkCoord, tile: Option<&WaterTile>) {
+        for (c, t) in self.stacked.set(coord.to_array(), tile.cloned()) {
+            crate::water_seams::record_tile(c, t.as_ref());
+            self.put(dwell_world::ChunkCoord::from_array(c), t.as_ref());
+        }
+    }
+
+    /// Chunk `coord`'s resolved tile into the atlas (none: dropped). A chunk past the atlas's
+    /// room draws no surface.
+    fn put(&mut self, coord: dwell_world::ChunkCoord, tile: Option<&WaterTile>) {
         match tile {
-            Some(t) if self.atlas.slot(coord).is_some() || self.atlas.capacity() < MAX_TILES => {
+            // a tile drawing nothing (water only in its ring) is kept for its stacked
+            // neighbours only (`StackedTiles`), not drawn
+            Some(t)
+                if t.fluid != dwell_mesh::NO_FLUID
+                    && (self.atlas.slot(coord).is_some() || self.atlas.capacity() < MAX_TILES) =>
+            {
                 // Levels and lights interleaved, one rg32float texel per column.
                 let texels = t
                     .levels

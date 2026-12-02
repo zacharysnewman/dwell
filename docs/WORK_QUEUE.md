@@ -392,6 +392,15 @@ Optimized 1 (2026-12-02): a level change rewrites a neighbour's tile only when a
 (each change rewrote all eight). Dam flood, height grid: `mesh_dirty` p95 49.7 → 22.4 ms, `frame.cpu` p95 68.1 → 39.0
 ms, dropped frames 355 → 170 (the meshed water: 18.8 ms, 7). Left: tiles from the padded chunk (step 3), each grid
 corner worked out once a tile change rather than in every vertex every frame (`gpu.near.water` p95 20 → 33 ms).
+Step 3 (2026-12-02), the stacked seams, "Read neighbour's tile": each tile is built from the padded chunk and its
+columns past the chunk (water running on up, open down, ground running on up, water on ground ending at the chunk's top)
+are read from the stacked chunks' tiles, through up to four chunks (`dwell_mesh::heightfield::StackedTiles`,
+`resolve_stacked`). Done when a tile is set, on the CPU, for it and the stacked chunks that read it (a few hundred
+numbers, no voxels), not in the shader: the same reads, testable natively, and the shader unchanged. Seam check, dam
+break: native heightfield side 0 / stacked 0 / holes 0 (stacked was 234); the page at 4, 8, 12 s drawn and rebuilt side 0 /
+stacked 0 / holes 0 (stacked was 295–521). The check's column probe (`DWELL_PROBE`) found the causes.
+Cost after step 3 (dam flood, height grid): `mesh_dirty` p95 22.4 → 20.6 ms, `frame.cpu` 39.0 → 36.5 ms, 174 dropped
+frames: the tiles' count (~89 a frame), not their size, is the main thread's cost; the GPU's +13 ms is unchanged.
 **Owner should see:** the measurements; then the height grid drawing all water but the falls with no seams on the
 map (side and stacked near 0, falls' joins counted); then both in game to compare.
 

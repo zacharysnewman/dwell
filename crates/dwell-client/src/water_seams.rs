@@ -51,11 +51,12 @@ pub fn record_meshes(coord: [i32; 3], meshes: Option<&ChunkMeshes>) {
     if !on() {
         return;
     }
+    // A tile is recorded resolved where the renderer takes it (render/heightfield.rs).
+    if meshes.is_some_and(|m| m.water.is_some()) {
+        return;
+    }
     let face_b = dwell_world::face_of_chunk_y(coord[1]) == dwell_world::Face::B;
-    let entry = meshes.map(|m| match &m.water {
-        Some(tile) => (Drawn::Tile, tile_surface(coord, tile, join_m())),
-        None => (Drawn::Meshed, meshed_surface(coord, face_b, m, Vec::new())),
-    });
+    let entry = meshes.map(|m| (Drawn::Meshed, meshed_surface(coord, face_b, m, Vec::new())));
     put(coord, entry);
 }
 
@@ -101,25 +102,54 @@ pub fn drawn() -> Vec<(Drawn, ChunkSurface)> {
     })
 }
 
-/// A chunk's surface rebuilt from `block` (its sky volume) as it was drawn.
-pub fn rebuilt(coord: [i32; 3], how: Drawn, block: &[u16]) -> Option<ChunkSurface> {
-    let face_b = dwell_world::face_of_chunk_y(coord[1]) == dwell_world::Face::B;
-    let tile = dwell_mesh::heightfield::water_tile(block, &[], face_b);
-    match how {
-        Drawn::Tile => tile.map(|t| tile_surface(coord, &t, join_m())),
-        Drawn::Meshed => {
-            let flags = dwell_mesh::ChunkFlags {
-                smooth_water: dwell_look::water_tiers::SMOOTH_MESHED,
-                ..dwell_mesh::ChunkFlags::default()
-            };
-            let m =
-                dwell_mesh::mesh_chunk_flags(block, &[], face_b, [0; 3], &[], None, flags).ok()?;
-            Some(meshed_surface(
-                coord,
-                face_b,
-                &m,
-                shown_columns(tile.as_ref()),
-            ))
+/// Each chunk's surface rebuilt from its block (its sky volume) as it was drawn: a tile resolved
+/// against its stacked neighbours' rebuilt tiles (`stack`: the padded blocks of the chunks over
+/// and under the tiled ones that weren't drawn), as the renderer draws them.
+pub fn rebuilt(
+    blocks: &[(Drawn, [i32; 3], Vec<u16>)],
+    stack: &[([i32; 3], Vec<u16>)],
+) -> Vec<ChunkSurface> {
+    let face_b = |c: [i32; 3]| dwell_world::face_of_chunk_y(c[1]) == dwell_world::Face::B;
+    let mut stacked = dwell_mesh::heightfield::StackedTiles::default();
+    let all = blocks
+        .iter()
+        .map(|(_, c, b)| (c, b))
+        .chain(stack.iter().map(|(c, b)| (c, b)));
+    for (coord, block) in all {
+        let tile = dwell_mesh::heightfield::water_tile(block, &[], face_b(*coord));
+        if tile.is_some() {
+            stacked.set(*coord, tile);
         }
     }
+    blocks
+        .iter()
+        .filter_map(|(how, coord, block)| match how {
+            Drawn::Tile => stacked
+                .resolved(*coord)
+                .map(|t| tile_surface(*coord, &t, join_m())),
+            Drawn::Meshed => {
+                let flags = dwell_mesh::ChunkFlags {
+                    smooth_water: dwell_look::water_tiers::SMOOTH_MESHED,
+                    ..dwell_mesh::ChunkFlags::default()
+                };
+                let m = dwell_mesh::mesh_chunk_flags(
+                    block,
+                    &[],
+                    face_b(*coord),
+                    [0; 3],
+                    &[],
+                    None,
+                    flags,
+                )
+                .ok()?;
+                let tile = dwell_mesh::heightfield::water_tile(block, &[], face_b(*coord));
+                Some(meshed_surface(
+                    *coord,
+                    face_b(*coord),
+                    &m,
+                    shown_columns(tile.as_ref()),
+                ))
+            }
+        })
+        .collect()
 }

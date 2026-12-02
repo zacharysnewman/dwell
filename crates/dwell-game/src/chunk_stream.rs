@@ -2067,7 +2067,9 @@ where
         if !self.meshed.contains(&c) || !self.loaded.contains_key(&c) || self.air.contains(&c) {
             return;
         }
-        let padded = self.store.mesh_block(c); // the sky volume: the water over and under it too
+        // the padded chunk: what lies over and under it is read from the stacked chunks' tiles
+        // when drawn (`dwell_mesh::heightfield::StackedTiles`)
+        let padded = self.store.padded_chunk(c);
         let light = self.store.mesh_light(c);
         let mirror = face_of_chunk_y(c[1]) == Face::B;
         self.view.set_water_levels(c, &padded, &light, mirror);
@@ -2079,7 +2081,9 @@ where
         if !self.meshed.contains(&c) || self.dirty.contains(&c) || self.meshing.contains_key(&c) {
             return false;
         }
-        let padded = self.store.mesh_block(c); // the sky volume: the water over and under it too
+        // the padded chunk: what lies over and under it is read from the stacked chunks' tiles
+        // when drawn (`dwell_mesh::heightfield::StackedTiles`)
+        let padded = self.store.padded_chunk(c);
         let light = self.store.mesh_light(c);
         let mirror = face_of_chunk_y(c[1]) == Face::B;
         if !self.view.set_water_levels(c, &padded, &light, mirror) {
