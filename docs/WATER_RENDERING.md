@@ -94,6 +94,14 @@ tier names what it draws (`readsScene`, `opacity`, `surfaceCaustics`, `rippleLay
 tier is a data entry. Removed tiers are `aliases`: a stored or named `"high"` reads as Medium (the settings
 store keeps the stored value as it was, append-only).
 
+**Smooth meshed water (2026-12-01, owner: "Always slope") [built].** The chunk mesher draws the water's top as a smooth
+surface (`ChunkFlags::smooth_water`, on from `watertiers.json` `smoothMeshed`): each wet column's top water a quad whose
+corners are the mean of the wet columns round each corner, so neighbouring columns share them and the surface slopes
+from one to the next with no wall between; toward a dry column a wall from the surface's edge down to the water's floor
+(`smooth_surface`). The terraced tops, the same water's steps and the step cells' pour slopes are left out for it; other
+liquids keep their meshed tops. Chunk seams can open while water moves (each chunk's border corners from its own
+snapshot).
+
 **The GPU heightfield (C6a, 0.50.69; proposals/WATER_GPU_SURFACE.md §3) [in progress].** A tier's
 `heightfield` switch (all off) will draw the near water's surface from a per-chunk tile of levels on
 one shared 16 × 16-column grid instead of meshed tops: `dwell-mesh` `heightfield.rs` fills a tile

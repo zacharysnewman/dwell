@@ -5,7 +5,8 @@
 //! reads the same JSON for the Water setting's choices.
 
 pub use crate::water_tiers_gen::{
-    BANK_BAND, CAUSTIC_EVERY_FRAMES, HEIGHTFIELD, SURFACE_CAUSTICS, WATER_TIER_ALIASES, WATER_TIERS,
+    BANK_BAND, CAUSTIC_EVERY_FRAMES, HEIGHTFIELD, SMOOTH_MESHED, SURFACE_CAUSTICS,
+    WATER_TIER_ALIASES, WATER_TIERS,
 };
 
 /// One water quality tier.

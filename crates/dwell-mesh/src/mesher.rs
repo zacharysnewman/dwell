@@ -2796,6 +2796,11 @@ pub struct ChunkFlags {
     /// Leaf cards (shared/look/leaves.json `cards`) are meshed: false on a CPU adapter, the
     /// cheapest tier of everything (`dwell-client` `render::cards_for`).
     pub cards: bool,
+    /// The water's surface meshed smooth (owner, 2026-12-01: smoothed corners, "Always slope"):
+    /// each wet column's top a quad whose corners are the mean of the wet columns round them, no
+    /// walls between columns of the water, walls only toward dry columns, down to the water's
+    /// floor ([`smooth_surface`]); the terraced tops, steps and pour slopes are left out.
+    pub smooth_water: bool,
     /// The share of cross plants (tall grass, flowers) meshed, in percent (0–100; the Graphics
     /// → Tall grass setting, WORK_QUEUE item 30): a plant is kept where its cell's hash is under
     /// it, so a lower density thins the same plants out evenly and a higher one adds them back.
@@ -2812,6 +2817,7 @@ impl Default for ChunkFlags {
     fn default() -> Self {
         Self {
             water_tops: true,
+            smooth_water: false,
             cards: true,
             plants: 100,
         }
@@ -3337,7 +3343,23 @@ fn mesh_cells(
     cells.trees = trees.tints;
     cells.claims = trees.claims;
     // The heightfield's skirts draw the top water's sides to open air (W2): its runs, face-local.
-    let runs = (!flags.water_tops).then(|| water_runs(kinds, padded));
+    let smooth = flags.smooth_water && flags.water_tops;
+    let runs = (!flags.water_tops || smooth).then(|| {
+        let mut r = water_runs(kinds, padded);
+        if smooth {
+            // smoothed: translucent water only (other liquids keep their meshed tops)
+            for (at, run) in r.iter_mut().enumerate() {
+                let (x, z) = ((at % PAD) as i32 - 1, (at / PAD) as i32 - 1);
+                if run.is_some_and(|w| {
+                    kinds.of(padded[padded_index(x, w.top, z)]).style.render
+                        != RenderMode::Translucent
+                }) {
+                    *run = None;
+                }
+            }
+        }
+        r
+    });
     let mut cutout = Builder::default();
     let n = N as usize;
     // Merge mask for one slice: material + 1 of a visible mergeable face, 0 for none.
@@ -3406,9 +3428,13 @@ fn mesh_cells(
                     // is this cell's to draw, or the step shows a slit into the water
                     // (docs/BUGS.md 4).
                     if k.liquid && axis != 1 && same_fluid(&k, &kn) {
-                        // The heightfield's grid and skirts draw it (BUGS.md #177).
+                        // The heightfield's grid and skirts draw it (BUGS.md #177); smooth water's
+                        // surface does for a cell of a column's top water.
                         if let Some(runs) = &runs
-                            && crate::heightfield::surface_draws_step(runs, cell, [nx, nz])
+                            && (crate::heightfield::surface_draws_step(runs, cell, [nx, nz])
+                                || (smooth
+                                    && runs[(cx + 1) as usize + PAD * (cz + 1) as usize]
+                                        .is_some_and(|w| (w.floor..=w.top).contains(&cy))))
                         {
                             continue;
                         }
@@ -3456,7 +3482,11 @@ fn mesh_cells(
                     }
                     let ns = cells.state(nx, ny, nz);
                     // Face-local up (2): the heightfield draws the liquid's surface instead.
-                    if face == 2 && k.liquid && !flags.water_tops {
+                    if face == 2
+                        && k.liquid
+                        && (!flags.water_tops
+                            || (smooth && k.style.render == RenderMode::Translucent))
+                    {
                         continue;
                     }
                     // Under a step cell its top is the step's slope (BUGS.md #92).
@@ -3478,6 +3508,18 @@ fn mesh_cells(
                         && axis != 1
                         && let Some(runs) = &runs
                         && crate::heightfield::skirt_covers(runs, [cx, cy, cz], [nx, nz], ns == 0)
+                    {
+                        continue;
+                    }
+                    // Smooth water: a top-water cell's side toward open air or the same water is
+                    // the smooth surface's or its wall's to draw (`smooth_surface`).
+                    if smooth
+                        && k.liquid
+                        && axis != 1
+                        && let Some(runs) = &runs
+                        && runs[(cx + 1) as usize + PAD * (cz + 1) as usize]
+                            .is_some_and(|w| (w.floor..=w.top).contains(&cy))
+                        && (ns == 0 || same_fluid(&k, &kn))
                     {
                         continue;
                     }
@@ -3703,7 +3745,9 @@ fn mesh_cells(
             for cx in 0..N {
                 let m = padded[padded_index(cx, cy, cz)];
                 if m == 0 {
-                    step_water(&mut transparent, &cells, [cx, cy, cz]);
+                    if !smooth {
+                        step_water(&mut transparent, &cells, [cx, cy, cz]);
+                    }
                     continue;
                 }
                 let k = cells.kind(cx, cy, cz);
@@ -3835,6 +3879,9 @@ fn mesh_cells(
         cutout.m.indices.extend(leaves);
         cutout.m.tree_leaf_runs = runs;
     }
+    if smooth && let Some(runs) = &runs {
+        smooth_surface(&mut transparent, &cells, runs);
+    }
     // Fluids and see-through faces are lit by their own shader: no baked light, but the flood
     // light (docs/DAY_NIGHT.md §11), so water in a cave or under a roof is dark.
     transparent.m.light.clear();
@@ -3844,6 +3891,106 @@ fn mesh_cells(
         cutout: cutout.m,
         water: None,
         ground: Default::default(),
+    }
+}
+
+/// The water's surface smooth ([`ChunkFlags::smooth_water`]; owner, 2026-12-01: "Always
+/// slope"): each wet column's top (its top water, `runs`) a quad whose corners are the mean of
+/// the wet columns round each corner, so neighbouring columns share their corners and the surface
+/// slopes from one to the next with no wall between them; toward a dry column a wall from the
+/// surface's edge down to the column's water floor. Face-local cells.
+fn smooth_surface(b: &mut Builder, cells: &Cells<'_>, runs: &[Option<WaterRun>]) {
+    let run = |x: i32, z: i32| -> Option<WaterRun> {
+        ((-1..=N).contains(&x) && (-1..=N).contains(&z))
+            .then(|| runs[(x + 1) as usize + PAD * (z + 1) as usize])
+            .flatten()
+    };
+    let level = |x: i32, z: i32| run(x, z).map(|r| f64::from(r.level) / CELL_H);
+    // the corner between columns (i − 1, j − 1) .. (i, j): the mean of the wet ones
+    let corner = |i: i32, j: i32| -> f64 {
+        let (mut sum, mut n) = (0.0, 0.0);
+        for (x, z) in [(i - 1, j - 1), (i, j - 1), (i - 1, j), (i, j)] {
+            if let Some(l) = level(x, z) {
+                sum += l;
+                n += 1.0;
+            }
+        }
+        sum / n
+    };
+    for cz in 0..N {
+        for cx in 0..N {
+            let Some(w) = run(cx, cz) else { continue };
+            let k = cells.kind(cx, w.top, cz);
+            let style = k.style;
+            let h = [
+                corner(cx, cz),
+                corner(cx + 1, cz),
+                corner(cx + 1, cz + 1),
+                corner(cx, cz + 1),
+            ];
+            let at = [f64::from(cx), 0.0, f64::from(cz)];
+            let lit = cells.flood.cell([cx, w.top + 1, cz]);
+            let (color, tile) = surface(&style, 1, 1);
+            let p = [
+                [0.0, h[0], 0.0],
+                [1.0, h[1], 0.0],
+                [1.0, h[2], 1.0],
+                [0.0, h[3], 1.0],
+            ];
+            for tri in [[0, 1, 2], [0, 2, 3]] {
+                let mut pts: Vec<[f64; 3]> = tri.iter().map(|&i| p[i]).collect();
+                if polygon_normal(&pts)[1] < 0.0 {
+                    pts.reverse();
+                }
+                let normal = polygon_normal(&pts);
+                b.polygon(
+                    &pts,
+                    at,
+                    normal,
+                    [1.0; 3],
+                    color,
+                    &tile,
+                    None,
+                    Some((&[1.0; 3], &[lit; 3])),
+                );
+            }
+            // toward a dry column: the wall from the edge down to the water's floor
+            let bottom = f64::from(w.floor);
+            for (axis, sign, [a, c]) in [
+                (0usize, 1i32, [1usize, 2usize]),
+                (0, -1, [3, 0]),
+                (2, 1, [2, 3]),
+                (2, -1, [0, 1]),
+            ] {
+                let (dx, dz) = if axis == 0 { (sign, 0) } else { (0, sign) };
+                if level(cx + dx, cz + dz).is_some() || (h[a] <= bottom && h[c] <= bottom) {
+                    continue;
+                }
+                let mut pts = vec![
+                    [p[a][0], bottom, p[a][2]],
+                    [p[c][0], bottom, p[c][2]],
+                    p[c],
+                    p[a],
+                ];
+                if polygon_normal(&pts)[axis] * f64::from(sign) < 0.0 {
+                    pts.reverse();
+                }
+                let normal = polygon_normal(&pts);
+                let (color, tile) = surface(&style, axis, sign);
+                let lit = cells.flood.cell([cx + dx, w.top, cz + dz]);
+                b.polygon(
+                    &pts,
+                    at,
+                    normal,
+                    face_tint(axis, sign),
+                    color,
+                    &tile,
+                    None,
+                    Some((&[1.0; 4], &[lit; 4])),
+                );
+            }
+            b.tag_fluid(style.fluid);
+        }
     }
 }
 

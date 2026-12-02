@@ -3379,6 +3379,7 @@ dwell_world::both_faces!(
                 water_tops: true,
                 cards: true,
                 plants: 100,
+                smooth_water: false,
             },
             &[],
             &[tree_over_chunk()],
@@ -3746,6 +3747,7 @@ dwell_world::both_faces!(
                     water_tops: true,
                     cards: false,
                     plants: 100,
+                    smooth_water: false,
                 },
                 &[],
                 trees,
@@ -3883,6 +3885,7 @@ dwell_world::both_faces!(
                 water_tops: true,
                 cards: false,
                 plants: 100,
+                smooth_water: false,
             },
         )
         .expect("padded")
@@ -4305,5 +4308,77 @@ fn probe_water_holes_by_pair() {
                 break;
             }
         }
+    }
+}
+
+#[test]
+fn smooth_water_slopes_between_columns_and_is_closed() {
+    // face-a-only: the mesher's water, chunk-local cells.
+    // Owner, 2026-12-01: smoothed corners in the meshed water ("Always slope"): with
+    // `smooth_water` the tops share corners (no wall between columns of the water) and the
+    // surface stays closed, seen from above at any angle. Red before: no such mode (terraced).
+    let water = water();
+    for first in [7u32, 11] {
+        let mut cells = Vec::new();
+        let mut seed = first;
+        for x in 2..30 {
+            for z in 2..30 {
+                cells.push((x, 0, z, stone()));
+                seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+                let eighths = 8 + (seed >> 16) % 40;
+                let (full, part) = ((eighths / 8) as i32, eighths % 8);
+                for y in 1..=full {
+                    cells.push((x, y, z, water));
+                }
+                if part > 0 {
+                    cells.push((
+                        x,
+                        full + 1,
+                        z,
+                        dwell_blocks::liquid_at_fill(water, f64::from(part) / 8.0),
+                    ));
+                }
+            }
+        }
+        let flags = ChunkFlags {
+            smooth_water: true,
+            ..ChunkFlags::default()
+        };
+        let m = super::mesh_chunk_flags(&voxels(&cells), &[], false, [0, 0, 0], &[], None, flags)
+            .map(in_cells)
+            .expect("meshes");
+        let through = water_sightlines(&m, 1.0, [3.0, 29.0], 20_000);
+        assert!(
+            through.is_empty(),
+            "seed {first}: {} sightlines reach the bed, e.g. landing at {:?}",
+            through.len(),
+            through
+                .iter()
+                .take(4)
+                .map(|r| [r[3], r[5]])
+                .collect::<Vec<_>>()
+        );
+        // Sloped: no vertical water faces inside the patch (walls only at its edge).
+        let t = &m.transparent;
+        let inner_walls = t
+            .indices
+            .chunks_exact(3)
+            .filter(|tri| {
+                let v = [0, 1, 2].map(|k| vertex(&t.positions, tri[k]));
+                let n = {
+                    let e1 = [v[1][0] - v[0][0], v[1][1] - v[0][1], v[1][2] - v[0][2]];
+                    let e2 = [v[2][0] - v[0][0], v[2][1] - v[0][1], v[2][2] - v[0][2]];
+                    e1[2] * e2[0] - e1[0] * e2[2]
+                };
+                let inside = v
+                    .iter()
+                    .all(|p| (3.0..=29.0).contains(&p[0]) && (3.0..=29.0).contains(&p[2]));
+                inside && n.abs() < 1e-9 && v.iter().any(|p| p[1] > 1.5)
+            })
+            .count();
+        assert_eq!(
+            inner_walls, 0,
+            "seed {first}: walls between columns of the water"
+        );
     }
 }
