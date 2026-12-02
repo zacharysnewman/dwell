@@ -121,7 +121,7 @@ pub fn corner_height(columns: [f32; 4], join_m: f32) -> f32 {
 }
 
 /// [`corner_height`] meeting the ground: where a dry column round the corner has its ground
-/// (`grounds`, face-local metres; [`column_floor`] of a dry texel, 0: none known) below the water there, the
+/// (`grounds`, face-local metres; [`column_floor`] of a dry texel; the chunk's floor, 0, where nothing in it is solid) below the water there, the
 /// corner is that ground (the highest such), so the water's edge slopes down to meet lower dry
 /// ground (owner, 2026-12-01: "Slope down to the ground"); a higher bank leaves it level.
 pub fn corner_height_grounded(columns: [f32; 4], grounds: [f32; 4], join_m: f32) -> f32 {
@@ -135,7 +135,7 @@ pub fn corner_height_grounded(columns: [f32; 4], grounds: [f32; 4], join_m: f32)
         .filter(|v| wet(*v))
         .fold(DRY, f32::max);
     let low = (0..4)
-        .filter(|&k| !wet(columns[k]) && grounds[k] > 0.0 && grounds[k] < top)
+        .filter(|&k| !wet(columns[k]) && grounds[k] < top)
         .map(|k| grounds[k])
         .fold(f32::MIN, f32::max);
     if low > f32::MIN { low } else { h }

@@ -320,6 +320,17 @@ Built 2026-12-01 in both (`smooth_surface`'s corners; the heightfield's tile car
 field, `corner_height_grounded` and the shader's `hf_corner`). Left: columns whose ground lies in the chunk below (most
 of a flood's front falling off the dam, the heightfield's pale panels at the bank) still wall; holes at the flood's
 edge; the heightfield's sky lines; its cost; the seams.
+Owner (2026-12-01): "GO ahead, please don't wait for my approval. Continue until it's done."
+Done 2026-12-01: (1) a column with nothing solid in its chunk takes the chunk's floor as its ground, so a flood's
+front falling into the chunk below slopes too: the heightfield's pale panels gone. (3) The sky lines were the valley
+wall's top columns' skirts: gone with them. (5) Seams: a changed chunk's tile and its neighbours' are rewritten from the
+water as it is in the same pass, even with a re-mesh in flight (a re-mesh's tile was its job's older snapshot: whole
+chunk squares out of step); top-down, no chunk squares (test
+`a_tile_is_rewritten_at_its_waters_change_while_its_re_mesh_is_in_flight`). (4) Cost, `npm run bench -- --compare
+water-flood water-river --configs heightfield` (M1, against the smooth meshed water): river `gpu.near.water` 3.52 →
+3.49 ms, `frame.cpu` p95 8.0 → 2.9 ms; flood `gpu.near.water` 2.07 → 2.50 ms, `gpu.frame` 7.89 → 8.18 ms, chunk uploads
+1999 → 1746 (−13 %). (2) Holes: fewer; thin tan shorelines where the water now slopes to slightly higher sand, and a
+patch at a far bank, left. The heightfield stays off until the owner says.
 
 ## Cherry-picked next (owner, 2026-11-26)
 

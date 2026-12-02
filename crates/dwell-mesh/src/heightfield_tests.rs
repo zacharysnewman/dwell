@@ -285,9 +285,10 @@ fn skirts(levels: &[f32], floors: &[f32]) -> Vec<Vec<[f32; 3]>> {
 
 // both-faces: the same face-local fixture as either face's chunk gives the same tile and skirts.
 #[test]
-fn a_lone_column_draws_four_skirts_down_to_its_floor_on_both_faces() {
-    // One water cell at (5, 3, 7) on stone, open air around: a skirt on each side from its
-    // surface (1.5 m + its top) down to its floor (row 3, 1.5 m).
+fn a_lone_column_on_a_pillar_slopes_down_to_the_chunks_floor_on_both_faces() {
+    // One water cell at (5, 3, 7) on a stone pillar, open air round it down through the chunk:
+    // its ground beside is under the chunk, so its corners meet the chunk's floor (owner,
+    // 2026-12-01: "Slope down to the ground"); its skirts, from those corners down, draw nothing.
     let local = voxels(&[(5, 3, 7, water()), (5, 2, 7, stone())]);
     for mirror in [false, true] {
         let cells = if mirror {
@@ -296,18 +297,18 @@ fn a_lone_column_draws_four_skirts_down_to_its_floor_on_both_faces() {
             local.clone()
         };
         let tile = water_tile(&cells, &[], mirror).expect("a tile");
-        let quads = skirts(&tile.levels, &floors(&tile));
-        assert_eq!(quads.len(), 4, "mirror {mirror}");
-        let top = level(&tile.levels, 5, 7);
-        let floor = 3.0 * CELL_H as f32;
-        for q in &quads {
-            let ys: Vec<f32> = q.iter().map(|p| p[1]).collect();
-            assert!(ys.iter().all(|y| *y == top || *y == floor), "{ys:?}");
-            assert_eq!(ys.iter().filter(|y| **y == top).count(), 3);
-            // Vertical: two corners, each spanning floor to top, on the column's edge.
-            for p in q {
-                assert!((5.0..=6.0).contains(&p[0]) && (7.0..=8.0).contains(&p[2]));
-            }
+        let fl = floors(&tile);
+        let corners: Vec<[f32; 3]> = (0..COLUMNS * COLUMNS * COLUMN_VERTICES)
+            .filter_map(|v| grid_vertex_grounded(&tile.levels, &fl, 1000.0, v, mirror))
+            .collect();
+        assert_eq!(
+            corners.len(),
+            COLUMN_VERTICES,
+            "one column, mirror {mirror}"
+        );
+        assert!(corners.iter().all(|p| p[1].abs() < 1e-6), "{corners:?}");
+        for q in skirts(&tile.levels, &fl) {
+            assert!(q.iter().all(|p| p[1].abs() < 1e-6), "no skirt shows: {q:?}");
         }
         // The chunk mesh leaves those sides to the skirts: only the bottom-less column's
         // faces it still owns are none (stone under it hides its bottom).

@@ -1,0 +1,1 @@
+{"changes": ["Water falling into lower ground slopes down to it instead of standing as a wall.", "Groundwork for the smooth GPU water surface (still off): its tiles stay in step at chunk edges."]}

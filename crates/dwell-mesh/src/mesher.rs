@@ -3910,12 +3910,18 @@ fn smooth_surface(b: &mut Builder, cells: &Cells<'_>, runs: &[Option<WaterRun>])
     let level = |x: i32, z: i32| run(x, z).map(|r| f64::from(r.level) / CELL_H);
     // A dry column's ground (the top of its highest solid cell in the padded block; its floor
     // under nothing solid): where it lies below the water round a corner, the surface meets it.
+    // Nothing solid in the chunk: its ground is under it, the edge slopes to the chunk's floor.
     let ground = |x: i32, z: i32| -> Option<f64> {
-        (0..N).rev().find_map(|y| {
-            let k = cells.kind(x, y, z);
-            (!k.liquid && (k.occludes || k.shape != Shape::Empty || k.flooded))
-                .then(|| f64::from(y + 1))
-        })
+        Some(
+            (0..N)
+                .rev()
+                .find_map(|y| {
+                    let k = cells.kind(x, y, z);
+                    (!k.liquid && (k.occludes || k.shape != Shape::Empty || k.flooded))
+                        .then(|| f64::from(y + 1))
+                })
+                .unwrap_or(0.0),
+        )
     };
     // the corner between columns (i − 1, j − 1) .. (i, j): where a dry column's ground lies under
     // the water there, that ground (the edge slopes down to meet it; owner, 2026-12-01: "Slope
@@ -4047,8 +4053,8 @@ pub(crate) fn water_levels_with(
     let at_cell = |x: i32, y: i32, z: i32| padded.get(padded_index(x, y, z)).copied().unwrap_or(0);
     for (at, run) in water_runs(kinds, padded).into_iter().enumerate() {
         let Some(run) = run else {
-            // A dry column's ground (the top of its highest solid cell; 0: none in the chunk, not
-            // used) rides as its floor: where it lies under the water round a corner, the surface meets
+            // A dry column's ground (the top of its highest solid cell; 0, the chunk's floor, with
+            // nothing solid in the chunk: its ground is under it) rides as its floor: where it lies under the water round a corner, the surface meets
             // it (owner, 2026-12-01: "Slope down to the ground").
             let (x, z) = ((at % PAD) as i32 - 1, (at / PAD) as i32 - 1);
             let ground = (0..N)
