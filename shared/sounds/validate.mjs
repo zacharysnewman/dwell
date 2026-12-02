@@ -522,6 +522,7 @@ function validateAmbient(a) {
   const r = a.rush;
   keysIn("ambient.rush", r, [
     "$comment",
+    "on",
     "radiusM",
     "strideColumns",
     "minSpeedMs",
@@ -531,6 +532,7 @@ function validateAmbient(a) {
     "panM",
     "burst",
   ]);
+  if (r.on !== undefined && typeof r.on !== "boolean") fail("ambient.rush.on", "must be true or false");
   number("ambient.rush.radiusM", r.radiusM, 8, 256);
   number("ambient.rush.strideColumns", r.strideColumns, 1, 16, { integer: true });
   number("ambient.rush.minSpeedMs", r.minSpeedMs, 0.01, 10);

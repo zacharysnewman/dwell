@@ -99,6 +99,8 @@ rs.push(`    pub const FALLS_MAX: usize = ${am.falls.max};`);
 rs.push(`    pub const FALLS_FULL_M3S: f64 = ${rf(am.falls.fullM3s)};`);
 rs.push("    /// The grid's moving water heard (shared/sounds `ambient.rush`, what each means in its");
 rs.push("    /// `$comment`; BUGS.md #176).");
+rs.push("    /// The rushing loop and the flood's burst are heard at all (`ambient.rush.on`, default true).");
+rs.push(`    pub const RUSH_ON: bool = ${am.rush.on ?? true};`);
 rs.push(`    pub const RUSH_RADIUS_M: f64 = ${rf(am.rush.radiusM)};`);
 rs.push(`    pub const RUSH_STRIDE: i32 = ${am.rush.strideColumns};`);
 rs.push(`    pub const RUSH_MIN_SPEED_MS: f64 = ${rf(am.rush.minSpeedMs)};`);

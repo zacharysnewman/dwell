@@ -172,6 +172,8 @@ pub struct RushSounds {
     history: VecDeque<Hearing>,
     t: f64,
     burst_at: Option<f64>,
+    /// Heard at all (`ambient::RUSH_ON`, the data's).
+    on: bool,
 }
 
 impl Default for RushSounds {
@@ -186,6 +188,7 @@ impl Default for RushSounds {
             history: VecDeque::new(),
             t: 0.0,
             burst_at: None,
+            on: ambient::RUSH_ON,
         }
     }
 }
@@ -193,6 +196,15 @@ impl Default for RushSounds {
 impl RushSounds {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Heard whatever the data says (the engine's tests).
+    #[cfg(test)]
+    fn heard() -> Self {
+        Self {
+            on: true,
+            ..Self::default()
+        }
     }
 
     /// The weighted flux the water starting to move adds now: the flux of each chunk over what it
@@ -233,6 +245,14 @@ impl RushSounds {
         dt: f64,
         out: &mut Vec<SoundEvent>,
     ) {
+        // Off (`ambient.rush.on`; owner, 2026-12-02: "get rid of the water roar sound for now ...
+        // It's really loud and abrasive"): no loop, no burst.
+        if !self.on {
+            if self.playing() {
+                self.finish(out);
+            }
+            return;
+        }
         self.t += dt;
         let lvl = heard.level();
         let at = heard.from.map(|p| placed(listener, p, down));
@@ -403,6 +423,29 @@ mod tests {
     );
 
     both_faces!(
+        /// Owner, 2026-12-02: "Let's get rid of the water roar sound for now ... It's really loud
+        /// and abrasive": with the data's `ambient.rush.on` false, moving water starting all at once
+        /// plays neither the rushing loop nor the flood's burst. Red before: both played.
+        fn the_rush_is_silent_while_the_data_turns_it_off(f: FaceFrame) {
+            let mut rush = RushSounds::new();
+            assert!(!rush.on, "off in shared/sounds/dwell.json");
+            let still = channel(f, 128, 16, 8, [0.0, 0.0]);
+            let moving = channel(f, 128, 16, 8, [3.0, 0.0]);
+            let eye = over(f, 64.0, 40.0, -40.0);
+            let down = f.vector([0.0, -1.0, 0.0]);
+            let mut out = Vec::new();
+            for _ in 0..12 {
+                rush.update(eye, down, &hear(&still, eye, &[]), 0.25, &mut out);
+            }
+            for _ in 0..40 {
+                rush.update(eye, down, &hear(&moving, eye, &[]), 0.25, &mut out);
+            }
+            assert!(out.is_empty(), "{out:?}");
+            assert!(!rush.playing());
+        }
+    );
+
+    both_faces!(
         /// The loop starts with the flow, placed toward it, and the burst sounds once when the
         /// water starts to move all at once — not while it keeps moving, and not for still water.
         fn the_loop_follows_the_flow_and_the_burst_marks_its_onset(f: FaceFrame) {
@@ -410,7 +453,7 @@ mod tests {
             let moving = channel(f, 128, 16, 8, [3.0, 0.0]);
             let eye = over(f, 64.0, 40.0, -40.0);
             let down = f.vector([0.0, -1.0, 0.0]);
-            let mut rush = RushSounds::new();
+            let mut rush = RushSounds::heard();
             let mut out = Vec::new();
             for _ in 0..12 {
                 rush.update(eye, down, &hear(&still, eye, &[]), 0.25, &mut out);
@@ -458,7 +501,7 @@ mod tests {
             let moving = channel(f, 128, 16, 8, [3.0, 0.0]);
             let still = channel(f, 128, 16, 8, [0.0, 0.0]);
             let down = f.vector([0.0, -1.0, 0.0]);
-            let mut rush = RushSounds::new();
+            let mut rush = RushSounds::heard();
             let mut out = Vec::new();
             let far = over(f, 3000.0, 4.0, 3000.0);
             let eye = over(f, 64.0, 4.0, -10.0);
@@ -498,7 +541,7 @@ mod tests {
         fn walking_up_to_running_water_is_no_burst(f: FaceFrame) {
             let w = channel(f, 128, 16, 8, [3.0, 0.0]);
             let down = f.vector([0.0, -1.0, 0.0]);
-            let mut rush = RushSounds::new();
+            let mut rush = RushSounds::heard();
             let mut out = Vec::new();
             for i in 0..80 {
                 let eye = over(f, 64.0, 4.0, -140.0 + f64::from(i) * 1.6);

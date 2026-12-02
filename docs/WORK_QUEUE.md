@@ -445,6 +445,16 @@ went in one frame, its top 2 refused. The tools now send 2 a batch, a batch ever
 GPU p95 ablation (dam flood; that run overlapped a test build, to repeat alone): with the water's costly shading off
 (`?waterdbg=refraction,ssr,caustics,clouds,sky`, configs `cheapwater`, `heightfield-cheapwater`) `gpu.near.water` p95 is
 15.0 meshed vs 23.4 height grid (full shading ~21 vs 35.6): the shading is part of the gap, ~8 ms is not.
+Owner (2026-12-02): "An interesting question. Is water movement framerate independent? I just had a weird issue I can't
+reproduce where water moved 2-4x faster than normal, which seemed like maybe I had some uncapped framerate for a second
+which simulated water at a much higher speed. All theory though." Answered: not the frame rate; the water's catch-up —
+a water tick not run in time is owed and run as fast as the worker can, up to `maxOwedS` (360 s) in shared/fluids/flow.json,
+so after a stall the water runs ahead of real time until caught up.
+Owner (2026-12-02): "Let's get rid of the water roar sound for now, what ever that is. It's really loud and abrasive. What
+water sound FX do we have currently?" Built: `ambient.rush.on: false` in shared/sounds/dwell.json silences the rushing loop
+(the grid's moving water heard out to 160 m) and the flood's burst; the waterfalls' own loop, the river/sea beds, and the
+splash, step, swim and place sounds stay.
+**Owner should see:** no roar near moving water or a dam break; the waterfalls and splashes still heard.
 **Owner should see:** the measurements; then the height grid drawing all water but the falls with no seams on the
 map (side and stacked near 0, falls' joins counted); then both in game to compare.
 

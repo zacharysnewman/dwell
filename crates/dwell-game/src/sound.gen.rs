@@ -288,6 +288,8 @@ pub mod ambient {
     pub const FALLS_FULL_M3S: f64 = 2.0;
     /// The grid's moving water heard (shared/sounds `ambient.rush`, what each means in its
     /// `$comment`; BUGS.md #176).
+    /// The rushing loop and the flood's burst are heard at all (`ambient.rush.on`, default true).
+    pub const RUSH_ON: bool = false;
     pub const RUSH_RADIUS_M: f64 = 160.0;
     pub const RUSH_STRIDE: i32 = 4;
     pub const RUSH_MIN_SPEED_MS: f64 = 0.15;
