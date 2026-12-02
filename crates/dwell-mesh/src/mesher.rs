@@ -2961,8 +2961,13 @@ pub(crate) fn mesh_chunk_full(
         });
         m
     };
+    // The tile from the padded chunk alone: what lies past it is read from the stacked chunks'
+    // tiles as they are when drawn (`heightfield::resolve_stacked`), not this job's snapshot.
     let water = (!flags.water_tops)
-        .then(|| crate::heightfield::tile_with(kinds, &inner, &outside, light, mirror))
+        .then(|| {
+            let outside = outside_columns(kinds, &inner, mirror);
+            crate::heightfield::tile_with(kinds, &inner, &outside, light, mirror)
+        })
         .flatten();
     let mut opaque = to_metres(m.opaque);
     group_by_facing(&mut opaque);
@@ -3946,7 +3951,7 @@ fn smooth_surface(
     let ground = |x: i32, z: i32| -> Option<f64> {
         match beyond(x, z) {
             Outside::Ground(g) => return Some(f64::from(g) / CELL_H),
-            Outside::Unknown => return None,
+            Outside::Unknown | Outside::Stacked(_) => return None,
             _ => {}
         }
         Some(
@@ -4109,6 +4114,13 @@ pub(crate) fn water_levels_with(
                     lights[at] = crate::heightfield::pack_column([1.0, 0.0], UNKNOWN_GROUND_CELL);
                     continue;
                 }
+                Some(Outside::Stacked(look)) => {
+                    // marked for the stacked chunk's tile (`heightfield::resolve_stacked`)
+                    let (level, floor) = crate::heightfield::stacked_marker(*look);
+                    out[at] = level;
+                    lights[at] = crate::heightfield::pack_column([1.0, 0.0], floor);
+                    continue;
+                }
                 _ => {}
             }
             // A dry column's ground (the top of its highest solid cell; 0, the chunk's floor, with
@@ -4203,6 +4215,21 @@ pub(crate) enum Outside {
     /// Its water runs on past what the block holds: neither dry ground nor a known level (the
     /// corners leave it out).
     Unknown,
+    /// Past what the block holds, the stacked chunk's tile knows it (owner, 2026-12-02: "Read
+    /// neighbour's tile"): a tile marks it and [`crate::heightfield::resolve_stacked`] reads it
+    /// there; a mesh takes it as [`Outside::Unknown`].
+    Stacked(Toward),
+}
+
+/// Where a tile's column looks in a stacked chunk's tile ([`Outside::Stacked`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Toward {
+    /// Its water runs on over the chunk's top: its surface is the chunk above's.
+    WaterUp,
+    /// Its ground runs on over the chunk's top: its top is the chunk above's.
+    GroundUp,
+    /// Open through the chunk: its water or ground is the chunk below's.
+    Down,
 }
 
 /// Each padded column's ([`PAD`]², x fastest) [`Outside`] from `block`, the chunk's padded block
@@ -4232,7 +4259,23 @@ pub(crate) fn outside_columns(kinds: &Kinds, block: &[u16], mirror: bool) -> Vec
                 // its water runs on over the chunk: its surface, if the block reaches it
                 out[at] = (N..N + reach - 1)
                     .find(|&r| !same_fluid(&top, &kind(x, r + 1, z)))
-                    .map_or(Outside::Unknown, |r| {
+                    .map_or(Outside::Stacked(Toward::WaterUp), |r| {
+                        let k = kind(x, r, z);
+                        let over = kind(x, r + 1, z);
+                        if over.flooded || over.occludes {
+                            Outside::Unknown
+                        } else {
+                            Outside::Level((fluid_top(r, &k.style, k.fill) * CELL_H) as f32)
+                        }
+                    });
+            } else if solid(&top) && kind(x, N, z).liquid {
+                // ground to the chunk's top, water on it over the chunk: its surface, if the
+                // block reaches it (the chunk over it sees the column wet; this one took it for
+                // dry ground at its top, the seam check's last stacked slots, 2026-12-02)
+                let w = kind(x, N, z);
+                out[at] = (N..N + reach - 1)
+                    .find(|&r| !same_fluid(&w, &kind(x, r + 1, z)))
+                    .map_or(Outside::Stacked(Toward::WaterUp), |r| {
                         let k = kind(x, r, z);
                         let over = kind(x, r + 1, z);
                         if over.flooded || over.occludes {
@@ -4244,7 +4287,7 @@ pub(crate) fn outside_columns(kinds: &Kinds, block: &[u16], mirror: bool) -> Vec
             } else if solid(&top) && solid(&kind(x, N, z)) {
                 // its ground runs on over the chunk: its top, if the block reaches it
                 out[at] = (N + 1..N + reach).find(|&r| !solid(&kind(x, r, z))).map_or(
-                    Outside::Unknown,
+                    Outside::Stacked(Toward::GroundUp),
                     |r| {
                         let k = kind(x, r, z);
                         if k.liquid {
@@ -4265,7 +4308,7 @@ pub(crate) fn outside_columns(kinds: &Kinds, block: &[u16], mirror: bool) -> Vec
                 out[at] = (1..=reach)
                     .map(|d| (-d, kind(x, -d, z)))
                     .find(|(_, k)| k.liquid || solid(k))
-                    .map_or(Outside::Unknown, |(r, k)| {
+                    .map_or(Outside::Stacked(Toward::Down), |(r, k)| {
                         if k.liquid {
                             Outside::Level((fluid_top(r, &k.style, k.fill) * CELL_H) as f32)
                         } else {

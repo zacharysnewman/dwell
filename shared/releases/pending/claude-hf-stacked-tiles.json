@@ -1,0 +1,5 @@
+{
+  "changes": [
+    "Experimental height-grid water: no more gaps where a water surface crosses from one stacked chunk into the next, however far apart."
+  ]
+}

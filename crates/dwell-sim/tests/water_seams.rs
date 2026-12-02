@@ -57,6 +57,10 @@ fn water_seams_in_a_scene() {
         ..dwell_mesh::ChunkFlags::default()
     };
     let (mut tiles, mut meshed): (Vec<ChunkSurface>, Vec<ChunkSurface>) = (vec![], vec![]);
+    // Every chunk's raw tile first, then each resolved against its stacked neighbours' as the
+    // renderer draws them (`StackedTiles`).
+    let mut stacked = dwell_mesh::heightfield::StackedTiles::default();
+    let mut wet = Vec::new();
     for c in coords {
         let mut block = vec![0u16; SKY_VOLUME];
         for j in 0..ey {
@@ -70,14 +74,54 @@ fn water_seams_in_a_scene() {
         let Some(tile) = dwell_mesh::heightfield::water_tile(&block, &[], false) else {
             continue;
         };
+        let m = dwell_mesh::mesh_chunk_flags(&block, &[], false, [0; 3], &[], None, flags)
+            .expect("meshes");
+        meshed.push(meshed_surface(c, false, &m, shown_columns(Some(&tile))));
+        stacked.set(c, Some(tile));
+        wet.push(c);
+    }
+    // DWELL_PROBE="x,z,cy1,cy2;…": the four columns round world corner (x, z), raw and resolved
+    // (level / floor, m) in each of the two chunks cy1 and cy2 (docs/DEV_TOOLS.md "Water seams").
+    if let Ok(probe) = std::env::var("DWELL_PROBE") {
+        for spot in probe.split(';') {
+            let v: Vec<i32> = spot.split(',').map(|t| t.parse().unwrap()).collect();
+            let (x, z) = (v[0], v[1]);
+            for cy in [v[2], v[3]] {
+                let c = [x.div_euclid(32), cy, z.div_euclid(32)];
+                let (lx, lz) = (x.rem_euclid(32), z.rem_euclid(32));
+                println!("chunk {c:?} corner local ({lx},{lz})");
+                let raw = stacked.raw(c);
+                let res = stacked.resolved(c);
+                for (dz, dx) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
+                    let at = (lx + dx) as usize + 34 * (lz + dz) as usize;
+                    let show = |t: Option<&dwell_mesh::heightfield::WaterTile>| {
+                        t.map(|t| {
+                            format!(
+                                "{:.2}/{:.1}",
+                                t.levels[at],
+                                dwell_mesh::heightfield::column_floor(t.lights[at])
+                            )
+                        })
+                        .unwrap_or("-".into())
+                    };
+                    println!(
+                        "  col ({},{}): raw {} resolved {}",
+                        lx + dx - 1,
+                        lz + dz - 1,
+                        show(raw),
+                        show(res.as_ref())
+                    );
+                }
+            }
+        }
+    }
+    for c in wet {
+        let tile = stacked.resolved(c).expect("a tile");
         tiles.push(tile_surface(
             c,
             &tile,
             dwell_look::water_tiers::HEIGHTFIELD.join_m as f32,
         ));
-        let m = dwell_mesh::mesh_chunk_flags(&block, &[], false, [0; 3], &[], None, flags)
-            .expect("meshes");
-        meshed.push(meshed_surface(c, false, &m, shown_columns(Some(&tile))));
     }
     let (t, m) = (compare(&tiles, 0.0), compare(&meshed, 0.0));
     let line = |what: &str, r: &dwell_mesh::water_seams::Report| {

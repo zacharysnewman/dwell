@@ -416,8 +416,7 @@ impl<S: Scene> TerrainView<ChunkMeshes> for View<S> {
             return false;
         }
         let tile = dwell_mesh::heightfield::water_tile(padded, light, mirror);
-        crate::water_seams::record_tile(coord.to_array(), tile.as_ref());
-        scene.set_water_tile(coord, tile.as_ref());
+        scene.set_water_tile(coord, tile.as_ref()); // recorded resolved (render/heightfield.rs)
         true
     }
     fn draws_tiles(&self) -> bool {
@@ -2223,14 +2222,30 @@ impl<S: Scene> Game<S> {
         use dwell_mesh::water_seams::compare;
         let drawn = crate::water_seams::drawn();
         let world = self.world();
-        let rebuilt: Vec<_> = drawn
+        let blocks: Vec<_> = drawn
             .iter()
-            .filter_map(|(how, s)| {
+            .map(|(how, s)| {
                 let block =
                     world.padded_box(ChunkCoord::from_array(s.coord), dwell_world::SKY_APRON);
-                crate::water_seams::rebuilt(s.coord, *how, &block)
+                (*how, s.coord, block)
             })
             .collect();
+        // the chunks stacked over and under the tiled ones, whose tiles theirs read (drawing
+        // nothing themselves: whole water, say)
+        let mut stack: Vec<([i32; 3], Vec<u16>)> = Vec::new();
+        for (how, c, _) in &blocks {
+            if *how != crate::water_seams::Drawn::Tile {
+                continue;
+            }
+            let f = dwell_world::FaceFrame::at_chunk_y(c[1]);
+            for d in (1..=dwell_mesh::heightfield::MAX_HOPS as i32).flat_map(|d| [d, -d]) {
+                let s = [c[0], f.chunk_y(f.chunk_y(c[1]) + d), c[2]];
+                if blocks.iter().all(|b| b.1 != s) && stack.iter().all(|b| b.0 != s) {
+                    stack.push((s, world.padded_box(ChunkCoord::from_array(s), [1, 1, 1])));
+                }
+            }
+        }
+        let rebuilt = crate::water_seams::rebuilt(&blocks, &stack);
         let surfaces: Vec<_> = drawn.into_iter().map(|(_, s)| s).collect();
         // two chunks drawn more than two frames apart were drawn from different moments
         let d = compare(&surfaces, 34.0);

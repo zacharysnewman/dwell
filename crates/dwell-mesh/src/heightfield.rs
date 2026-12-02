@@ -77,10 +77,172 @@ pub fn water_tile(block: &[u16], light: &[u8], mirror: bool) -> Option<WaterTile
     tile_with(
         kinds,
         &inner,
-        &outside_columns(kinds, block, mirror),
+        &outside_columns(kinds, &inner, mirror),
         light,
         mirror,
     )
+}
+
+/// A level marking a column whose water runs on over the chunk's top ([`resolve_stacked`] reads
+/// its surface in the chunk above's tile); dry to the shader if left.
+pub const LOOK_UP: f32 = -2.0e4;
+/// A level marking a column open through the chunk ([`resolve_stacked`] reads its water or ground
+/// in the chunk below's tile); dry to the shader if left.
+pub const LOOK_DOWN: f32 = -3.0e4;
+/// A floor row marking a dry column whose ground runs on over the chunk's top
+/// ([`resolve_stacked`] reads its top in the chunk above's tile).
+pub const GROUND_UP_CELL: i32 = 8192;
+
+/// The chunks' raw tiles (as [`water_tile`] and the mesh jobs make them), kept so each tile is
+/// drawn resolved against its face-local stacked neighbours' as they are now
+/// ([`resolve_stacked`]). The renderer's bookkeeping, kept here to be tested without a GPU.
+#[derive(Default)]
+pub struct StackedTiles {
+    raw: std::collections::HashMap<[i32; 3], WaterTile>,
+}
+
+impl StackedTiles {
+    /// The chunk face-locally `d` chunks over `coord` (world chunk coordinates).
+    fn stacked(coord: [i32; 3], d: i32) -> [i32; 3] {
+        let f = dwell_world::FaceFrame::at_chunk_y(coord[1]);
+        [coord[0], f.chunk_y(f.chunk_y(coord[1]) + d), coord[2]]
+    }
+
+    /// The tiles stacked over (`dir` 1) or under (−1) `coord`, nearest first, up to the first
+    /// chunk with none ([`MAX_HOPS`] at most).
+    fn chain(&self, coord: [i32; 3], dir: i32) -> Vec<[i32; 3]> {
+        (1..=MAX_HOPS as i32)
+            .map(|d| Self::stacked(coord, d * dir))
+            .take_while(|c| self.raw.contains_key(c))
+            .collect()
+    }
+
+    /// Chunk `coord`'s raw tile set (none: dropped): the tiles to draw now, resolved, for it and
+    /// for the stacked chunks over and under it that read its columns (each chain of tiles
+    /// within [`MAX_HOPS`]); none for a chunk whose tile is gone.
+    pub fn set(
+        &mut self,
+        coord: [i32; 3],
+        tile: Option<WaterTile>,
+    ) -> Vec<([i32; 3], Option<WaterTile>)> {
+        let mut out = Vec::with_capacity(3);
+        match tile {
+            Some(t) => {
+                self.raw.insert(coord, t);
+                out.push((coord, self.resolved(coord)));
+            }
+            None => {
+                if self.raw.remove(&coord).is_some() {
+                    out.push((coord, None));
+                }
+            }
+        }
+        for dir in [1, -1] {
+            for c in self.chain(coord, dir) {
+                out.push((c, self.resolved(c)));
+            }
+        }
+        out
+    }
+
+    /// Chunk `coord`'s tile resolved against its stacked neighbours' raw tiles, if it has one.
+    pub fn resolved(&self, coord: [i32; 3]) -> Option<WaterTile> {
+        let raw = self.raw.get(&coord)?;
+        let tiles = |dir| -> Vec<&WaterTile> {
+            self.chain(coord, dir)
+                .iter()
+                .map(|c| &self.raw[c])
+                .collect()
+        };
+        Some(resolve_stacked(raw, &tiles(1), &tiles(-1)))
+    }
+
+    /// Chunk `coord`'s raw tile, as set (the seam check's column probe).
+    pub fn raw(&self, coord: [i32; 3]) -> Option<&WaterTile> {
+        self.raw.get(&coord)
+    }
+
+    /// Forgets every tile.
+    pub fn clear(&mut self) {
+        self.raw.clear();
+    }
+}
+
+/// A marked column's level and floor row in a tile (`water_levels_with`).
+pub(crate) fn stacked_marker(toward: crate::mesher::Toward) -> (f32, i32) {
+    use crate::mesher::{Toward, UNKNOWN_GROUND_CELL};
+    match toward {
+        Toward::WaterUp => (LOOK_UP, UNKNOWN_GROUND_CELL),
+        Toward::Down => (LOOK_DOWN, UNKNOWN_GROUND_CELL),
+        Toward::GroundUp => (DRY, GROUND_UP_CELL),
+    }
+}
+
+/// How many stacked chunks a marked column reads through at most ([`resolve_stacked`]): 64 m.
+pub const MAX_HOPS: usize = 4;
+
+/// Tile `raw` (as [`water_tile`] makes it, from the padded chunk) with its marked columns read
+/// from the face-local stacked chunks' raw tiles, `ups` (the chunk over it first) and `downs`
+/// (the chunk under it first), each list ending at the first chunk with no tile — the owner's
+/// "Read neighbour's tile" (2026-12-02): the corners at a chunk's top and floor are made from the
+/// same levels in both chunks at the moment they are drawn. A column marked again in the next
+/// chunk (water deeper than a chunk) reads on, up to [`MAX_HOPS`]; one that ends unknown (no tile
+/// there, or covered water) stays unknown. The tile the renderer uploads and the shader reads.
+pub fn resolve_stacked(raw: &WaterTile, ups: &[&WaterTile], downs: &[&WaterTile]) -> WaterTile {
+    use crate::mesher::{N, UNKNOWN_GROUND_CELL};
+    let mut out = raw.clone();
+    let floor_cell = |packed: f32| (packed / LIGHT_SPAN).floor() as i32;
+    let unknown = |packed: f32| column_light(packed) + LIGHT_SPAN * UNKNOWN_GROUND_CELL as f32;
+    let with_floor = |packed: f32, cell: i32| column_light(packed) + LIGHT_SPAN * cell as f32;
+    // a real ground row in a raw tile (a dry column, not a marker, not unknown)
+    let real_ground = |t: &WaterTile, at: usize| {
+        t.levels[at] == DRY && floor_cell(t.lights[at]) < UNKNOWN_GROUND_CELL
+    };
+    for at in 0..raw.levels.len() {
+        let (h, packed) = (raw.levels[at], raw.lights[at]);
+        let up_marked = h == LOOK_UP || (h == DRY && floor_cell(packed) == GROUND_UP_CELL);
+        if !up_marked && h != LOOK_DOWN {
+            continue;
+        }
+        out.levels[at] = DRY;
+        out.lights[at] = unknown(packed);
+        if up_marked {
+            // its water or ground runs on up: the first chunk over it that holds its top
+            for (k, t) in ups.iter().take(MAX_HOPS).enumerate() {
+                let rise = (k + 1) as f32 * CHUNK_M;
+                let (th, tp) = (t.levels[at], t.lights[at]);
+                if wet(th) {
+                    out.levels[at] = th + rise;
+                    break;
+                }
+                if th == LOOK_UP || (th == DRY && floor_cell(tp) == GROUND_UP_CELL) {
+                    continue;
+                }
+                if h != LOOK_UP && real_ground(t, at) {
+                    out.lights[at] = with_floor(packed, floor_cell(tp) + N * (k as i32 + 1));
+                }
+                break;
+            }
+        } else {
+            // open through the chunk: the first chunk under it that holds its water or ground
+            for (k, t) in downs.iter().take(MAX_HOPS).enumerate() {
+                let drop = (k + 1) as f32 * CHUNK_M;
+                let (th, tp) = (t.levels[at], t.lights[at]);
+                if wet(th) {
+                    out.levels[at] = th - drop;
+                    break;
+                }
+                if th == LOOK_DOWN {
+                    continue;
+                }
+                if real_ground(t, at) {
+                    out.lights[at] = with_floor(packed, floor_cell(tp) - N * (k as i32 + 1));
+                }
+                break;
+            }
+        }
+    }
+    out
 }
 
 /// Chunk `padded`'s tile over `kinds`; none where no column inside the chunk is wet.
@@ -92,7 +254,12 @@ pub(crate) fn tile_with(
     mirror: bool,
 ) -> Option<WaterTile> {
     let (levels, lights, fluid) = water_levels_with(kinds, padded, outside, light, mirror);
-    (fluid != crate::NO_FLUID).then_some(WaterTile {
+    // A chunk whose columns hold water but no surface it draws (water only in its padded ring,
+    // a neighbour's edge column; whole water, under a deep surface) keeps a tile too, drawing
+    // nothing ([`crate::NO_FLUID`]): the chunks under and over it read those columns there
+    // ([`resolve_stacked`]).
+    let holds_water = levels.iter().any(|&h| wet(h) || h == LOOK_UP);
+    (fluid != crate::NO_FLUID || holds_water).then_some(WaterTile {
         levels,
         lights,
         fluid,

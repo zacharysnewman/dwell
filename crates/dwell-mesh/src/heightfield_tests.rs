@@ -530,11 +530,17 @@ fn a_surface_crossing_a_chunks_top_meets_itself_in_both_chunks_on_both_faces() {
     let chunk_m = CHUNK_M;
     for mirror in [false, true] {
         let blocks = [0, 1].map(|k| sky_block(&world, k, mirror));
+        // each chunk's tile resolved against the other's (the renderer's `resolve_stacked`)
+        let raw = [0, 1].map(|k| water_tile(&blocks[k], &[], mirror).expect("a tile"));
+        let tiles = [
+            resolve_stacked(&raw[0], &[&raw[1]], &[]),
+            resolve_stacked(&raw[1], &[], &[&raw[0]]),
+        ];
         // the heightfield's corners at x = 10, z 4..=9, in the lower chunk's metres
         let grid: Vec<Vec<f32>> = (0..2)
             .map(|k| {
-                let tile = water_tile(&blocks[k], &[], mirror).expect("a tile");
-                let fl = floors(&tile);
+                let tile = &tiles[k];
+                let fl = floors(tile);
                 let mut hs: Vec<(usize, f32)> = (0..GRID_VERTICES)
                     .filter_map(|v| grid_vertex_grounded(&tile.levels, &fl, 1000.0, v, mirror))
                     .filter(|p| p[0] == 10.0 && (4.0..=9.0).contains(&p[2]))
@@ -584,6 +590,65 @@ fn a_surface_crossing_a_chunks_top_meets_itself_in_both_chunks_on_both_faces() {
             .collect();
         assert!(!meshed[0].is_empty() && !meshed[1].is_empty(), "{meshed:?}");
         assert_eq!(meshed[0], meshed[1], "meshed, mirror {mirror}");
+    }
+}
+
+// both-faces: the same face-local fixture as either face's chunks gives the same corners.
+#[test]
+fn a_step_past_the_old_reach_meets_itself_in_both_stacked_chunks_on_both_faces() {
+    // Owner, 2026-12-02 (step 3, "Read neighbour's tile"): the stacked slots left were steps over
+    // the 8 m the sky volume reached. Water to the lower chunk's top (row 31) for x < 10 and 20
+    // rows (10 m) higher, in the chunk above, for x >= 10: the corners at x = 10 must be the same
+    // drawn from either chunk. Red before (tiles from the sky volume): the lower chunk didn't
+    // know the upper surface and its corners stood at 16 m, the upper's at 21 m.
+    // And 40 rows (20 m) higher, two chunks up: the lower chunk reads through the middle one,
+    // whole water.
+    let water = water();
+    for (high, upper) in [(51, 1), (71, 2)] {
+        let world = move |x: i32, r: i32, z: i32| -> u16 {
+            if !(2..12).contains(&z) || r < 0 {
+                return 0;
+            }
+            let top = if x < 10 { 31 } else { high };
+            if r < 20 {
+                stone()
+            } else if r <= top {
+                water
+            } else {
+                0
+            }
+        };
+        for mirror in [false, true] {
+            let raw: Vec<WaterTile> = (0..=upper)
+                .map(|k| water_tile(&sky_block(&world, k, mirror), &[], mirror).unwrap())
+                .collect();
+            let refs: Vec<&WaterTile> = raw.iter().collect();
+            let tiles = [
+                resolve_stacked(&raw[0], &refs[1..], &[]),
+                resolve_stacked(&raw[upper as usize], &[], &{
+                    let mut d = refs[..upper as usize].to_vec();
+                    d.reverse();
+                    d
+                }),
+            ];
+            let corners: Vec<Vec<f32>> = (0..2)
+                .map(|k| {
+                    let fl = floors(&tiles[k]);
+                    let mut hs: Vec<(usize, f32)> = (0..GRID_VERTICES)
+                        .filter_map(|v| {
+                            grid_vertex_grounded(&tiles[k].levels, &fl, 1000.0, v, mirror)
+                        })
+                        .filter(|p| p[0] == 10.0 && (4.0..=9.0).contains(&p[2]))
+                        .map(|p| (p[2] as usize, p[1] + (k as i32 * upper) as f32 * CHUNK_M))
+                        .collect();
+                    hs.sort_by(|a, b| a.partial_cmp(b).unwrap());
+                    hs.dedup();
+                    hs.into_iter().map(|(_, h)| h).collect()
+                })
+                .collect();
+            assert_eq!(corners[0].len(), 6, "{high}, mirror {mirror}: {corners:?}");
+            assert_eq!(corners[0], corners[1], "{high}, mirror {mirror}");
+        }
     }
 }
 
@@ -659,16 +724,21 @@ fn the_seam_check_passes_matching_chunks_and_finds_a_stale_ones_slot() {
         let now = world(0);
         let stale = world(1);
         let block = |w: &dyn Fn(i32, i32, i32) -> u16, k: i32| sky_block(w, k, mirror);
+        // The lower tile resolved against the upper chunk's raw tile as it is now, the upper one
+        // drawn from `upper` (stale: the lower one not re-resolved since the upper one changed).
         let tiles = |upper: &dyn Fn(i32, i32, i32) -> u16| {
+            let lower = water_tile(&block(&now, 0), &[], mirror).unwrap();
+            let above_now = water_tile(&block(&now, 1), &[], mirror).unwrap();
+            let above = water_tile(&block(upper, 1), &[], mirror).unwrap();
             vec![
                 tile_surface(
                     [0, y(0), 0],
-                    &water_tile(&block(&now, 0), &[], mirror).unwrap(),
+                    &resolve_stacked(&lower, &[&above_now], &[]),
                     1000.0,
                 ),
                 tile_surface(
                     [0, y(1), 0],
-                    &water_tile(&block(upper, 1), &[], mirror).unwrap(),
+                    &resolve_stacked(&above, &[], &[&lower]),
                     1000.0,
                 ),
             ]
@@ -720,5 +790,121 @@ fn the_seam_check_passes_matching_chunks_and_finds_a_stale_ones_slot() {
                 slot.to_json()
             );
         }
+    }
+}
+
+dwell_world::both_faces!(
+    fn a_tile_is_redrawn_resolved_when_the_chunk_over_it_changes(f: FaceFrame) {
+        // Owner, 2026-12-02 (step 3): a tile reads its stacked neighbours' columns as they are
+        // when drawn, so the chunk under one whose water changed is redrawn with it, in the same
+        // call (no slot between them while one waits). The fixture of the step past the old reach,
+        // the upper chunk's water then a row lower.
+        let water = water();
+        let mirror = f.is_b();
+        let world = |top_hi: i32| {
+            move |x: i32, r: i32, z: i32| -> u16 {
+                if !(2..12).contains(&z) || r < 0 {
+                    return 0;
+                }
+                let top = if x < 10 { 31 } else { top_hi };
+                if r < 20 {
+                    stone()
+                } else if r <= top {
+                    water
+                } else {
+                    0
+                }
+            }
+        };
+        let tile = |w: &dyn Fn(i32, i32, i32) -> u16, k: i32| {
+            water_tile(&sky_block(w, k, mirror), &[], mirror).unwrap()
+        };
+        // face-local chunk rows 0 and 1, in world chunk coordinates
+        let at = |k: i32| [0, f.chunk_y(k), 0];
+        let mut stacked = StackedTiles::default();
+        stacked.set(at(0), Some(tile(&world(51), 0)));
+        let both = stacked.set(at(1), Some(tile(&world(51), 1)));
+        let coords: Vec<[i32; 3]> = both.iter().map(|(c, _)| *c).collect();
+        assert_eq!(
+            coords,
+            vec![at(1), at(0)],
+            "the lower redrawn with the upper"
+        );
+        let lower = |s: &StackedTiles| s.resolved(at(0)).unwrap().levels[11 + TILE * 5];
+        assert!(
+            (lower(&stacked) - (51.0 + 1.0) * 0.5).abs() < 0.1,
+            "{}",
+            lower(&stacked)
+        );
+        stacked.set(at(1), Some(tile(&world(50), 1)));
+        assert!(
+            (lower(&stacked) - (50.0 + 1.0) * 0.5).abs() < 0.1,
+            "{}",
+            lower(&stacked)
+        );
+        // the upper chunk's tile dropped: the lower one's column is unknown again
+        let gone = stacked.set(at(1), None);
+        assert_eq!(gone.len(), 2);
+        assert!(!wet(lower(&stacked)));
+    }
+);
+
+// both-faces: the same face-local fixture as either face's chunks gives the same corners.
+#[test]
+fn water_on_ground_ending_at_a_chunks_top_is_wet_in_the_chunk_under_it_on_both_faces() {
+    // The seam check's last stacked slots (2026-12-02): ground up to the lower chunk's top (row
+    // 31) with water on it in the chunk above (row 32, its surface 16.5 m) for x >= 10, beside
+    // water whose surface is in the lower chunk (rows 20–30, 15.5 m) for x < 10. The lower chunk
+    // took the column for dry ground at its top; the upper saw it wet. Red before: the corners at
+    // x = 10 stood at 15.5 m drawn from the lower chunk, 16.5 m from the upper.
+    let water = water();
+    let world = move |x: i32, r: i32, z: i32| -> u16 {
+        if !(2..12).contains(&z) || r < 0 {
+            return 0;
+        }
+        let (ground, top) = if x < 10 { (19, 30) } else { (31, 32) };
+        if r <= ground {
+            stone()
+        } else if r <= top {
+            water
+        } else {
+            0
+        }
+    };
+    for mirror in [false, true] {
+        let raw = [0, 1].map(|k| water_tile(&sky_block(&world, k, mirror), &[], mirror).unwrap());
+        let tiles = [
+            resolve_stacked(&raw[0], &[&raw[1]], &[]),
+            resolve_stacked(&raw[1], &[], &[&raw[0]]),
+        ];
+        let corners: Vec<Vec<f32>> = (0..2)
+            .map(|k| {
+                let fl = floors(&tiles[k]);
+                let mut hs: Vec<(usize, f32)> = (0..GRID_VERTICES)
+                    .filter_map(|v| grid_vertex_grounded(&tiles[k].levels, &fl, 0.2, v, mirror))
+                    .filter(|p| p[0] == 10.0 && (4.0..=9.0).contains(&p[2]))
+                    .map(|p| (p[2] as usize, p[1] + k as f32 * CHUNK_M))
+                    .collect();
+                hs.sort_by(|a, b| a.partial_cmp(b).unwrap());
+                hs.dedup();
+                hs.into_iter().map(|(_, h)| h).collect()
+            })
+            .collect();
+        assert_eq!(corners[1].len(), 6, "mirror {mirror}: {corners:?}");
+        // the lower chunk draws no column there (both surfaces are the upper's): where it
+        // draws a corner, it is the upper's
+        for (a, b) in corners[0].iter().zip(&corners[1]) {
+            assert!((a - b).abs() < 1e-4, "mirror {mirror}: {corners:?}");
+        }
+        let fl = floors(&tiles[0]);
+        let shared: Vec<f32> = (0..GRID_VERTICES)
+            .filter_map(|v| grid_vertex_grounded(&tiles[0].levels, &fl, 0.2, v, mirror))
+            .filter(|p| p[0] == 10.0)
+            .map(|p| p[1])
+            .collect();
+        assert!(
+            shared.iter().all(|&h| h > CHUNK_M - 1e-4),
+            "mirror {mirror}: {shared:?}"
+        );
     }
 }
