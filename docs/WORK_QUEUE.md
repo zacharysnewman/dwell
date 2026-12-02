@@ -302,6 +302,16 @@ Smooth meshed water built 2026-12-01 (`ChunkFlags::smooth_water`, `shared/look/w
 A close-up of a dam break shows the flood as a sloped surface. Left: long straight slits at chunk seams (each chunk's
 corners on its border come from its own snapshot of the neighbour, meshed at another moment). Test:
 `smooth_water_slopes_between_columns_and_is_closed` (closed from above, no walls between columns).
+Asked how to close the seams (re-mesh pairs together; a seam skirt; leave to the heightfield) → "Re-mesh pairs
+together". Built as #1167 (a water re-mesh started with its dirty neighbours', shown together), then rolled back
+(#1168): owner (2026-12-01): "That chunk seam fix didn't actually fix anything, I still see big seam chunks and it's
+theoretically more expensive right? You can roll it back if so. Go ahead and start on the height field grid next." The
+seams go to the GPU heightfield (tiles rewritten from levels with their neighbours'). Owner should see: the heightfield
+on, its bank strips, pit holes and seams fixed, its cost measured.
+Started 2026-12-01: forced on (`?heightfield=1`) in the dam break's close-up it showed its old faults (white skirts and
+streaks all over the flood, holes, lines in the sky); a joinM of 2 m made the flood one smooth surface. Asked the join
+(always slope; 2 m; 1 m) → "Always slope (match)": joinM 1000 (every wet column joins; skirts only toward dry ground).
+Left: the pale walls toward dry ground, a few holes at the flood's edge, thin lines in the sky, the cost, the seams.
 
 ## Cherry-picked next (owner, 2026-11-26)
 

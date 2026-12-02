@@ -32,7 +32,7 @@ const TIER = {
   heightfield: 'bool',
 };
 const HEIGHTFIELD = {
-  joinM: [0.01, 2],
+  joinM: [0.01, 1000],
 };
 const BAND = {
   reachM: [0.1, 100],
