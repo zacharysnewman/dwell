@@ -2966,7 +2966,8 @@ pub(crate) fn mesh_chunk_full(
     let water = (!flags.water_tops)
         .then(|| {
             let outside = outside_columns(kinds, &inner, mirror);
-            crate::heightfield::tile_with(kinds, &inner, &outside, light, mirror)
+            let lit = crate::heightfield::padded_light_at(light);
+            crate::heightfield::tile_with(kinds, &inner, &outside, &lit, mirror)
         })
         .flatten();
     let mut opaque = to_metres(m.opaque);
@@ -4079,10 +4080,18 @@ pub(crate) fn water_levels_with(
     kinds: &Kinds,
     padded: &[u16],
     outside: &[Outside],
-    light: &[u8],
+    light: &dyn Fn([i32; 3]) -> u8,
     mirror: bool,
 ) -> (Vec<f32>, Vec<f32>, f32) {
-    let flood = Flood::new(light, mirror);
+    // a face-local cell's light: the cell over each surface only, read as needed (copying the
+    // padded block's light was ~40% of a tile's build, owner's step 1, 2026-12-02)
+    let lit = |[x, y, z]: [i32; 3]| {
+        let p = light([x, if mirror { N - 1 - y } else { y }, z]);
+        [
+            f32::from(dwell_world::light::sky_of(p)) / 15.0,
+            f32::from(dwell_world::light::block_of(p)) / 15.0,
+        ]
+    };
     let local;
     let padded = if mirror {
         local = mirror_padded(padded);
@@ -4141,7 +4150,7 @@ pub(crate) fn water_levels_with(
         out[at] = run.level;
         // The cell over it lights its top, as the mesher's top face takes the light of the
         // cell it looks into; the run's floor rides with it (the skirts' bottom).
-        lights[at] = crate::heightfield::pack_column(flood.cell([x, run.top + 1, z]), run.floor);
+        lights[at] = crate::heightfield::pack_column(lit([x, run.top + 1, z]), run.floor);
         if fluid == crate::NO_FLUID && in_chunk([x, 0, z]) {
             fluid = run.fluid;
         }
@@ -4174,7 +4183,13 @@ pub(crate) fn water_runs(kinds: &Kinds, padded: &[u16]) -> Vec<Option<WaterRun>>
     for z in -1..=N {
         for x in -1..=N {
             for y in (0..N).rev() {
-                let k = kinds.of(at(x, y, z));
+                // most cells over the water are air: skipped without a kind lookup (a tile's
+                // build is a flood's main-thread cost, owner's step 1, 2026-12-02)
+                let id = at(x, y, z);
+                if id == dwell_blocks::AIR {
+                    continue;
+                }
+                let k = kinds.of(id);
                 if !k.liquid {
                     continue;
                 }
@@ -4182,7 +4197,10 @@ pub(crate) fn water_runs(kinds: &Kinds, padded: &[u16]) -> Vec<Option<WaterRun>>
                 let shows = !(same_fluid(&k, &above) || above.flooded || above.occludes);
                 if shows {
                     let mut floor = y;
-                    while floor > 0 && same_fluid(&k, &kinds.of(at(x, floor - 1, z))) {
+                    while floor > 0 && {
+                        let below = at(x, floor - 1, z);
+                        below == id || same_fluid(&k, &kinds.of(below))
+                    } {
                         floor -= 1;
                     }
                     out[(x + 1) as usize + PAD * (z + 1) as usize] = Some(WaterRun {

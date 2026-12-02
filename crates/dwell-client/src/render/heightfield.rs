@@ -169,8 +169,9 @@ fn heightfield_vs(@builtin(vertex_index) index: u32, @builtin(instance_index) k:
     o.color = vec3f(1.0);\n\
     o.fluid = u32(draw.quat.w + 0.5);\n\
     if index >= HF_GRID_VERTICES {{\n\
-        // The skirts: placed face-local in `rel`, then into the world as the grid's corners.\n\
-        if !hf_skirt(tile, index - HF_GRID_VERTICES, &o) {{\n\
+        // The skirts: placed face-local in `rel`, then into the world as the grid's corners\n\
+        // (none with the `skirts` cost switch, `?waterdbg=skirts`).\n\
+        if water_off(32768u) || !hf_skirt(tile, index - HF_GRID_VERTICES, &o) {{\n\
             o.clip = vec4f(2.0, 2.0, 2.0, 1.0);\n\
             return o;\n\
         }}\n\

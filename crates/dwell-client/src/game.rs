@@ -403,7 +403,7 @@ impl<S: Scene> TerrainView<ChunkMeshes> for View<S> {
         &mut self,
         coord: Coord,
         padded: &[u16],
-        light: &[u8],
+        light: &dyn Fn([i32; 3]) -> u8,
         mirror: bool,
     ) -> bool {
         let mut scene = self.0.borrow_mut();
@@ -415,8 +415,13 @@ impl<S: Scene> TerrainView<ChunkMeshes> for View<S> {
         if !scene.draws_heightfield() {
             return false;
         }
-        let tile = dwell_mesh::heightfield::water_tile(padded, light, mirror);
-        scene.set_water_tile(coord, tile.as_ref()); // recorded resolved (render/heightfield.rs)
+        telemetry::count("water.tile.n", 1.0);
+        let tile = telemetry::span("water.tile.build", || {
+            dwell_mesh::heightfield::water_tile_lit(padded, light, mirror)
+        });
+        telemetry::span("water.tile.set", || {
+            scene.set_water_tile(coord, tile.as_ref()); // recorded resolved (render/heightfield.rs)
+        });
         true
     }
     fn draws_tiles(&self) -> bool {

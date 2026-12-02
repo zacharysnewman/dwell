@@ -948,6 +948,14 @@ impl VoxelWorld {
         }
     }
 
+    /// World cell `c`'s packed flood light as [`Self::padded_light`] holds it (open sky without
+    /// a flood light).
+    pub fn light_at(&self, c: [i32; 3]) -> u8 {
+        self.light
+            .as_deref()
+            .map_or(crate::light::OPEN, |l| l.packed_at(c))
+    }
+
     /// The chunk's light in the mesher's padded layout (empty without a flood light: meshed as
     /// open sky).
     pub fn padded_light(&self, coord: ChunkCoord) -> Vec<u8> {

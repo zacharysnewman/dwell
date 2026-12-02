@@ -6,6 +6,15 @@ pins it.
 
 ## Open
 
+### 252. Region Replace over a big selection leaves the top of the dam (owner, 2026-12-02)
+
+"Another thing is that the selection/replace edit tool doesn't seem to replace more than 1 tile high short of most of the
+dam. Looks like my selection was 43x65x6. It didn't remove the top level of the 2nd largest dam. The biggest dam clears
+about the same amount of tiles I think, which is much less of the dam on the largest one. This seems like a bug, I
+thought we increased the limit to 256^3?" The limit is 256 a side (WORK_QUEUE 2026-12-01); a selection over 32 goes as
+tiles of 32 (`region_tools.rs` `big_box`). Both dams cleared to about the same height suggests only the lowest tiles land.
+Not reproduced yet. The world was Creative (owner): not adventure's 16 m reach. Owner should see: a 43 × 65 × 6 Replace over the dam clears it to the top, both dams.
+
 ### 251. Gaps between water columns at different heights: you see inside the water (owner, 2026-12-01)
 
 "There's also gaps between columns visually where you can see inside the water when vertically displaced. So with any

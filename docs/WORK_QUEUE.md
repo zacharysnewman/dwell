@@ -401,6 +401,29 @@ break: native heightfield side 0 / stacked 0 / holes 0 (stacked was 234); the pa
 stacked 0 / holes 0 (stacked was 295–521). The check's column probe (`DWELL_PROBE`) found the causes.
 Cost after step 3 (dam flood, height grid): `mesh_dirty` p95 22.4 → 20.6 ms, `frame.cpu` 39.0 → 36.5 ms, 174 dropped
 frames: the tiles' count (~89 a frame), not their size, is the main thread's cost; the GPU's +13 ms is unchanged.
+Owner (2026-12-02), on the next steps (1: time the tile rewrites in the browser, then batch them across frames or move
+them to the mesh worker; 2: each tile's corners worked out once a change, not in every vertex every frame): "Go ahead
+with 1 and 2".
+**Owner should see:** the dam flood on the height grid as smooth as the meshed water (bench: `frame.cpu` and
+`gpu.near.water` p95 near the meshed water's, dropped frames near its count), the seam check still 0.
+Owner (2026-12-02), on the current build: "Just a note on the current version, it looks really bad. Lots of flickering
+lines and dark areas, breaking in the chunks, etc. Breaking* gaps/seams". And: "We haven't tried the flat tiles with
+vertical walls have we?" (each column's top flat at its own level, a vertical wall between columns at different
+levels: no shared corners to disagree). Bug: BUGS.md #252 (Region Replace over a big selection).
+Tried and measured (2026-12-02, dam flood, M1 Air, High): (1) the tile redraws spread over frames in whole batches
+shown together: to keep a batch one moment it had to finish whenever the next water update came, nearly every frame, and
+the dam got worse (dropped frames 174 → 427, `msg.modification` p95 60 ms); backed out. (2) each tile's corners worked
+out once on the CPU for the shader: `water.tile.set` p95 2.6 → 17 ms and the GPU's p95 unchanged (the height grid's GPU
+median, 8.1 ms a frame, is already under the meshed water's 12.3); backed out. The skirts cost ~2 ms of the GPU's p95
+(`?waterdbg=skirts`, bench config `heightfield-noskirts`). What is left is the main thread's tile builds (~90 a frame
+in a flood: build p95 ~10 ms, the chunk reads and the rest ~7 ms).
+Asked the way on (faster builder / the mesh worker / both / flat tiles first) → "Both": the faster builder first, then
+the worker if it isn't enough.
+BUGS.md #252: the world was Creative (owner, 2026-12-02), so not adventure's 16 m reach.
+Faster builder, part 1 (2026-12-02): a tile reads the flood light of the cells it needs (the one over each column's
+surface, `LightMap::packed_at`), not a copy of the chunk's padded light; water_runs skips air without a lookup. Dam flood:
+`mesh_dirty` p95 20.6 → 17.9 ms, dropped frames 174 → 145 (meshed water 23); seam check 0 / 2 / 0 side, 0 stacked.
+Next: the tile builds on the mesh worker.
 **Owner should see:** the measurements; then the height grid drawing all water but the falls with no seams on the
 map (side and stacked near 0, falls' joins counted); then both in game to compare.
 

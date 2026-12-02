@@ -202,6 +202,14 @@
       }
     },
     {
+      "name": "heightfield-noskirts",
+      "notes": "The heightfield (`?heightfield=1`) without its skirts (`?waterdbg=skirts`): the skirts' share of its cost (owner's step 1, 2026-12-02).",
+      "params": {
+        "heightfield": "1",
+        "waterdbg": "skirts"
+      }
+    },
+    {
       "name": "aniso-off",
       "notes": "The block atlas without anisotropic filtering (?aniso=1; shared/render/antialias.json): the crisp sampler of builds before 0.52.30.",
       "params": {

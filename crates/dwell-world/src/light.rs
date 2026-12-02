@@ -358,6 +358,19 @@ impl LightMap {
         Some(self.slots[s as usize].get(local(l[0], l[1], l[2])))
     }
 
+    /// World cell `c`'s packed light as [`Self::padded`] holds it: a chunk with none held reads
+    /// open sky or dark as the padded block does. One cell, for a reader that needs a few (a
+    /// water tile reads the cell over each column's surface, not the chunk's 34³).
+    pub fn packed_at(&self, c: [i32; 3]) -> u8 {
+        self.get(c).unwrap_or_else(|| {
+            self.outside(ChunkCoord::new(
+                c[0].div_euclid(N),
+                c[1].div_euclid(N),
+                c[2].div_euclid(N),
+            ))
+        })
+    }
+
     /// The light a character at world point `pos` (metres) takes: sky and block level as shares
     /// of 15, blended trilinearly between the cell centres around it (smooth as it moves), cells
     /// that hold no light left out (the solid next to it); open sky where nothing is held.
