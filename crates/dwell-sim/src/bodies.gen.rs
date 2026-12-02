@@ -8,6 +8,9 @@ pub const WATER: WaterRules = WaterRules { drag_coefficient: 1.0, glide_speed: 0
 /// Hold E on a body (shared/physics/bodies.json `hold`).
 pub const HOLD: HoldRules = HoldRules { hold_seconds: 0.35, bail_seconds: 1.5, right_rad_per_s: 1.6, right_lift_ms: 0.6, upright_deg: 8.0, reach_m: 6.0 };
 
+/// Blocks that keep any body holding one from settling (shared/physics/bodies.json `neverSettlesWith`).
+pub const NEVER_SETTLES_WITH: &[&str] = &["dwell:helm"];
+
 /// The body kinds, in wire order (shared/physics/bodies.json).
 pub const BODY_KINDS: [BodyKind; 2] = [
     BodyKind { name: "natural", place: false, breaks: true, split: true, settles: true, saved: true, settles_afloat: false, built_on: &[] },

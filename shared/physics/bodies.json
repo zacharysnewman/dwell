@@ -17,6 +17,10 @@
     "angularDrag": 1.5,
     "floodM3sPerM2": 1.9
   },
+  "neverSettlesWith": {
+    "$comment": "Blocks whose presence keeps a moving body a body, whatever its kind and its other blocks: it never settles into the grid, at rest, afloat or sunk (owner, 2026-12-02: \"make it so blocks that are part of a dynamic object that has a helm won't ever settle regardless of block type\"). Each a block of the registry.",
+    "blocks": ["dwell:helm"]
+  },
   "kinds": [
     {
       "name": "natural",

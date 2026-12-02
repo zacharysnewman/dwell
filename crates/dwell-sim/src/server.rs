@@ -5666,7 +5666,7 @@ impl Server {
                     .iter()
                     .fold(first, |(lo, hi), &(l, h)| (lo.min(l), hi.max(h)));
                 for p in &self.felling.pieces {
-                    if queue.contains(&p.id) || !crate::felling::body_kind(p.kind).settles {
+                    if queue.contains(&p.id) || !p.may_settle() {
                         continue;
                     }
                     let shapes = self.physics.shapes_of(&[p.body]);

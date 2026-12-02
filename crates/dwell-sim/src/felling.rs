@@ -138,7 +138,7 @@ pub struct WaterRules {
 mod bodies_generated {
     include!("bodies.gen.rs");
 }
-pub use bodies_generated::{BODY_KINDS, HOLD, WATER};
+pub use bodies_generated::{BODY_KINDS, HOLD, NEVER_SETTLES_WITH, WATER};
 
 /// How water slows body `body` sideways (docs/BUILT_BODIES.md §6), the server's and the clients'
 /// stand-ins' alike: ½ · the liquid's density · `WATER.drag_coefficient` · the area of its sides
@@ -204,7 +204,24 @@ pub fn body_kind(k: u8) -> &'static BodyKind {
     BODY_KINDS.get(usize::from(k)).unwrap_or(&BODY_KINDS[0])
 }
 
+/// Whether block state `m` keeps a body holding it from settling (`NEVER_SETTLES_WITH`, a ship's
+/// helm; owner, 2026-12-02).
+pub fn keeps_a_body(m: StateId) -> bool {
+    NEVER_SETTLES_WITH.contains(&dwell_blocks::block_of(m).name)
+}
+
 impl Falling {
+    /// Whether it may settle into the grid: its kind settles and it holds no block that keeps a
+    /// body a body ([`keeps_a_body`]: a helm, whatever the rest is made of).
+    pub fn may_settle(&self) -> bool {
+        body_kind(self.kind).settles && !self.kept()
+    }
+
+    /// Whether it holds a block that keeps it a body, at rest, afloat or sunk ([`keeps_a_body`]).
+    pub fn kept(&self) -> bool {
+        self.cells.iter().any(|&(_, m)| keeps_a_body(m))
+    }
+
     /// Afloat this tick (a cell of it in a liquid and the body lighter than it): a ship's helm
     /// steers it only then (docs/CANNONS.md C5).
     /// Held still on its build platform (docs/BUILT_BODIES.md §3).
@@ -1524,7 +1541,7 @@ impl Felling {
             let density = body_density(&p.cells) * cells_n / (cells_n + air as f64);
             p.afloat = under > 0.0 && density < liquid;
             // Sunk (a built body under, no longer afloat): it settles once at rest.
-            if under > 0.0 && !p.afloat && !body_kind(p.kind).settles {
+            if under > 0.0 && !p.afloat && !p.may_settle() {
                 self.sunk.insert(p.id);
             } else {
                 self.sunk.remove(&p.id);
@@ -1661,7 +1678,7 @@ impl Felling {
             .map(|&(o, _)| at + turn * offset_m(o) + down * (0.5 * CELL_H + 0.15))
             .collect();
         self.pieces.iter().enumerate().find_map(|(j, q)| {
-            if j == i || body_kind(q.kind).settles {
+            if j == i || q.may_settle() {
                 return None;
             }
             let (qa, qt) = (physics.position(q.body), physics.rotation(q.body));
@@ -1748,10 +1765,10 @@ impl Felling {
         // joins that body once still on it for `sleep_ticks`, and never settles into the grid there.
         self.joins.clear();
         // (None at all without a body that never settles: a blast's hundreds of pieces cost nothing.)
-        let ships = self.pieces.iter().any(|p| !body_kind(p.kind).settles);
+        let ships = self.pieces.iter().any(|p| !p.may_settle());
         let supports: Vec<Option<usize>> = (0..self.pieces.len())
             .map(|i| {
-                if ships && body_kind(self.pieces[i].kind).settles {
+                if ships && self.pieces[i].may_settle() {
                     self.support_of(physics, i)
                 } else {
                     None
@@ -1828,8 +1845,10 @@ impl Felling {
             let y = physics.position(p.body).y;
             let lost = !in_world_rows(y);
             // A kind that doesn't settle (a built body) stays a body; lost past the rows, it goes.
-            let settles =
-                (kind.settles && (kind.settles_afloat || beached)) || self.sunk.contains(&p.id);
+            // One holding a helm never does, sunk or not (owner, 2026-12-02).
+            let settles = !p.kept()
+                && ((kind.settles && (kind.settles_afloat || beached))
+                    || self.sunk.contains(&p.id));
             // A sunk ship settles only at rest on the bed (its age ran all the while it sailed).
             let sunk = self.sunk.contains(&p.id) && !kind.settles;
             if lost
@@ -2873,6 +2892,47 @@ mod tests {
                 "afloat at the surface: {:.2}",
                 end[1]
             );
+        }
+    );
+
+    dwell_world::both_faces!(
+        /// Owner, 2026-12-02: "make it so blocks that are part of a dynamic object that has a
+        /// helm won't ever settle regardless of block type". Two natural bodies of planks at rest
+        /// (a kind that settles), one with a helm: the plain one comes due to settle, the one
+        /// with the helm never does. Red before: both due.
+        fn a_body_holding_a_helm_never_settles_whatever_its_kind(f: dwell_world::FaceFrame) {
+            let mut physics = Physics::new(dwell_physics::PhysicsConfig::default());
+            let mut felling = Felling::default();
+            let planks = f.state(dwell_blocks::require("dwell:planks"));
+            let helm = f.state(dwell_blocks::require("dwell:helm"));
+            let mut spawn = |x: f64, cells: Vec<([i32; 3], StateId)>| {
+                let at = DVec3::from_array(f.point([x, 20.0, 0.5]));
+                let i = felling.spawn_body(
+                    &mut physics,
+                    None,
+                    0,
+                    0,
+                    cells,
+                    at,
+                    DQuat::IDENTITY,
+                    DVec3::ZERO,
+                    DVec3::ZERO,
+                );
+                felling.pieces[i].dry = u32::MAX; // out of the water: may settle
+                felling.pieces[i].id
+            };
+            let plain = spawn(0.5, vec![([0, 0, 0], planks), ([1, 0, 0], planks)]);
+            let kept = spawn(40.5, vec![([0, 0, 0], planks), ([1, 0, 0], helm)]);
+            assert!(!felling.pieces[0].kept() && felling.pieces[1].kept());
+            let mut due_ids = Vec::new();
+            let r = felling.rules;
+            for _ in 0..r.sleep_ticks.max(r.max_ticks) + 2 * r.settle_every_ticks.max(1) {
+                for i in felling.step(&mut physics) {
+                    due_ids.push(felling.pieces[i].id);
+                }
+            }
+            assert!(due_ids.contains(&plain), "the plain body settles");
+            assert!(!due_ids.contains(&kept), "the helm's never: {due_ids:?}");
         }
     );
 
