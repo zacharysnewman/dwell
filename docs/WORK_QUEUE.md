@@ -302,6 +302,12 @@ Smooth meshed water built 2026-12-01 (`ChunkFlags::smooth_water`, `shared/look/w
 A close-up of a dam break shows the flood as a sloped surface. Left: long straight slits at chunk seams (each chunk's
 corners on its border come from its own snapshot of the neighbour, meshed at another moment). Test:
 `smooth_water_slopes_between_columns_and_is_closed` (closed from above, no walls between columns).
+Asked how to close the seams (re-mesh pairs together; a seam skirt; leave to the heightfield) → "Re-mesh pairs
+together": a water re-mesh starts with its dirty neighbours' in the same frame and the group shows at once.
+Built 2026-12-01 (`ChunkStreamer` `mesh_group`/`groups`): a water-only re-mesh starts with its dirty water neighbours
+(the eight round it) in the same frame, and their meshes are held until all are back, then shown together. A dam break's
+close-up: most seam slits gone; a few remain where a group's chunk meets one meshed at another moment (only the GPU
+heightfield, next, updates every tile at once). Test: `neighbouring_water_re_meshes_go_together_and_show_together`.
 
 ## Cherry-picked next (owner, 2026-11-26)
 

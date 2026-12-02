@@ -741,6 +741,13 @@ pub struct ChunkStreamer<S, G, M: Mesher, V> {
     /// within `mesh_dirty`'s budget, and no chunk is meshed while it or a neighbour waits here.
     unlit: std::collections::VecDeque<Coord>,
     unlit_set: HashSet<Coord>,
+    /// Water re-meshes started together with their dirty neighbours (owner, 2026-12-01: "Re-mesh
+    /// pairs together"): each member's group, and each group's members still meshing with the
+    /// meshes already back (shown together, so their shared seams come from one moment).
+    mesh_group: HashMap<Coord, u64>,
+    #[allow(clippy::type_complexity)]
+    groups: HashMap<u64, (usize, Vec<(Coord, M::Meshes, bool)>)>,
+    next_group: u64,
     /// With a light worker: the unlit chunks whose loads went to it, lit once their light is back.
     light_sent: HashSet<Coord>,
     /// Bumped whenever what is loaded, Air or meshed may have changed ([`Self::drawable_revision`]).
@@ -835,6 +842,9 @@ where
             token: 0,
             unlit: Default::default(),
             unlit_set: HashSet::default(),
+            mesh_group: HashMap::default(),
+            groups: HashMap::default(),
+            next_group: 0,
             light_sent: HashSet::default(),
             drawn_revision: 0,
             volume: BUILD_VOLUME,
@@ -1025,7 +1035,7 @@ where
             self.dirty.remove(&key);
             self.water_meshed_at.remove(&key);
             self.meshing.remove(&key);
-            self.water_meshing.remove(&key);
+            self.leave_group(key);
             self.water_meshing.remove(&key);
             self.levels_after_mesh.remove(&key);
             if self.meshed.remove(&key) {
@@ -1330,6 +1340,10 @@ where
             .filter(|c| self.water_meshing.contains(*c))
             .count();
         for (_, c) in keyed {
+            // started already, with a neighbour's group
+            if self.meshing.contains_key(&c) || !self.dirty.contains(&c) {
+                continue;
+            }
             let water = self.dirty.water_only(&c);
             if water && water_jobs >= water_max {
                 continue; // the water's share of the workers is full: it waits
@@ -1341,43 +1355,34 @@ where
             {
                 break;
             }
-            let urgent = !water && self.meshed.contains(&c);
-            if water {
-                self.water_meshed_at.insert(c, t);
-                self.water_meshing.insert(c);
-                water_jobs += 1;
-            } else {
-                self.water_meshing.remove(&c);
-            }
-            self.dirty.remove(&c);
-            self.token += 1;
-            self.meshing.insert(c, self.token);
-            let padded = mask_hidden(&self.hidden, c, self.store.mesh_block(c));
-            let light = self.store.mesh_light(c);
-            let cuts = self.cuts_in(c);
-            let damage = self.damage_in(c);
-            let ground = self
-                .ground
-                .as_ref()
-                .map(|(seed, gone)| (*seed, gone.in_chunk(c)));
-            let generated = if ground.is_some() {
-                self.generated_block(c, &padded)
-            } else {
-                Vec::new()
-            };
-            self.mesher.mesh(MeshJob {
-                ground,
-                generated,
-                coord: c,
-                token: self.token,
-                padded,
-                light,
-                mirror: face_of_chunk_y(c[1]) == Face::B,
-                cuts,
-                damage,
-                urgent,
-            });
+            self.start_mesh(c, water, t);
             count += 1;
+            if water {
+                water_jobs += 1;
+                // Its dirty water neighbours with it, shown together: their shared seams meshed
+                // from one moment (owner, 2026-12-01: "Re-mesh pairs together").
+                let mut members = vec![c];
+                for dz in -1..=1 {
+                    for dx in -1..=1 {
+                        let n = [c[0] + dx, c[1], c[2] + dz];
+                        if n == c || count >= room || !self.group_ready(n) {
+                            continue;
+                        }
+                        self.start_mesh(n, true, t);
+                        count += 1;
+                        water_jobs += 1;
+                        members.push(n);
+                    }
+                }
+                if members.len() > 1 {
+                    self.next_group += 1;
+                    let g = self.next_group;
+                    for &m in &members {
+                        self.mesh_group.insert(m, g);
+                    }
+                    self.groups.insert(g, (members.len(), Vec::new()));
+                }
+            }
             let t1 = now();
             self.mesh_cost.took(t1 - t);
             t = t1;
@@ -1388,6 +1393,81 @@ where
             self.mesh_first = true;
         }
         count
+    }
+
+    /// Starts chunk `c`'s mesh job (a water-only one when `water`) at `t`.
+    fn start_mesh(&mut self, c: Coord, water: bool, t: f64) {
+        let urgent = !water && self.meshed.contains(&c);
+        if water {
+            self.water_meshed_at.insert(c, t);
+            self.water_meshing.insert(c);
+        } else {
+            self.water_meshing.remove(&c);
+        }
+        self.dirty.remove(&c);
+        self.token += 1;
+        self.meshing.insert(c, self.token);
+        let padded = mask_hidden(&self.hidden, c, self.store.mesh_block(c));
+        let light = self.store.mesh_light(c);
+        let cuts = self.cuts_in(c);
+        let damage = self.damage_in(c);
+        let ground = self
+            .ground
+            .as_ref()
+            .map(|(seed, gone)| (*seed, gone.in_chunk(c)));
+        let generated = if ground.is_some() {
+            self.generated_block(c, &padded)
+        } else {
+            Vec::new()
+        };
+        self.mesher.mesh(MeshJob {
+            ground,
+            generated,
+            coord: c,
+            token: self.token,
+            padded,
+            light,
+            mirror: face_of_chunk_y(c[1]) == Face::B,
+            cuts,
+            damage,
+            urgent,
+        });
+    }
+
+    /// Whether neighbour `n` can be meshed now with a water re-mesh's group: queued for its water
+    /// alone, shown already, lit, its neighbours generated and lit, not meshing.
+    fn group_ready(&self, n: Coord) -> bool {
+        self.dirty.contains(&n)
+            && self.dirty.water_only(&n)
+            && self.meshed.contains(&n)
+            && !self.meshing.contains_key(&n)
+            && !self.unlit_set.contains(&n)
+            && !NEIGHBOURS.iter().any(|d| {
+                let m = add(n, *d);
+                self.generating.contains_key(&m) || self.unlit_set.contains(&m)
+            })
+    }
+
+    /// Chunk `c`'s job is gone (unloaded, dropped as stale): its group waits for it no longer.
+    fn leave_group(&mut self, c: Coord) {
+        let Some(g) = self.mesh_group.remove(&c) else {
+            return;
+        };
+        if let Some(group) = self.groups.get_mut(&g) {
+            group.0 = group.0.saturating_sub(1);
+            if group.0 == 0 {
+                self.show_group(g);
+            }
+        }
+    }
+
+    /// A group all back: its meshes shown together.
+    fn show_group(&mut self, g: u64) {
+        if let Some((_, done)) = self.groups.remove(&g) {
+            for (c, meshes, water_moved) in done {
+                self.show_meshed(c, meshes, water_moved);
+            }
+        }
     }
 
     /// `padded` (chunk `c`'s sky volume, `dwell_world::SKY_EXTENT` from `SKY_APRON` below its
@@ -1445,8 +1525,25 @@ where
         self.water_meshing.remove(&coord);
         let water_moved = self.levels_after_mesh.remove(&coord);
         if self.stale.remove(&coord) {
+            self.leave_group(coord);
             return; // a cell in it was hidden or shown since: meshed again
         }
+        // One of a group: held until the others are back, then shown together.
+        if let Some(g) = self.mesh_group.remove(&coord) {
+            if let Some(group) = self.groups.get_mut(&g) {
+                group.1.push((coord, meshes, water_moved));
+                group.0 = group.0.saturating_sub(1);
+                if group.0 == 0 {
+                    self.show_group(g);
+                }
+            }
+            return;
+        }
+        self.show_meshed(coord, meshes, water_moved);
+    }
+
+    /// A chunk's new mesh shown (it came back current; for a group, once all came back).
+    fn show_meshed(&mut self, coord: Coord, meshes: M::Meshes, water_moved: bool) {
         if !self.loaded.contains_key(&coord) || self.air.contains(&coord) {
             return;
         }
@@ -1769,6 +1866,7 @@ where
         }
         self.dirty.remove(&key);
         self.meshing.remove(&key);
+        self.leave_group(key);
         self.water_meshing.remove(&key);
         if self.meshed.remove(&key) {
             self.view.set_terrain_chunk(key, [0, 0, 0], None);
@@ -2307,11 +2405,16 @@ mod tests {
         tiled: Vec<Coord>,
         /// Each redraw's mirror (face B).
         mirrors: Vec<bool>,
+        /// Each mesh shown, in order.
+        shown: Vec<Coord>,
     }
     impl TerrainView<()> for FakeView {
         fn set_terrain_chunk(&mut self, coord: Coord, origin: [i32; 3], meshes: Option<()>) {
             match meshes {
-                Some(()) => self.chunks.insert(coord, origin),
+                Some(()) => {
+                    self.shown.push(coord);
+                    self.chunks.insert(coord, origin)
+                }
                 None => self.chunks.remove(&coord),
             };
         }
@@ -3128,6 +3231,44 @@ mod tests {
         cap.mesher_mut().capacity = Some(1);
         cap.mesh_dirty([0.0; 3], budget, || 1200.0);
         assert_eq!(jobs(&cap), vec![[2, 0, 0]], "the block change first");
+    }
+
+    // face-a-only: the streamer's bookkeeping is face-blind (the view takes the face's mirror).
+    #[test]
+    fn neighbouring_water_re_meshes_go_together_and_show_together() {
+        // Owner, 2026-12-01: moving water opened slits along chunk seams (each chunk meshed its
+        // border from its own snapshot of the neighbour at another moment): "Re-mesh pairs
+        // together". Two flooded neighbours both changed: started in one frame, and neither shown
+        // until both are back. Red before: one started, shown alone.
+        let water = dwell_blocks::require("dwell:water");
+        let low = dwell_blocks::liquid_at_fill(water, 0.5);
+        let (mut s, _) = setup();
+        s.view_mut().tiles = false;
+        for x in [0, 1] {
+            s.on_chunk_data(explicit([x, 0, 0], 3, water));
+        }
+        s.mesh_dirty([0.0; 3], StreamBudget::new(200.0, 100.0), no_clock);
+        flush(&mut s);
+        s.view_mut().shown.clear();
+        // the water at the seam changes, in both chunks
+        s.on_voxel_modification(&[
+            modification([0, 0, 0], 4, &[31 | (5 << 5), low]),
+            modification([1, 0, 0], 4, &[(5 << 5), low]),
+        ]);
+        s.mesh_dirty([0.0; 3], StreamBudget::new(200.0, 100.0), || 1000.0);
+        let mut started = jobs(&s);
+        started.sort();
+        assert_eq!(started, vec![[0, 0, 0], [1, 0, 0]], "started together");
+        let mut js = std::mem::take(&mut s.mesher_mut().jobs);
+        let last = js.pop().expect("two jobs");
+        for j in js {
+            s.on_meshed(j.coord, j.token, ());
+        }
+        assert!(s.view().shown.is_empty(), "held until both are back");
+        s.on_meshed(last.coord, last.token, ());
+        let mut shown = s.view().shown.clone();
+        shown.sort();
+        assert_eq!(shown, vec![[0, 0, 0], [1, 0, 0]], "shown together");
     }
 
     // face-a-only: the streamer's bookkeeping is face-blind (the view takes the face's mirror).
