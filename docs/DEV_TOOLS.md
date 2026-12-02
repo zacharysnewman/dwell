@@ -1869,6 +1869,33 @@ water-flood --configs heightfield` measures it against the tier's (`raster`). `w
 29 × 29 m pit under the river's level beside the seed-7 river and records the 12 s of the fill: chunk
 uploads (`upload.chunks`), `jobs.apply`, `frame.cpu` and `gpu.near.water` are its figures.
 
+## Water seams
+
+Owner, 2026-12-01: "I feel like we're circling a bit. Can you create tooling to help you validate and resolve the
+issues?" The water's slots and holes (tan lines, rings, sawtooth) as numbers and a map, not screenshots. One analysis
+(`dwell_mesh::water_seams`): each chunk's drawn water surface as the corners it draws, compared where two chunks draw
+the same corner, side by side (**side**) or one over the other (**stacked**); a pair more than 5 cm apart is a slot.
+A column whose water shows that no chunk covers is a **hole**.
+
+- **Native, one moment** (the rules): `npm run water-seams -- [--scene dam_playground_64] [--at 12]` (client/) runs the
+  scene to that second (`crates/dwell-sim/tests/water_seams.rs`), builds every chunk's water from its sky volume as
+  the page's jobs do, as the heightfield's tile and as the meshed smooth water, and compares them. Timing can't open a
+  seam here: what it finds, the rules do.
+- **The page, as drawn** (the timing): `npm run water-seams -- --page [--heightfield] [--at 4,8,12]` plays the scene
+  in Chrome on the GPU (the warm preview), records the surface each shown chunk was drawn with and when
+  (`__dwell.waterSeams('start' | 'stop' | 'report')`, `dwell-client` `water_seams.rs`), and at each second reports
+  `drawn` (what is on screen) and `rebuilt` (the same chunks from the world as it is now). A slot in `drawn` but not
+  `rebuilt` is neighbours drawn from different moments; one in both is the rules'. `apartInTime` counts slots between
+  chunks drawn more than two frames apart. A screenshot is saved beside each report.
+- **The map**: each run writes `<name>.json` and `<name>.png` (out: `--out DIR`, default `<tmp>/dwell-water-seams`):
+  one panel a report, side slots red, stacked magenta, holes yellow, chunk lines grey. `--report file.json` redraws a
+  saved report.
+
+First readings (2026-12-01, the 64-block dam break): native at 12 s, heightfield side 0 / stacked 234 apart, meshed
+side 6 / stacked 250 (the stacked ones: neighbours more than 8 m apart, past the sky volume). The page at 4, 8, 12 s:
+meshed drawn side 451 / 402 / 672 against rebuilt 10 / 20 / 32 (timing), stacked 1051–1357 against 259–542; the
+heightfield drawn equal to rebuilt (side 0–2, stacked 295–521: the rules').
+
 ## Water cost (M1 Air)
 
 The owner's "cheaper water … break down what's most expensive" (2026-11-07). Main at 0.50.17, Chrome on

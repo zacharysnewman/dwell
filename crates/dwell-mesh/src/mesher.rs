@@ -4259,12 +4259,13 @@ pub(crate) fn outside_columns(kinds: &Kinds, block: &[u16], mirror: bool) -> Vec
                 let k = kind(x, r, z);
                 !k.liquid && !solid(&k)
             }) {
-                // open through the chunk: its water or ground under it (none within reach: the
-                // edge slopes to the chunk's floor)
+                // open through the chunk: its water or ground under it (none within reach:
+                // unknown, so the chunk under it, which sees further down, agrees at the corners;
+                // each taking its own floor opened 16 m slots between them, the seam check found)
                 out[at] = (1..=reach)
                     .map(|d| (-d, kind(x, -d, z)))
                     .find(|(_, k)| k.liquid || solid(k))
-                    .map_or(Outside::Ground(0.0), |(r, k)| {
+                    .map_or(Outside::Unknown, |(r, k)| {
                         if k.liquid {
                             Outside::Level((fluid_top(r, &k.style, k.fill) * CELL_H) as f32)
                         } else {

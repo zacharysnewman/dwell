@@ -285,10 +285,12 @@ fn skirts(levels: &[f32], floors: &[f32]) -> Vec<Vec<[f32; 3]>> {
 
 // both-faces: the same face-local fixture as either face's chunk gives the same tile and skirts.
 #[test]
-fn a_lone_column_on_a_pillar_slopes_down_to_the_chunks_floor_on_both_faces() {
-    // One water cell at (5, 3, 7) on a stone pillar, open air round it down through the chunk:
-    // its ground beside is under the chunk, so its corners meet the chunk's floor (owner,
-    // 2026-12-01: "Slope down to the ground"); its skirts, from those corners down, draw nothing.
+fn a_lone_column_on_a_pillar_with_no_ground_in_reach_stays_level_and_draws_four_skirts() {
+    // One water cell at (5, 3, 7) on a stone pillar, open air round it down through the chunk
+    // and the block under it: its neighbours' ground is out of reach, unknown, so its corners stay
+    // at its level and its four skirts draw down to its floor (row 3, 1.5 m). Sloping to the
+    // chunk's floor instead (as for a time on 2026-12-01) put each of two stacked chunks' corners
+    // on its own floor, 16 m apart (the water seam check).
     let local = voxels(&[(5, 3, 7, water()), (5, 2, 7, stone())]);
     for mirror in [false, true] {
         let cells = if mirror {
@@ -306,9 +308,21 @@ fn a_lone_column_on_a_pillar_slopes_down_to_the_chunks_floor_on_both_faces() {
             COLUMN_VERTICES,
             "one column, mirror {mirror}"
         );
-        assert!(corners.iter().all(|p| p[1].abs() < 1e-6), "{corners:?}");
-        for q in skirts(&tile.levels, &fl) {
-            assert!(q.iter().all(|p| p[1].abs() < 1e-6), "no skirt shows: {q:?}");
+        let level = level(&tile.levels, 5, 7);
+        assert!(
+            corners.iter().all(|p| (p[1] - level).abs() < 1e-6),
+            "{corners:?}"
+        );
+        let q = skirts(&tile.levels, &fl);
+        assert_eq!(q.len(), 4, "four skirts, mirror {mirror}");
+        let floor = 3.0 * CELL_H as f32;
+        for quad in q {
+            let ys: Vec<f32> = quad.iter().map(|p| p[1]).collect();
+            assert!(
+                ys.iter()
+                    .all(|&y| (y - level).abs() < 1e-6 || (y - floor).abs() < 1e-6),
+                "{ys:?}"
+            );
         }
         // The chunk mesh leaves those sides to the skirts: only the bottom-less column's
         // faces it still owns are none (stone under it hides its bottom).
@@ -609,5 +623,102 @@ fn water_running_on_over_a_one_cell_block_is_not_taken_for_ground() {
             .collect();
         assert!(!edge.is_empty());
         assert!(edge.iter().all(|&h| h > 15.0), "mirror {mirror}: {edge:?}");
+    }
+}
+
+// both-faces: the same face-local fixture as either face's chunks gives the same report.
+#[test]
+fn the_seam_check_passes_matching_chunks_and_finds_a_stale_ones_slot() {
+    // The water seam check (owner, 2026-12-01: "create tooling to help you validate and resolve
+    // the issues"): the fixture of a surface crossing a chunk's top, both chunks from one moment,
+    // has no slot, in the tile and in the meshed water; with the upper chunk drawn from a moment
+    // its water stood a row higher (stale), the corners they share are reported apart.
+    use crate::water_seams::{compare, meshed_surface, shown_columns, tile_surface};
+    let water = water();
+    let world = |raised: i32| {
+        move |x: i32, r: i32, z: i32| -> u16 {
+            if !(2..12).contains(&z) || r < 0 {
+                return 0;
+            }
+            let top = if x < 10 { 31 } else { 33 + raised };
+            if r < 20 {
+                stone()
+            } else if r <= top {
+                water
+            } else {
+                0
+            }
+        }
+    };
+    let flags = ChunkFlags {
+        smooth_water: true,
+        ..ChunkFlags::default()
+    };
+    for mirror in [false, true] {
+        let y = |k: i32| if mirror { -1 - k } else { k };
+        let now = world(0);
+        let stale = world(1);
+        let block = |w: &dyn Fn(i32, i32, i32) -> u16, k: i32| sky_block(w, k, mirror);
+        let tiles = |upper: &dyn Fn(i32, i32, i32) -> u16| {
+            vec![
+                tile_surface(
+                    [0, y(0), 0],
+                    &water_tile(&block(&now, 0), &[], mirror).unwrap(),
+                    1000.0,
+                ),
+                tile_surface(
+                    [0, y(1), 0],
+                    &water_tile(&block(upper, 1), &[], mirror).unwrap(),
+                    1000.0,
+                ),
+            ]
+        };
+        let meshed = |upper: &dyn Fn(i32, i32, i32) -> u16| {
+            [(&now as &dyn Fn(i32, i32, i32) -> u16, 0), (upper, 1)]
+                .iter()
+                .map(|&(w, k)| {
+                    let b = block(w, k);
+                    let m = mesh_chunk_flags(&b, &[], mirror, [0; 3], &[], None, flags).unwrap();
+                    let shown = shown_columns(water_tile(&b, &[], mirror).as_ref());
+                    meshed_surface([0, y(k), 0], mirror, &m, shown)
+                })
+                .collect::<Vec<_>>()
+        };
+        for (what, same, slot) in [
+            (
+                "tile",
+                compare(&tiles(&now), 0.0),
+                compare(&tiles(&stale), 0.0),
+            ),
+            (
+                "meshed",
+                compare(&meshed(&now), 0.0),
+                compare(&meshed(&stale), 0.0),
+            ),
+        ] {
+            assert!(
+                same.stacked > 0,
+                "{what}, mirror {mirror}: {}",
+                same.to_json()
+            );
+            assert_eq!(
+                same.stacked_apart + same.holes,
+                0,
+                "{what}, mirror {mirror}: {}",
+                same.to_json()
+            );
+            assert!(
+                slot.stacked_apart > 0,
+                "{what}, mirror {mirror}: {}",
+                slot.to_json()
+            );
+            assert!(
+                slot.spots
+                    .iter()
+                    .all(|s| s.at[0] == 10 || s.at[0] == 9 || s.at[0] == 11),
+                "{}",
+                slot.to_json()
+            );
+        }
     }
 }

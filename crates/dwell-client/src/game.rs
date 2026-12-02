@@ -394,6 +394,7 @@ pub struct View<S>(pub SceneRef<S>);
 
 impl<S: Scene> TerrainView<ChunkMeshes> for View<S> {
     fn set_terrain_chunk(&mut self, coord: Coord, _origin: [i32; 3], meshes: Option<ChunkMeshes>) {
+        crate::water_seams::record_meshes(coord, meshes.as_ref());
         self.0
             .borrow_mut()
             .set_chunk(ChunkCoord::from_array(coord), meshes.as_ref());
@@ -415,6 +416,7 @@ impl<S: Scene> TerrainView<ChunkMeshes> for View<S> {
             return false;
         }
         let tile = dwell_mesh::heightfield::water_tile(padded, light, mirror);
+        crate::water_seams::record_tile(coord.to_array(), tile.as_ref());
         scene.set_water_tile(coord, tile.as_ref());
         true
     }
@@ -2215,6 +2217,32 @@ impl<S: Scene> Game<S> {
     pub fn take_outbox(&mut self) -> Vec<Send> {
         std::mem::take(&mut self.outbox.borrow_mut())
     }
+    /// The water seam check's report (`crate::water_seams`): the drawn surfaces compared where
+    /// chunks meet, and the same chunks rebuilt from the world now (`rebuilt`); JSON.
+    pub fn water_seams_report(&mut self) -> String {
+        use dwell_mesh::water_seams::compare;
+        let drawn = crate::water_seams::drawn();
+        let world = self.world();
+        let rebuilt: Vec<_> = drawn
+            .iter()
+            .filter_map(|(how, s)| {
+                let block =
+                    world.padded_box(ChunkCoord::from_array(s.coord), dwell_world::SKY_APRON);
+                crate::water_seams::rebuilt(s.coord, *how, &block)
+            })
+            .collect();
+        let surfaces: Vec<_> = drawn.into_iter().map(|(_, s)| s).collect();
+        // two chunks drawn more than two frames apart were drawn from different moments
+        let d = compare(&surfaces, 34.0);
+        let r = compare(&rebuilt, 0.0);
+        format!(
+            "{{\"source\":\"page\",\"chunks\":{},\"drawn\":{},\"rebuilt\":{}}}",
+            surfaces.len(),
+            d.to_json(),
+            r.to_json()
+        )
+    }
+
     pub fn world(&mut self) -> &mut VoxelWorld {
         self.streamer.store_mut()
     }

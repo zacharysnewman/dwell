@@ -46,6 +46,7 @@ pub mod step_clock;
 pub mod swordplay;
 pub mod telemetry;
 pub mod vent_plumes;
+pub mod water_seams;
 #[cfg(target_arch = "wasm32")]
 mod web;
 pub mod world_clock;

@@ -48,6 +48,7 @@ mod flood_tests;
 pub mod heightfield;
 mod lod_mesher;
 mod lod_trees;
+pub mod water_seams;
 
 /// A tree's leaf face in a chunk's cutout mesh carries this as its `plants` fade start and end
 /// (a plant's are ≥ 0): the shader fades it out by the frame's far trees hand-over instead of a

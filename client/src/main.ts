@@ -437,6 +437,12 @@ interface DwellDebug {
    */
   scene(op: 'build' | 'event' | 'status', text?: string): Promise<string | null>;
   /**
+   * The water seam check (docs/DEV_TOOLS.md "Water seams"): `start` records the water surface each
+   * shown chunk is drawn with, `stop` ends it, `report` compares them where chunks meet (`drawn`)
+   * and rebuilt from the world now (`rebuilt`): JSON, for `npm run water-seams -- --report`.
+   */
+  waterSeams(op: 'start' | 'stop' | 'report'): string;
+  /**
    * Dev: `n` villagers (≤ 16) in a ring `radius` m (default 3) round the local player's feet, each
    * its own palette variant from `variant` (default 0) (CHARACTERS.md §11.11). JSON of their ids;
    * null outside a local world.
@@ -1903,6 +1909,7 @@ async function start(): Promise<App | null> {
       app.loopback?.waterReport([x, y, z], radius ?? WATER_REPORT_RADIUS) ?? Promise.resolve(null),
     lava: (op, args) => app.loopback?.lavaDev(op ?? 'report', args ?? []) ?? Promise.resolve(null),
     scene: (op, text) => app.loopback?.sceneDev(op, text ?? '') ?? Promise.resolve(null),
+    waterSeams: (op) => client.waterSeams(op),
     animalPose: (pose) =>
       app.loopback?.lavaDev('animalPose', [
         pose === null ? -1 : ['stand', 'graze', 'lookUp', 'earFlick', 'sit', 'lie'].indexOf(pose),
