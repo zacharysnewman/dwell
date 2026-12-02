@@ -6788,7 +6788,7 @@ impl<S: Scene> Game<S> {
                 .map(|f| (f.lip_world(), f.discharge()))
                 .collect();
             let heard = telemetry::span("rush.hear", || dwell_game::rush::hear(store, eye, &falls));
-            l.rush = heard.level();
+            l.rush = dwell_game::rush::bed_level(&heard);
             let down = face.vector([0.0, -1.0, 0.0]);
             let elapsed = std::mem::take(&mut self.rush_elapsed_s);
             self.rush_sounds
