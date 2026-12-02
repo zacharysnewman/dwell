@@ -83,7 +83,8 @@ function checkValue(where, v, spec) {
 
 /** Checks the tiers against the schema and each other; returns them. Throws naming the entry. */
 export function validateWaterTiers(data) {
-  checkKeys('(root)', data, ['tiers', 'aliases', 'band', 'caustics', 'causticEveryFrames', 'heightfield']);
+  checkKeys('(root)', data, ['tiers', 'aliases', 'band', 'caustics', 'causticEveryFrames', 'heightfield', 'smoothMeshed']);
+  if (typeof data.smoothMeshed !== 'boolean') fail('smoothMeshed must be true or false');
   if (!Array.isArray(data.tiers) || data.tiers.length === 0) fail('tiers must be a non-empty list');
   if (data.tiers.length > MAX_TIERS) fail(`tiers: at most ${MAX_TIERS}`);
   const ids = new Set();
@@ -157,6 +158,10 @@ export function waterTiersRust(data) {
   rs.push('');
   rs.push('/// The caustic tile is redrawn every this many frames.');
   rs.push(`pub const CAUSTIC_EVERY_FRAMES: u32 = ${data.causticEveryFrames};`);
+  rs.push('');
+  rs.push('/// The meshed water\'s surface smooth (`dwell_mesh::ChunkFlags::smooth_water`): corners shared');
+  rs.push('/// between columns, no walls between them.');
+  rs.push(`pub const SMOOTH_MESHED: bool = ${data.smoothMeshed};`);
   rs.push('');
   rs.push('/// The GPU heightfield (`heightfield` tiers).');
   // As rustfmt lays it out: one line while it fits in 100 columns.

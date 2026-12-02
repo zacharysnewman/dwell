@@ -67,5 +67,9 @@ pub const SURFACE_CAUSTICS: SurfaceCaustics = SurfaceCaustics {
 /// The caustic tile is redrawn every this many frames.
 pub const CAUSTIC_EVERY_FRAMES: u32 = 2;
 
+/// The meshed water's surface smooth (`dwell_mesh::ChunkFlags::smooth_water`): corners shared
+/// between columns, no walls between them.
+pub const SMOOTH_MESHED: bool = true;
+
 /// The GPU heightfield (`heightfield` tiers).
 pub const HEIGHTFIELD: Heightfield = Heightfield { join_m: 0.2 };

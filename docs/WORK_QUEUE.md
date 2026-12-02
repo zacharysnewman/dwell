@@ -282,6 +282,26 @@ has stood 2 s in place (the server's push stays at once, so the prediction agree
 Falls' "must stay put" built 2026-12-01: a fall is drawn and heard only once one of its faces has stood in place 2 s
 (`shared/look/waterfalls.json` `showAfterS`, `dwell_world::falls::SteadyFalls`); the push stays at once. Test:
 `a_fall_shows_once_it_has_stood_in_place_and_a_moving_one_never`.
+Owner (2026-12-01): "And also yes I want both to work together for the waterfallsz" (they do: land in water and stay
+put). "This should be possible to determine from logic alone. And I believe it's both chunk seams and individual column
+seams. How smooth is this going to look covering the connections? Flat walls between columns of different heights, or
+are they smoothly connected?" Answered: chunk seams open too (a step is drawn by the higher column's chunk alone, each
+chunk meshed from its own snapshot at its own time, so for a while neither draws it); the look is terraces in eighths
+with flat walls, slopes only over a whole-row drop; the GPU heightfield (built, off in every tier) is the smooth one.
+Asked which way.
+→ "Blocky smoothed corners. And after that let's try Smooth height field after." First: the meshed water's tops take
+corner heights shared with the neighbouring columns (sloped tops instead of terraces, walls only at real drops), and the
+chunk seams closed; then the GPU heightfield tried. Owner should see: a flood's surface sloping smoothly between columns,
+no slits at chunk seams; then the heightfield to compare.
+Told the heightfield's history (0.50.69–0.51.5, left off: strips along banks, holes and seams in a flooding pit,
++0.7–1.1 ms GPU) and asked the route → "Smoothing in the mesher and then fix the height field."
+Asked how big a difference still slopes (0.5 m, 1 m, 0.2 m, always) → "Always slope": no walls between columns of the
+water, each corner the mean of the wet columns round it; walls only at the water's edge.
+Smooth meshed water built 2026-12-01 (`ChunkFlags::smooth_water`, `shared/look/watertiers.json` `smoothMeshed`,
+`dwell-mesh` `smooth_surface`): tops share corners, walls only toward dry ground, the old step slopes and strips left out.
+A close-up of a dam break shows the flood as a sloped surface. Left: long straight slits at chunk seams (each chunk's
+corners on its border come from its own snapshot of the neighbour, meshed at another moment). Test:
+`smooth_water_slopes_between_columns_and_is_closed` (closed from above, no walls between columns).
 
 ## Cherry-picked next (owner, 2026-11-26)
 

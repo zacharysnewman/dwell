@@ -614,6 +614,7 @@ impl Runner {
                     water_tops,
                     cards,
                     plants,
+                    smooth_water: dwell_look::water_tiers::SMOOTH_MESHED,
                 },
                 &damage,
                 // Its species trees' leaf tints, from the generator this worker runs (ADR 0079),
