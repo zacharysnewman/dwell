@@ -9,6 +9,7 @@
 //! `face_y`.
 
 use crate::mesher::{Kinds, PAD, outside_columns, water_levels_with};
+use dwell_world::light::OPEN;
 
 /// A tile's side in texels: the chunk's columns and a one-column apron (neighbours' edges), so
 /// corners on a chunk's border are shared with its neighbour's tile.
@@ -26,7 +27,21 @@ pub const CORNERS: usize = COLUMNS + 1;
 /// The chunk's surface levels from its padded voxels ([`crate::padded_index`] order), face-local
 /// (`mirror` for face B).
 pub fn water_levels(padded: &[u16], mirror: bool) -> Levels {
-    water_levels_with(Kinds::build(), padded, &[], &[], mirror).0
+    water_levels_with(Kinds::build(), padded, &[], &|_| OPEN, mirror).0
+}
+
+/// Packed light `light` (the mesher's padded layout, world-oriented; empty: open sky) as the
+/// lookup a tile's build takes: chunk-local world-oriented cell (−1..=32 per axis) → packed light.
+pub fn padded_light_at(light: &[u8]) -> impl Fn([i32; 3]) -> u8 + '_ {
+    move |[x, y, z]: [i32; 3]| {
+        let inside = [x, y, z]
+            .iter()
+            .all(|&a| (-1..=PAD as i32 - 2).contains(&a));
+        if light.len() < crate::PADDED_VOLUME || !inside {
+            return OPEN;
+        }
+        light[crate::padded_index(x, y, z)]
+    }
 }
 
 /// A flood light (sky, block as shares of 15; the meshes' `light` stream) packed into one float:
@@ -72,6 +87,17 @@ pub struct WaterTile {
 /// read, so the corners at its top and floor match the next chunk's). The client's re-mesh skip:
 /// a chunk whose only changes are its water's levels gets its tile from this, not a mesh job.
 pub fn water_tile(block: &[u16], light: &[u8], mirror: bool) -> Option<WaterTile> {
+    water_tile_lit(block, &padded_light_at(light), mirror)
+}
+
+/// [`water_tile`] with its light read as needed (`light`: chunk-local world-oriented cell, −1..=32
+/// per axis → packed light, as the padded light holds it): the cell over each column's surface,
+/// not a copy of the chunk's 34³ (the streamer reads them from the world's light map).
+pub fn water_tile_lit(
+    block: &[u16],
+    light: &dyn Fn([i32; 3]) -> u8,
+    mirror: bool,
+) -> Option<WaterTile> {
     let kinds = crate::mesher::Kinds::build();
     let inner = crate::mesher::inner_of(block);
     tile_with(
@@ -250,7 +276,7 @@ pub(crate) fn tile_with(
     kinds: &Kinds,
     padded: &[u16],
     outside: &[crate::mesher::Outside],
-    light: &[u8],
+    light: &dyn Fn([i32; 3]) -> u8,
     mirror: bool,
 ) -> Option<WaterTile> {
     let (levels, lights, fluid) = water_levels_with(kinds, padded, outside, light, mirror);

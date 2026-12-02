@@ -132,6 +132,11 @@ pub trait ChunkStore {
     fn mesh_light(&mut self, _coord: Coord) -> Vec<u8> {
         Vec::new()
     }
+    /// World cell `c`'s packed flood light as [`Self::mesh_light`] holds it (open sky without
+    /// one): a water tile reads the few cells it needs.
+    fn light_at(&self, _c: [i32; 3]) -> u8 {
+        dwell_world::light::OPEN
+    }
     /// The chunks whose meshes show a flood-light change since the last call.
     fn light_changed(&mut self) -> Vec<Coord> {
         Vec::new()
@@ -248,6 +253,9 @@ impl ChunkStore for VoxelWorld {
     }
     fn mesh_light(&mut self, coord: Coord) -> Vec<u8> {
         self.padded_light(ChunkCoord::from_array(coord))
+    }
+    fn light_at(&self, c: [i32; 3]) -> u8 {
+        VoxelWorld::light_at(self, c)
     }
     fn light_changed(&mut self) -> Vec<Coord> {
         self.light_mut()
@@ -435,16 +443,16 @@ pub trait Mesher {
 pub trait TerrainView<M> {
     /// Shows a chunk's meshes at `origin`, or removes the chunk (`None`).
     fn set_terrain_chunk(&mut self, coord: Coord, origin: [i32; 3], meshes: Option<M>);
-    /// Redraws only chunk `coord`'s water surface from its new voxels (its mesh block, so the water
-    /// over and under it is read too) and flood light
-    /// (the GPU heightfield's tile, proposals/WATER_GPU_SURFACE.md §3), when only its water
-    /// changed (levels, or cells wetting or drying; a tile made or freed); whether that stands in
-    /// for a re-mesh (false: the chunk is re-meshed).
+    /// Redraws only chunk `coord`'s water surface from its new voxels (its padded block) and
+    /// flood light (`light`: chunk-local world-oriented cell, −1..=32 per axis → packed light, read
+    /// as needed) (the GPU heightfield's tile, proposals/WATER_GPU_SURFACE.md §3), when only its
+    /// water changed (levels, or cells wetting or drying; a tile made or freed); whether that
+    /// stands in for a re-mesh (false: the chunk is re-meshed).
     fn set_water_levels(
         &mut self,
         _coord: Coord,
         _padded: &[u16],
-        _light: &[u8],
+        _light: &dyn Fn([i32; 3]) -> u8,
         _mirror: bool,
     ) -> bool {
         false
@@ -2070,7 +2078,10 @@ where
         // the padded chunk: what lies over and under it is read from the stacked chunks' tiles
         // when drawn (`dwell_mesh::heightfield::StackedTiles`)
         let padded = self.store.padded_chunk(c);
-        let light = self.store.mesh_light(c);
+        let store = &self.store;
+        let origin = c.map(|v| v * CHUNK_SIZE);
+        let light =
+            |l: [i32; 3]| store.light_at([origin[0] + l[0], origin[1] + l[1], origin[2] + l[2]]);
         let mirror = face_of_chunk_y(c[1]) == Face::B;
         self.view.set_water_levels(c, &padded, &light, mirror);
     }
@@ -2084,7 +2095,10 @@ where
         // the padded chunk: what lies over and under it is read from the stacked chunks' tiles
         // when drawn (`dwell_mesh::heightfield::StackedTiles`)
         let padded = self.store.padded_chunk(c);
-        let light = self.store.mesh_light(c);
+        let store = &self.store;
+        let origin = c.map(|v| v * CHUNK_SIZE);
+        let light =
+            |l: [i32; 3]| store.light_at([origin[0] + l[0], origin[1] + l[1], origin[2] + l[2]]);
         let mirror = face_of_chunk_y(c[1]) == Face::B;
         if !self.view.set_water_levels(c, &padded, &light, mirror) {
             return false;
@@ -2398,7 +2412,13 @@ mod tests {
         fn draws_tiles(&self) -> bool {
             self.tiles
         }
-        fn set_water_levels(&mut self, coord: Coord, _: &[u16], _: &[u8], mirror: bool) -> bool {
+        fn set_water_levels(
+            &mut self,
+            coord: Coord,
+            _: &[u16],
+            _: &dyn Fn([i32; 3]) -> u8,
+            mirror: bool,
+        ) -> bool {
             if self.tiles {
                 self.tiled.push(coord);
                 self.mirrors.push(mirror);
