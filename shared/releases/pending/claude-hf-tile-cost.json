@@ -1,5 +1,0 @@
-{
-  "changes": [
-    "Experimental height-grid water: rebuilding the water surface during a flood is cheaper (fewer dropped frames)."
-  ]
-}
