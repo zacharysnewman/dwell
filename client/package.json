@@ -26,6 +26,7 @@
     "e2e:webgpu": "playwright test -c playwright.webgpu.config.ts",
     "bench": "node --experimental-strip-types scripts/bench.ts",
     "bench:warm": "node --experimental-strip-types scripts/warmClient.ts",
+    "water-seams": "node --experimental-strip-types scripts/waterSeams.ts",
     "panoramas": "node --experimental-strip-types scripts/panoramas.ts",
     "sfx:render": "node --experimental-strip-types scripts/renderSfx.ts",
     "check:protocol": "node --experimental-strip-types scripts/check.ts protocol",

@@ -3386,6 +3386,28 @@ impl Client {
             .and_then(|g| g.chunk_revision([x, y, z]))
             .map_or(-1.0, f64::from)
     }
+    /// The water seam check (docs/DEV_TOOLS.md "Water seams"): `start` records each chunk's water
+    /// surface as drawn, `stop` ends it, `report` returns the JSON report (empty when not started).
+    #[wasm_bindgen(js_name = waterSeams)]
+    pub fn water_seams(&self, cmd: &str) -> String {
+        match cmd {
+            "start" => {
+                crate::water_seams::start();
+                "started".into()
+            }
+            "stop" => {
+                crate::water_seams::stop();
+                "stopped".into()
+            }
+            _ => self
+                .inner
+                .borrow_mut()
+                .game
+                .as_mut()
+                .map_or_else(String::new, |g| g.water_seams_report()),
+        }
+    }
+
     /// The chunk's padded voxels in the client's world (the F3 diff).
     #[wasm_bindgen(js_name = paddedChunk)]
     pub fn padded_chunk(&self, x: i32, y: i32, z: i32) -> Vec<u16> {

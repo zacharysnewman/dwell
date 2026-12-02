@@ -355,6 +355,17 @@ over the other both draw, 1074; apart > 5 cm 1074 → 233; the ones left are col
 the front steps > 8 m (heightfield top-down, a scattered patch; meshed close-up, wedges), and the meshed water's straight
 seam along a chunk's side (its neighbours re-meshed at different times, the seam rolled back in #1168). Open until the
 owner looks.
+Owner (2026-12-01), circling the meshed close-up's tan lines and sawtooth: "These look like seams". A probe from one
+snapshot: of 4615 corners two side-by-side chunks both draw, 0 disagree, so the seams on screen are neighbours drawn
+from different moments (inferred, not yet measured on the page). Owner: "I feel like we're circling a bit. Can you
+create tooling to help you validate and resolve the issues?"
+Asked what to check first: "Both: page + native (Recommended)". Built 2026-12-01: the water seam check
+(docs/DEV_TOOLS.md "Water seams", `npm run water-seams`). Its first run caught a rule bug: a column open through the
+chunk with nothing within reach took the chunk's floor as its ground, so two stacked chunks sloped to floors 16 m apart;
+now unknown (the edge stays level, its skirt down). Readings (dam break): the meshed side seams on the page are
+timing (drawn 402–672, rebuilt 10–32); the heightfield's drawn equals rebuilt (side 0–2); the stacked slots left in
+both are the rules' (steps past the 8 m the sky volume reaches: 234–542).
+**Owner should see:** the map and counts for each fix, before and after.
 
 ## Cherry-picked next (owner, 2026-11-26)
 
