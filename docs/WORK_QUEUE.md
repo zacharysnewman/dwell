@@ -366,6 +366,34 @@ now unknown (the edge stays level, its skirt down). Readings (dam break): the me
 timing (drawn 402–672, rebuilt 10–32); the heightfield's drawn equals rebuilt (side 0–2); the stacked slots left in
 both are the rules' (steps past the 8 m the sky volume reaches: 234–542).
 **Owner should see:** the map and counts for each fix, before and after.
+Owner (2026-12-02): "First evaluate if alternative solutions in design would resolve the mesh gaps, like making the
+surface column positions, vertices in a mesh instead of the center of a face? This likely creates new issues too."
+Answer: column-centre vertices move the seam half a cell, they don't fix its cause (neighbours drawn from different
+moments); recommended the heightfield as the surface. Owner (2026-12-02), on "one level a column": "The meshed water
+doesn't do that though (like our aqueduct map section) currently either, no? The height grid should draw everything
+except waterfalls." Confirmed: the meshed smooth surface reads the same one top water a column (`water_runs`).
+Proposed: (1) measure the height grid against the meshed water on High on the M1 Air and at far LOD; (2) the height
+grid draws the whole surface, the meshed water only the waterfalls, the seam check learns the falls' joins; (3) the
+stacked slots past 8 m, options first; (4) the owner compares in game, the height grid becomes the default if it
+wins and the meshed surface goes. Owner (2026-12-02): "Yes do the measurement #1, 2, 3, and 4. Ask me all the
+questions now though, one at a time."
+Answers: (3) the reach: "Read neighbour's tile" (the shader reads the stacked chunk's tile at a top and floor).
+(1) if slower: "Optimize, then go on" (steps 2–4 continue; the height grid is made at least as fast before it is the default).
+(4) the presets: "Every preset" (Low to Ultra and the CPU adapter; the meshed surface code is deleted).
+Compare: "Link only" (?heightfield=1, made to work in the Electron app too; no Settings switch).
+Step 1 measured (2026-12-02, M1 Air, High, `npm run bench -- --warm --compare water-surface-dam water-flood --configs
+raster,heightfield`): the height grid is far dearer. Dam flood: interval p95 18.6 → 66.7 ms, dropped frames 21 → 355,
+`frame.cpu` p95 20.3 → 68.1 ms (`mesh_dirty` 4.1 → 49.7: the main thread rewriting up to 88 tiles a frame,
+`water.tiles`), `gpu.near.water` p95 20.4 → 32.3 ms; river flood `frame.cpu` p95 10.2 → 17.5 ms. A tile costs ~0.19 ms
+natively from the sky volume, ~0.06 ms from the padded chunk. Looks at 60 m: black squares in the height grid's
+surface over the lake (the meshed water has its own holes there). Next, per the answer: optimize (tiles from the padded
+chunk once the shader reads the stacked tiles, fewer neighbour rewrites, the skirts' GPU cost), then steps 2–4.
+Optimized 1 (2026-12-02): a level change rewrites a neighbour's tile only when a changed cell is on the edge they share
+(each change rewrote all eight). Dam flood, height grid: `mesh_dirty` p95 49.7 → 22.4 ms, `frame.cpu` p95 68.1 → 39.0
+ms, dropped frames 355 → 170 (the meshed water: 18.8 ms, 7). Left: tiles from the padded chunk (step 3), each grid
+corner worked out once a tile change rather than in every vertex every frame (`gpu.near.water` p95 20 → 33 ms).
+**Owner should see:** the measurements; then the height grid drawing all water but the falls with no seams on the
+map (side and stacked near 0, falls' joins counted); then both in game to compare.
 
 ## Cherry-picked next (owner, 2026-11-26)
 

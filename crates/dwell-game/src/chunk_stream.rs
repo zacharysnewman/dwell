@@ -644,6 +644,31 @@ fn add(a: Coord, b: Coord) -> Coord {
     [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 }
 
+/// The side-by-side neighbours (dx, dz; diagonals too) whose water tile reads a changed cell: a
+/// tile's padded ring is one column past each edge, so only a cell in an edge column reaches one.
+fn ring_neighbours(changes: &[dwell_protocol::VoxelChange]) -> Vec<[i32; 2]> {
+    let mut out: Vec<[i32; 2]> = Vec::new();
+    let sides = |v: i32| {
+        [
+            (v == 0).then_some(-1),
+            Some(0),
+            (v == CHUNK_SIZE - 1).then_some(1),
+        ]
+    };
+    for c in changes {
+        let i = i32::from(c.index);
+        let (x, z) = (i & 31, (i >> 10) & 31);
+        for dz in sides(z).into_iter().flatten() {
+            for dx in sides(x).into_iter().flatten() {
+                if [dx, dz] != [0, 0] && !out.contains(&[dx, dz]) {
+                    out.push([dx, dz]);
+                }
+            }
+        }
+    }
+    out
+}
+
 /// Chunks waiting to be meshed, in the order they were first marked (a JS `Map`'s order: marking
 /// again keeps the place), so ties in distance go as they did in the TS.
 #[derive(Clone, Debug, Default)]
@@ -1942,12 +1967,15 @@ where
         // Its tile and its neighbours' rewritten now from the water as it is (the heightfield),
         // whatever re-mesh they wait for: a re-mesh's tile is its job's snapshot, older than its
         // neighbours' rewritten tiles, and the seams between them opened.
+        // A neighbour's tile reads this chunk's edge columns only (its padded ring): it is
+        // rewritten when a changed cell lies on the edge it shares, not for every change (each
+        // of the eight rewritten every time was most of a flood's main-thread time, owner's
+        // step 1, 2026-12-02).
         if near_levels_only && self.view.draws_tiles() {
             self.tiles_now.insert(key);
-            for dz in -1..=1 {
-                for dx in -1..=1 {
-                    self.tiles_now.insert([key[0] + dx, key[1], key[2] + dz]);
-                }
+            for n in ring_neighbours(&changes.changes) {
+                self.tiles_now
+                    .insert([key[0] + n[0], key[1], key[2] + n[1]]);
             }
         }
     }
@@ -3209,6 +3237,45 @@ mod tests {
             "rewritten at once: {:?}",
             s.view().tiled
         );
+    }
+
+    // face-a-only: the streamer's bookkeeping is face-blind (the view takes the face's mirror).
+    #[test]
+    fn a_level_change_rewrites_a_neighbours_tile_only_from_the_edge_they_share() {
+        // Owner's step 1 (2026-12-02): every level change rewrote the eight neighbours' tiles
+        // too, most of a flood's main-thread time on the height grid. A neighbour's tile reads
+        // only this chunk's edge columns. Red before: all nine rewritten for a mid-chunk change.
+        let water = dwell_blocks::require("dwell:water");
+        let low = dwell_blocks::liquid_at_fill(water, 0.5);
+        let (mut s, _) = setup();
+        s.view_mut().tiles = true;
+        for x in -1..=1 {
+            for z in -1..=1 {
+                s.on_chunk_data(explicit([x, 0, z], 3, water));
+            }
+        }
+        s.mesh_dirty([0.0; 3], StreamBudget::new(200.0, 100.0), no_clock);
+        flush(&mut s);
+        s.view_mut().tiled.clear();
+        // mid-chunk: its own tile alone
+        s.on_voxel_modification(&[modification([0, 0, 0], 4, &[5 | (5 << 5) | (5 << 10), low])]);
+        s.mesh_dirty([0.0; 3], StreamBudget::new(200.0, 100.0), || 1000.0);
+        let mut tiled = s.view().tiled.clone();
+        tiled.sort_unstable();
+        tiled.dedup();
+        assert_eq!(tiled, vec![[0, 0, 0]], "a mid-chunk change");
+        s.view_mut().tiled.clear();
+        // on its +x edge: the +x neighbour's tile too, no other
+        s.on_voxel_modification(&[modification(
+            [0, 0, 0],
+            5,
+            &[31 | (5 << 5) | (5 << 10), low],
+        )]);
+        s.mesh_dirty([0.0; 3], StreamBudget::new(200.0, 100.0), || 2000.0);
+        let mut tiled = s.view().tiled.clone();
+        tiled.sort_unstable();
+        tiled.dedup();
+        assert_eq!(tiled, vec![[0, 0, 0], [1, 0, 0]], "an edge change");
     }
 
     // face-a-only: the streamer's bookkeeping is face-blind (the view takes the face's mirror).
