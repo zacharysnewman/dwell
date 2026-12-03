@@ -504,10 +504,17 @@ side-by-side comparison): "Do 1, 2, and 4. We'll leave 3 for later." #253 waits.
 then the two side by side, in pictures and numbers.
 Built (2026-12-02): `joinM` 0.2 reached the generated code (it still read 1000). Corners now join in chains (dwell-mesh
 `join_group`): columns within 0.2 m of each other draw a shared corner alike, so a gentle slope has no cracks (the per-
-column rule left 185 side corners up to 0.25 m apart). The meshed smooth water takes the same rule, with a wall down to
-lower water past the join (it stretched across every step, worst 28 m). The seam check takes a gap past both surfaces'
-joins as a wall. Native seams (dam playground, 12 s): height grid 0 side / 0 stacked apart; meshed 2 / 6, worst 0.06 m
-(was 13 / 308, worst 28 m).
+column rule left 185 side corners up to 0.25 m apart). The seam check takes a gap past both surfaces' joins as a wall.
+Native seams (dam playground, 12 s): height grid 0 side / 0 stacked apart.
+Item 2, the meshed water (branch `claude/meshed-walls`, held back): the same rule with a wall down to lower water took
+its native seams from 13 / 308 apart (worst 28 m) to 2 / 6 (worst 0.06 m), but in the bench's flood view the new walls
+draw as bright white wedges (likely the shore foam or falls' white on a wall between water). Fix that first.
+Bench after (dam flood, `gpu.near.water` p50/p95 ms; meshed run with its walls): meshed 13.9/38.7 (was 11.4/30.0),
+height grid 4.2/46.5 (was 3.8/50.7). The walls don't lower the GPU p95: a wall covers about the pixels its sheet did, so
+the sheets were not the main cost. `frame.cpu` p95 25.5 meshed vs 40.4 height grid.
+Item 4, side by side (bench `--compare water-surface-dam`, before / flooding / far-60 / far-200 shots): the height grid
+has no seams but costs more (CPU p95 +15 ms, GPU p95 +8 ms); not yet ready to be the default by the owner's rule
+("Optimize, then go on").
 Owner (2026-12-02): "And finally I'm also seeing a bunch of dark lines on the water that I think are lighting/shadow updates
 gone wrong somehow." (BUGS.md #253) "And also, we started getting z fighting on walls where water touches walls. New bug."
 (BUGS.md #254) "Also set air friction to 0. Air drag I think it's called."

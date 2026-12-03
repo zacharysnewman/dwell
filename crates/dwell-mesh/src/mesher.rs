@@ -3966,33 +3966,17 @@ fn smooth_surface(
                 .unwrap_or(0.0),
         )
     };
-    // the join: within it neighbouring columns slope, past it each keeps its own level and the
-    // higher one's wall stands between (owner, 2026-12-02: "Yes, walls over 0.2 m"; the
-    // heightfield's `joinM`, one rule for both surfaces)
-    // (in cells, the units of `level`)
-    let join = dwell_look::water_tiers::HEIGHTFIELD.join_m / CELL_H;
-    // the corner between columns (i − 1, j − 1) .. (i, j) as the column at `own` draws it: where a
-    // dry column's ground lies under its water there, that ground (the edge slopes down to meet
-    // it; owner, 2026-12-01: "Slope down to the ground"); else the mean of the wet ones joined to
-    // `own` in steps within the join (heightfield.rs `join_group`: columns within the join of
-    // each other draw it alike, so no crack opens between them)
-    let corner = |i: i32, j: i32, own: f64| -> f64 {
+    // the corner between columns (i − 1, j − 1) .. (i, j): where a dry column's ground lies under
+    // the water there, that ground (the edge slopes down to meet it; owner, 2026-12-01: "Slope
+    // down to the ground"); else the mean of the wet ones (a higher bank leaves the water level)
+    let corner = |i: i32, j: i32| -> f64 {
         let cols = [(i - 1, j - 1), (i, j - 1), (i - 1, j), (i, j)];
-        let levels = cols.map(|(x, z)| level(x, z));
-        let (mut lo, mut hi) = (own, own);
-        for _ in 0..3 {
-            for l in levels.iter().flatten() {
-                if *l >= lo - join && *l <= hi + join {
-                    lo = lo.min(*l);
-                    hi = hi.max(*l);
-                }
-            }
-        }
-        let (mut sum, mut n) = (0.0, 0.0);
-        for l in levels.iter().flatten() {
-            if *l >= lo && *l <= hi {
+        let (mut sum, mut n, mut top) = (0.0, 0.0, f64::MIN);
+        for &(x, z) in &cols {
+            if let Some(l) = level(x, z) {
                 sum += l;
                 n += 1.0;
+                top = top.max(l);
             }
         }
         let low = cols
@@ -4001,7 +3985,7 @@ fn smooth_surface(
                 (-1..=N).contains(&x) && (-1..=N).contains(&z) && level(x, z).is_none()
             })
             .filter_map(|&(x, z)| ground(x, z))
-            .filter(|&g| g < hi)
+            .filter(|&g| g < top)
             .fold(f64::MIN, f64::max);
         if low > f64::MIN { low } else { sum / n }
     };
@@ -4010,16 +3994,12 @@ fn smooth_surface(
             let Some(w) = run(cx, cz) else { continue };
             let k = cells.kind(cx, w.top, cz);
             let style = k.style;
-            let own = f64::from(w.level) / CELL_H;
-            let corners = |own: f64| {
-                [
-                    corner(cx, cz, own),
-                    corner(cx + 1, cz, own),
-                    corner(cx + 1, cz + 1, own),
-                    corner(cx, cz + 1, own),
-                ]
-            };
-            let h = corners(own);
+            let h = [
+                corner(cx, cz),
+                corner(cx + 1, cz),
+                corner(cx + 1, cz + 1),
+                corner(cx, cz + 1),
+            ];
             let at = [f64::from(cx), 0.0, f64::from(cz)];
             let lit = cells.flood.cell([cx, w.top + 1, cz]);
             let (color, tile) = surface(&style, 1, 1);
@@ -4048,9 +4028,7 @@ fn smooth_surface(
             }
             // toward a dry column: the wall from the edge down to the water's floor, or only to the
             // top of that column's ground: none in front of a bank or a wall standing over the
-            // water (BUGS.md #254: it lay in the wall's own face and z-fought with it). Toward
-            // water more than the join lower: the wall down to that water's own edge (its corners
-            // as it draws them), the step between two levels ("walls over 0.2 m").
+            // water (BUGS.md #254: it lay in the wall's own face and z-fought with it)
             for (axis, sign, [a, c]) in [
                 (0usize, 1i32, [1usize, 2usize]),
                 (0, -1, [3, 0]),
@@ -4058,30 +4036,14 @@ fn smooth_surface(
                 (2, -1, [0, 1]),
             ] {
                 let (dx, dz) = if axis == 0 { (sign, 0) } else { (0, sign) };
-                let floor = f64::from(w.floor);
-                let (foot_a, foot_c) = match level(cx + dx, cz + dz) {
-                    Some(l) if own - l > join => {
-                        // down past the chunk's floor where this water goes on under it
-                        let under = if w.floor == 0 && cells.kind(cx, -1, cz).liquid {
-                            f64::MIN
-                        } else {
-                            floor
-                        };
-                        let f = corners(l);
-                        (f[a].max(under), f[c].max(under))
-                    }
-                    Some(_) => continue,
-                    None => {
-                        let bottom = ground(cx + dx, cz + dz).map_or(floor, |g| g.max(floor));
-                        (bottom, bottom)
-                    }
-                };
-                if h[a] <= foot_a && h[c] <= foot_c {
+                let bottom = ground(cx + dx, cz + dz)
+                    .map_or(f64::from(w.floor), |g| g.max(f64::from(w.floor)));
+                if level(cx + dx, cz + dz).is_some() || (h[a] <= bottom && h[c] <= bottom) {
                     continue;
                 }
                 let mut pts = vec![
-                    [p[a][0], foot_a.min(h[a]), p[a][2]],
-                    [p[c][0], foot_c.min(h[c]), p[c][2]],
+                    [p[a][0], bottom.min(h[a]), p[a][2]],
+                    [p[c][0], bottom.min(h[c]), p[c][2]],
                     p[c],
                     p[a],
                 ];

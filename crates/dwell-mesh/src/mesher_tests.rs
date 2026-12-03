@@ -4315,19 +4315,17 @@ fn probe_water_holes_by_pair() {
 fn smooth_water_slopes_between_columns_and_is_closed() {
     // face-a-only: the mesher's water, chunk-local cells.
     // Owner, 2026-12-01: smoothed corners in the meshed water ("Always slope"): with
-    // `smooth_water` the tops share corners and the surface stays closed, seen from above at any
-    // angle. Red before: no such mode (terraced). Since 2026-12-02 ("Yes, walls over 0.2 m")
-    // columns slope only within the join: seeds 7 and 11 are rough (steps to 2.5 m, walls between
-    // and still closed), seed 3 gentle (part-filled tops within 2 eighths, 0.125 m: no walls inside).
+    // `smooth_water` the tops share corners (no wall between columns of the water) and the
+    // surface stays closed, seen from above at any angle. Red before: no such mode (terraced).
     let water = water();
-    for (first, base, spread) in [(7u32, 8u32, 40u32), (11, 8, 40), (3, 9, 3)] {
+    for first in [7u32, 11] {
         let mut cells = Vec::new();
         let mut seed = first;
         for x in 2..30 {
             for z in 2..30 {
                 cells.push((x, 0, z, stone()));
                 seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
-                let eighths = base + (seed >> 16) % spread;
+                let eighths = 8 + (seed >> 16) % 40;
                 let (full, part) = ((eighths / 8) as i32, eighths % 8);
                 for y in 1..=full {
                     cells.push((x, y, z, water));
@@ -4360,9 +4358,6 @@ fn smooth_water_slopes_between_columns_and_is_closed() {
                 .map(|r| [r[3], r[5]])
                 .collect::<Vec<_>>()
         );
-        if spread > 3 {
-            continue;
-        }
         // Sloped: no vertical water faces inside the patch (walls only at its edge).
         let t = &m.transparent;
         let inner_walls = t
@@ -4440,54 +4435,4 @@ fn smooth_waters_edge_slopes_down_to_lower_ground_and_stays_level_at_a_bank() {
     );
     let bank = at_x(4.0).into_iter().fold(f64::MIN, f64::max);
     assert!(bank > 4.5, "level against the bank: {bank}");
-}
-
-#[test]
-fn smooth_water_keeps_a_wall_at_a_step_past_the_join() {
-    // face-a-only: the mesher's water, chunk-local cells.
-    // Owner, 2026-12-02 ("Yes, walls over 0.2 m"): a corner shared by four columns took the mean
-    // of the wet ones, so a pool beside a lake 4 m higher sloped up to it in a sheet across the
-    // whole step (the flood's tall see-through sheets). Now each side keeps its level and a wall
-    // stands between. Red before: sloped triangles spanning the step.
-    let water = water();
-    let mut cells = Vec::new();
-    for z in 2..12 {
-        for x in 2..20 {
-            cells.push((x, 0, z, stone()));
-            let top = if x < 10 { 9 } else { 1 };
-            for y in 1..=top {
-                cells.push((x, y, z, water));
-            }
-        }
-    }
-    let flags = ChunkFlags {
-        smooth_water: true,
-        ..ChunkFlags::default()
-    };
-    let m = super::mesh_chunk_flags(&voxels(&cells), &[], false, [0, 0, 0], &[], None, flags)
-        .map(in_cells)
-        .expect("meshes");
-    let t = &m.transparent;
-    let (mut sheets, mut walls) = (0, 0);
-    for tri in t.indices.chunks_exact(3) {
-        let v = [0, 1, 2].map(|k| vertex(&t.positions, tri[k]));
-        if !v.iter().all(|p| p[2] > 3.0 && p[2] < 11.0) {
-            continue;
-        }
-        let ys = v.map(|p| p[1]);
-        let (lo, hi) = (
-            ys.iter().copied().fold(f64::MAX, f64::min),
-            ys.iter().copied().fold(f64::MIN, f64::max),
-        );
-        let vertical = v.iter().all(|p| (p[0] - v[0][0]).abs() < 1e-9);
-        if hi - lo > 1.0 {
-            if vertical && (v[0][0] - 10.0).abs() < 1e-9 {
-                walls += 1;
-            } else if !vertical {
-                sheets += 1;
-            }
-        }
-    }
-    assert_eq!(sheets, 0, "sloped triangles spanning the step");
-    assert!(walls > 0, "a wall at x = 10 from the lake down to the pool");
 }
