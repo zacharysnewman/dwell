@@ -2,6 +2,12 @@
   "$comment": "What changed in each build (docs/RELEASES.md §3): a few short lines per version, newest first, shown on the launcher's version page and in the main menu's Versions page. Every release needs its entry: a client test fails when client/package.json's version has none, and the release script refuses to publish without one. Earlier entries were drafted from the merged pull requests' titles (2026-10-28).",
   "versions": [
     {
+      "version": "0.76.79",
+      "changes": [
+        "Distant water keeps up with nearby water much better during floods: far land shows a flood within about a second near you instead of several seconds or more later."
+      ]
+    },
+    {
       "version": "0.76.78",
       "changes": [
         "Water steps taller than 0.2 m now stand as water walls instead of stretching into tall see-through sheets.",
