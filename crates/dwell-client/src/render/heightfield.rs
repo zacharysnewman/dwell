@@ -56,6 +56,7 @@ const HF_DRY: f32 = {dry:?};\n\
 const HF_JOIN_M: f32 = {join:?};\n\
 const HF_CHUNK_H: f32 = {chunk_h:?};\n\
 const HF_CELL_H: f32 = {cell_h:?};\n\
+const HF_KNOWN_GROUND_M: f32 = {known_ground:?};\n\
 const HF_LIGHT_SPAN: f32 = {span:?};\n\
 const HF_GRID_VERTICES: u32 = {grid}u;\n\
 @group({group}) @binding(0) var hf_heights: texture_2d<f32>;\n\
@@ -139,7 +140,10 @@ fn hf_skirt(tile: vec2i, index: u32, o: ptr<function, FluidOut>) -> bool {{\n\
     let beside = hf_level(tile, own + sides[side]);\n\
     if !hf_drawn(level) || (hf_wet(beside) && level - beside <= HF_JOIN_M) {{ return false; }}\n\
     var bottom = hf_floor(tile, own);\n\
-    if hf_wet(beside) {{ bottom = max(bottom, beside); }}\n\
+    // beside dry ground: down to its top only, none in front of a wall over the water\n\
+    // (dwell-mesh `skirt_bottom_grounded`; BUGS.md #254)\n\
+    let ground = hf_floor(tile, own + sides[side]);\n\
+    if hf_wet(beside) {{ bottom = max(bottom, beside); }} else if ground < HF_KNOWN_GROUND_M {{ bottom = max(bottom, ground); }}\n\
     if bottom >= level {{ return false; }}\n\
     let k = index % 6u;\n\
     let which = array<u32, 6>(0u, 1u, 1u, 0u, 1u, 0u);\n\
@@ -206,6 +210,7 @@ fn heightfield_vs(@builtin(vertex_index) index: u32, @builtin(instance_index) k:
     o.flood = hf_corner_light(tile, corner);\n\
     return o;\n\
 }}\n",
+        known_ground = dwell_mesh::heightfield::KNOWN_GROUND_M,
         tile = TILE,
         columns = COLUMNS,
         dry = DRY,

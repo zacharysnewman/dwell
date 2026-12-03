@@ -4026,8 +4026,9 @@ fn smooth_surface(
                     Some((&[1.0; 3], &[lit; 3])),
                 );
             }
-            // toward a dry column: the wall from the edge down to the water's floor
-            let bottom = f64::from(w.floor);
+            // toward a dry column: the wall from the edge down to the water's floor, or only to the
+            // top of that column's ground: none in front of a bank or a wall standing over the
+            // water (BUGS.md #254: it lay in the wall's own face and z-fought with it)
             for (axis, sign, [a, c]) in [
                 (0usize, 1i32, [1usize, 2usize]),
                 (0, -1, [3, 0]),
@@ -4035,12 +4036,14 @@ fn smooth_surface(
                 (2, -1, [0, 1]),
             ] {
                 let (dx, dz) = if axis == 0 { (sign, 0) } else { (0, sign) };
+                let bottom = ground(cx + dx, cz + dz)
+                    .map_or(f64::from(w.floor), |g| g.max(f64::from(w.floor)));
                 if level(cx + dx, cz + dz).is_some() || (h[a] <= bottom && h[c] <= bottom) {
                     continue;
                 }
                 let mut pts = vec![
-                    [p[a][0], bottom, p[a][2]],
-                    [p[c][0], bottom, p[c][2]],
+                    [p[a][0], bottom.min(h[a]), p[a][2]],
+                    [p[c][0], bottom.min(h[c]), p[c][2]],
                     p[c],
                     p[a],
                 ];

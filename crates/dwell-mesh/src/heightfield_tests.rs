@@ -958,3 +958,64 @@ dwell_world::both_faces!(
         }
     }
 );
+
+// both-faces: the same face-local fixture on either face draws nothing in the wall's plane.
+#[test]
+fn water_draws_no_face_in_a_wall_standing_over_it_on_both_faces() {
+    // BUGS.md #254 (owner, 2026-12-02): "we started getting z fighting on walls where water
+    // touches walls." A pool (x 2..10, rows 4..=12) against a stone wall (x 10..12, up to row 20):
+    // the smooth meshed water drew its edge's wall down to the water's floor in the stone's face
+    // (x = 10), and the heightfield's skirt the same. Red before: 56 triangles there.
+    let water = water();
+    let mut cells = Vec::new();
+    for z in -1..=32 {
+        for x in -1..=32 {
+            for y in -1..4 {
+                cells.push((x, y, z, stone()));
+            }
+            if (10..12).contains(&x) {
+                for y in 4..20 {
+                    cells.push((x, y, z, stone()));
+                }
+            }
+            if (2..10).contains(&x) && (2..30).contains(&z) {
+                for y in 4..=12 {
+                    cells.push((x, y, z, water));
+                }
+            }
+        }
+    }
+    let local = voxels(&cells);
+    for mirror in [false, true] {
+        let block = if mirror {
+            mirror_padded(&local)
+        } else {
+            local.clone()
+        };
+        let flags = ChunkFlags {
+            smooth_water: true,
+            ..ChunkFlags::default()
+        };
+        let m = mesh_chunk_flags(&block, &[], mirror, [0; 3], &[], None, flags).unwrap();
+        let p = &m.transparent.positions;
+        let in_wall = m
+            .transparent
+            .indices
+            .chunks(3)
+            .filter(|t| t.iter().all(|&i| (p[3 * i as usize] - 10.0).abs() < 1e-4))
+            .count();
+        assert_eq!(in_wall, 0, "meshed, mirror {mirror}");
+        let tile = water_tile(&block, &[], mirror).expect("a tile");
+        let fl = floors(&tile);
+        // whole triangles (three vertices in a row) lying in the wall's plane
+        let skirts = (0..SKIRT_VERTICES / 3)
+            .filter(|t| {
+                (0..3).all(|k| {
+                    skirt_vertex(&tile.levels, &fl, 0.2, 3 * t + k)
+                        .is_some_and(|p| (p[0] - 10.0).abs() < 1e-4)
+                })
+            })
+            .count();
+        assert_eq!(skirts, 0, "skirts, mirror {mirror}");
+    }
+}
