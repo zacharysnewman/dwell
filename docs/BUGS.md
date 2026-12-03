@@ -26,8 +26,12 @@ tree's anchor and reads the map there, as its impostor does). The cause found (2
 at seed 0's spawn shows bare trunks and whole real trees under the billboards, and `treeReport`'s `taggedChunks` is 0 of
 735: in the page no chunk mesh carries its trees' runs (`tree_log_runs`, `tree_leaf_runs`), so every real trunk and leaf
 draws whatever its tree's state. Natively the same job on seed 0 tags them (`jobs/mod.rs`
-`probe_seed_0_spawn_tree_tags`: the tree at (7542, 8509)'s trunk and leaves carry its anchor). Next: why the page's
-workers mesh without the trees' claims. Owner should see: each tree its billboard or its real self, never both, switched
+`a_meshing_worker_without_the_world_hands_no_tree_over`: the tree at (7542, 8509)'s trunk and leaves carry its anchor).
+The page's meshing workers loaded no world (web/jobs.rs, Phase 24e's split, from before the trees' claims and tints), and
+a chunk meshed without it carries no tree runs (and no species leaf tints). Fixed 2026-12-03: every page worker loads the
+world; in the page `taggedChunks` 0 → 387 of 735, every billboard tree's trunk and leaves tagged, and with the billboards
+hidden nothing of those trees draws. Cost: ~+640 MB (the four meshing workers ~41 → ~200 MB each). Left: big trees
+switch sooner than the rest (`switch_distance`). Owner should see: each tree its billboard or its real self, never both, switched
 at one distance.
 
 ### 253. Dark lines on the water (owner, 2026-12-02)

@@ -926,56 +926,46 @@ mod tests {
     );
 
     #[test]
-    #[ignore = "a probe: seed 0's spawn forest's tree tags (BUGS.md #255)"]
-    fn probe_seed_0_spawn_tree_tags() {
+    fn a_meshing_worker_without_the_world_hands_no_tree_over() {
         // face-a-only: seed 0's spawn, face A.
-        let r = Runner::world(GENERATOR_TERRAIN, 0);
-        for (anchor, day) in [
-            ([7542, 1713, 8509], 0.0),
-            ([7542, 1713, 8509], 0.4),
-            ([7514, 1720, 8478], 0.0),
-        ] {
-            for up in [0, 8, 16] {
-                let coord = dwell_world::chunk_of(anchor[0], anchor[1] + up, anchor[2]);
-                let mut world = dwell_world::VoxelWorld::new(
-                    dwell_worldgen::generator_for(GENERATOR_TERRAIN, 0),
-                    None,
-                );
-                let padded = world.padded_box(coord, [1, 1, 1]);
-                let Output::ChunkMesh(m) = r.run(Job::MeshChunk {
-                    padded,
-                    light: Vec::new(),
-                    mirror: false,
-                    origin: [coord.x, coord.y, coord.z].map(|v| v * dwell_world::CHUNK_SIZE),
-                    cuts: Vec::new(),
-                    damage: Vec::new(),
-                    ground: None,
-                    water_tops: true,
-                    cards: false,
-                    plants: 0,
-                    day,
-                    water_look: WaterLook::default(),
-                }) else {
-                    panic!("a chunk's mesh")
-                };
-                let logs = dwell_mesh::tree_log_ranges(&m.opaque);
-                let leaves = dwell_mesh::tree_leaf_ranges(&m.cutout);
-                let fade = m
-                    .cutout
-                    .plants
-                    .chunks(4)
-                    .filter(|p| p[3] == dwell_mesh::TREE_LEAF_FADE)
-                    .count();
-                println!(
-                    "anchor {anchor:?} day {day} +{up} rows chunk {coord:?}: log runs {} (first {:?}), leaf runs {} (first {:?}), leaf verts {fade}, opaque tree_logs {}",
-                    logs.len(),
-                    logs.first().map(|r| r.0.clone()),
-                    leaves.len(),
-                    leaves.first().map(|r| r.0.clone()),
-                    m.opaque.tree_logs,
-                );
-            }
-        }
+        // BUGS.md #255 (owner, 2026-12-03: "the billboards are showing up with the physical trees
+        // still both at the same time"): the page's meshing workers loaded no world (web/jobs.rs,
+        // Phase 24e's split), and a chunk meshed without it carries no tree runs, so its real
+        // trunks and leaves drew under their billboards. Every page worker now loads the world;
+        // this pins why: the same chunk meshed by a world worker carries its tree, by a
+        // mesher-only one none. (In the page, before and after: `treeReport` taggedChunks 0 of
+        // 735, then 387.)
+        let anchor = [7542, 1713, 8509];
+        let coord = dwell_world::chunk_of(anchor[0], anchor[1] + 8, anchor[2]);
+        let mut world =
+            dwell_world::VoxelWorld::new(dwell_worldgen::generator_for(GENERATOR_TERRAIN, 0), None);
+        let padded = world.padded_box(coord, [1, 1, 1]);
+        let job = |padded: Vec<u16>| Job::MeshChunk {
+            padded,
+            light: Vec::new(),
+            mirror: false,
+            origin: [coord.x, coord.y, coord.z].map(|v| v * dwell_world::CHUNK_SIZE),
+            cuts: Vec::new(),
+            damage: Vec::new(),
+            ground: None,
+            water_tops: true,
+            cards: false,
+            plants: 0,
+            day: 0.0,
+            water_look: WaterLook::default(),
+        };
+        let runs = |r: &Runner| {
+            let Output::ChunkMesh(m) = r.run(job(padded.clone())) else {
+                panic!("a chunk's mesh")
+            };
+            dwell_mesh::tree_log_ranges(&m.opaque).len()
+                + dwell_mesh::tree_leaf_ranges(&m.cutout).len()
+        };
+        assert!(
+            runs(&Runner::world(GENERATOR_TERRAIN, 0)) > 0,
+            "a world worker hands its tree over"
+        );
+        assert_eq!(runs(&Runner::mesher()), 0, "a mesher-only worker none");
     }
 
     #[test]

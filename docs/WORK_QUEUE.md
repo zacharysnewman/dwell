@@ -659,6 +659,17 @@ Parked (2026-12-03): the dammed-river probe (`water_lod.rs` `probe_a_dammed_rive
 dam site's coordinates (the terrain has moved on); it needs a current dammed river to measure.
 Proposed: each tree switches as one (a neighbour's columns can't show its leaves while its billboard draws) and big
 trees switch at the same distance as the rest. Owner (2026-12-03): "Yes go ahead with the tree fixes".
+Owner (2026-12-03), on the older choice that a near tree's trunk stays drawn while its billboard shows (impostors.rs
+`imp_vs`, BUGS.md #106: the billboard stands at its crown's near side so the trunk doesn't show as bare sticks in front):
+"we definitely don't want any part of the real tree to show except as it transitions to/from a billboard (and obviously
+when it's not a billboard." And, as a standing rule: "When we're talking about changes and old rules seem to conflict
+with what I'm asking for, ask if we should change the rule."
+**Owner should see:** no real trunk, branch or leaf of a tree while it is its billboard, except during the fade.
+Found and fixed (2026-12-03, BUGS.md #255): the page's meshing workers loaded no world, so no chunk mesh carried its trees
+(`treeReport` taggedChunks 0 of 735) and every real trunk and leaf drew under its billboard (`hideImpostors` showed bare
+trunks and whole trees there). Every worker now loads the world: 387 of 735 tagged, nothing of a billboard tree drawn under
+it. Cost ~+640 MB (meshing workers ~41 → ~200 MB each): asked the owner. Also back: the species leaf tints (ADR 0079) the
+page never drew.
 Client's share measured (2026-12-02, dam flood bench, new telemetry `lod.refetch.l1`–`l8`: a section told it may be out
 of date → its new content arriving): p50 30–330 ms a level, p95 0.15–2 s (levels 1–2 the slowest, ~2 s). Clients hear
 only of level-8 sections (the index level), rewritten every 2–6 s in the flood, then walk down a level at a time (a
