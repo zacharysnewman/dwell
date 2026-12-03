@@ -1,5 +1,0 @@
-{
-  "changes": [
-    "No more air drag on the player: falls and long slides keep speeding up. Fall damage heights are unchanged (5 m first hurts, 15 m kills)."
-  ]
-}
