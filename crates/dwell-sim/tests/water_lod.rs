@@ -440,3 +440,92 @@ fn probe_a_reopened_flooded_worlds_lod() {
         &bad[..bad.len().min(10)]
     );
 }
+
+#[test]
+#[ignore = "a measurement: how far the far water (the LOD sections) lags a dam break, per level"]
+fn measure_the_far_waters_lag_in_a_dam_break() {
+    // face-a-only: a scene on face A.
+    // Owner, 2026-12-02: "It looks like far water chunks still leave big gaps with close chunks?"
+    // Each second after the 64-block dam goes, the modified sections that differ from a recompute
+    // of the world as it is then (stale), per level: how late the far water is drawn on the server.
+    // `DWELL_SCENE` names another scene. Run: cargo test --release -p dwell-sim --test water_lod
+    // far_waters_lag -- --ignored --nocapture
+    let name = std::env::var("DWELL_SCENE").unwrap_or_else(|_| "dam_playground_64".into());
+    let path = format!(
+        "{}/../../shared/theater/scenes/{}.json",
+        env!("CARGO_MANIFEST_DIR"),
+        name
+    );
+    let scene = dwell_sim::scene::Scene::parse(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let mut f = Fixture::new(ServerConfig {
+        lod_threads: Some(0),
+        ..flat()
+    });
+    f.server.build_scene(&scene);
+    let generator = dwell_worldgen::lod_generator_for(dwell_world::GENERATOR_FLAT, 0);
+    let mut runner =
+        dwell_sim::jobs::JobRunner::new(dwell_world::flat_generator(), generator.clone());
+    let mut step = |f: &mut Fixture| {
+        f.server.step();
+        f.take_all();
+        while let Some(job) = f.server.take_job() {
+            let done = runner.run(&job).expect("a job");
+            assert!(f.server.deliver_job(&done));
+        }
+    };
+    for _ in 0..600 {
+        step(&mut f);
+    }
+    println!(
+        "before the break: stale {:?}",
+        lod_matches_world(&mut f, generator.clone()).len()
+    );
+    f.server.scene_event(&scene, 0).unwrap();
+    // each section's revision and the second it was last rewritten (0: not since the break)
+    let mut written: std::collections::HashMap<String, (u32, u32)> =
+        std::collections::HashMap::new();
+    let hold_s = |level: i32| dwell_sim::lod_propagation::water_hold_at(120, level) as f64 / 60.0;
+    for s in 1..=180u32 {
+        for _ in 0..60 {
+            step(&mut f);
+        }
+        for (c, sec) in f.server.lod().sections() {
+            let e = written.entry(format!("{c:?}")).or_insert((sec.revision, 0));
+            if e.0 != sec.revision {
+                *e = (sec.revision, s);
+                // the index level's rewrites are all a client hears of (LodIndexUpdate)
+                if c.level == dwell_world::lod::INDEX_LEVEL {
+                    println!("t={s:>2}s index-level section {c:?} rewritten: clients told");
+                }
+            }
+        }
+        if s % 30 != 0 {
+            continue;
+        }
+        // per level: (stale, of those waiting past their level's hold + 2 s, the longest wait s)
+        let mut by: std::collections::BTreeMap<i32, (usize, usize, u32)> = Default::default();
+        for b in lod_matches_world(&mut f, generator.clone()) {
+            let key = b
+                .split(" differs")
+                .next()
+                .unwrap()
+                .split(" missing")
+                .next()
+                .unwrap();
+            let level: i32 = key
+                .split("level: ")
+                .nth(1)
+                .and_then(|r| r.split(',').next())
+                .and_then(|l| l.trim().parse().ok())
+                .unwrap_or(-1);
+            let wait = s - written.get(key).map_or(0, |w| w.1);
+            let e = by.entry(level).or_default();
+            e.0 += 1;
+            if f64::from(wait) > hold_s(level) + 2.0 {
+                e.1 += 1;
+                e.2 = e.2.max(wait);
+            }
+        }
+        println!("t={s:>2}s level: (stale, past their hold, longest s) {by:?}");
+    }
+}

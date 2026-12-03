@@ -471,6 +471,8 @@ struct Node {
     needs_answer: bool,
     /// Held content may be out of date: ask again with its revision (drawn meanwhile).
     stale: bool,
+    /// When it was last told its content may be out of date (ms; the far water's refetch wait).
+    stale_since: Option<f64>,
     asked: Option<f64>,
     generating: bool,
     meshing: bool,
@@ -507,6 +509,11 @@ impl Node {
 
 /// The client's whole-world view. See the module docs.
 pub struct LodSystem {
+    /// The time of the message being handled (ms), for `stale_since`.
+    now_ms: f64,
+    /// Sections' waits from told out of date to their new content (level, ms), for telemetry
+    /// (owner, 2026-12-02, the far water's lag: "3 next"); drained by `take_refetch_waits`.
+    refetch_waits: Vec<(i32, f64)>,
     nodes: HashMap<LodId, Node>,
     seq: u64,
     bounds: HashMap<LodId, Bounds>,
@@ -648,6 +655,8 @@ impl LodSystem {
             position: [0.0; 3],
             camera_chunk: ChunkCoord::default(),
             chunk_asked: HashMap::default(),
+            now_ms: 0.0,
+            refetch_waits: Vec::new(),
             chunk_credit: 0.0,
             last_chunk_request_ms: None,
             wanted_chunks: Vec::new(),
@@ -860,7 +869,13 @@ impl LodSystem {
 
     /// A message of the lod stream (LodIndex, LodIndexUpdate, LodData; others are ignored), of
     /// `byte_length` bytes on the wire.
+    /// The refetch waits since the last call: (level, ms from told out of date to new content).
+    pub fn take_refetch_waits(&mut self) -> Vec<(i32, f64)> {
+        std::mem::take(&mut self.refetch_waits)
+    }
+
     pub fn on_message(&mut self, m: &Message, byte_length: usize, now_ms: f64) {
+        self.now_ms = now_ms;
         self.revision += 1;
         self.received.push_back((now_ms, byte_length));
         match m {
@@ -880,6 +895,9 @@ impl LodSystem {
         node.asked = None;
         node.needs_answer = false;
         node.stale = false;
+        if let Some(t) = node.stale_since.take() {
+            self.refetch_waits.push((node.coord.level, self.now_ms - t));
+        }
         match m.form {
             LodForm::Unchanged => {}
             LodForm::Generated => {
@@ -1783,6 +1801,7 @@ impl LodSystem {
                     revision: 0,
                     needs_answer,
                     stale: false,
+                    stale_since: None,
                     asked: None,
                     generating: false,
                     meshing: false,
@@ -1834,6 +1853,7 @@ impl LodSystem {
                         n.needs_answer = true;
                     } else {
                         n.stale = true;
+                        n.stale_since.get_or_insert(self.now_ms);
                     }
                 }
                 if c.level == MAX_LEVEL {
@@ -1864,6 +1884,7 @@ impl LodSystem {
                 k.needs_answer = true;
             } else {
                 k.stale = true;
+                k.stale_since.get_or_insert(self.now_ms);
             }
         }
     }

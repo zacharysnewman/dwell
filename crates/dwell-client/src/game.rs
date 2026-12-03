@@ -2398,6 +2398,10 @@ impl<S: Scene> Game<S> {
             Message::LodIndex(_) | Message::LodIndexUpdate(_) | Message::LodData(_) => {
                 if let Some(lod) = &mut self.lod {
                     lod.on_message(&m, byte_len, now_ms);
+                    // the far water's lag (owner, 2026-12-02): told out of date → new content
+                    for (level, ms) in lod.take_refetch_waits() {
+                        telemetry::sample(LOD_REFETCH[level.clamp(1, 8) as usize - 1], ms);
+                    }
                 }
             }
             Message::PhysicsSnapshot(s) => {
@@ -8722,3 +8726,16 @@ fn point_in_cell(cell: [i32; 3], p: [u8; 3]) -> [f64; 3] {
     let size = [1.0, dwell_world::CELL_H, 1.0];
     std::array::from_fn(|k| centre[k] + (f64::from(p[k]) / 255.0 - 0.5) * size[k])
 }
+
+/// Telemetry names of the LOD's refetch waits by level (1..=8): from a section told its content
+/// may be out of date to its new content arriving (the far water's lag, owner 2026-12-02).
+const LOD_REFETCH: [&str; 8] = [
+    "lod.refetch.l1",
+    "lod.refetch.l2",
+    "lod.refetch.l3",
+    "lod.refetch.l4",
+    "lod.refetch.l5",
+    "lod.refetch.l6",
+    "lod.refetch.l7",
+    "lod.refetch.l8",
+];

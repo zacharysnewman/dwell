@@ -525,6 +525,28 @@ sparkle on the walls (gone with `?waterdbg=glint,sparkle`, not with `foam`): bot
 (render/water.rs `glint_share`: none below 0.5 of up, all above 0.8). Bench (dam flood, `gpu.near.water` p50/p95 ms):
 meshed 12.7/37.9, height grid 4.1/44.8; the flooding and 60 m shots show no wedges. Native seams: meshed 2 side / 6
 stacked apart, worst 0.06 m (was 13 / 308, worst 28 m).
+Owner (2026-12-02), on the height grid still slower (GPU worst frames 44.8 vs 37.9 ms, CPU 39 vs 25 ms): "Let's table
+GPU height field again." Tabled: the meshed water stays the default. Then, circling the flooding shot's far side (near
+water ending at a line, the dark valley side beyond it): "It looks like far water chunks still leave big gaps with close
+chunks?" (the far-water item above).
+Proposed: (1) diagnose (missing, late or wrong far water, by logging it against the real water in the dam flood); (2) fix
+how changes reach far chunks, with a test; (3) detail by distance only if needed. Owner: "Yes that sounds reasonable but
+let's chat before implementing any design decisions in #3."
+**Owner should see:** in a flood, the far water meeting the near water with no gap, the valley beyond showing the flood.
+Diagnosed (2026-12-02, native, `water_lod.rs` `measure_the_far_waters_lag_in_a_dam_break`): late, not stuck. A section
+the water changes waits its level's hold before it is recomputed (2 s at levels 1 and 2, doubling to 32 s from level 6),
+each after the level under it, so a flood's far water is ~2 s late at level 1, ~4 s at 2, up to ~1 min far out; at any
+moment only 0–6 of ~165 changed sections waited past their hold. At an 8 m/s front, 2–4 s is 15–30 m at the near/far
+line. Options given: shorter holds; a water-only fast path; measure the client's share first. Owner: "3 next".
+Owner (2026-12-02), same message: "we'll probably want to interpolate water and other physics objects on the client to
+make it look smoother, since now it's choppy with server physics tick." Queued after the far water; a design (questions
+first).
+**Owner should see:** water and moving bodies gliding smoothly between the server's ticks, not stepping.
+Client's share measured (2026-12-02, dam flood bench, new telemetry `lod.refetch.l1`–`l8`: a section told it may be out
+of date → its new content arriving): p50 30–330 ms a level, p95 0.15–2 s (levels 1–2 the slowest, ~2 s). Clients hear
+only of level-8 sections (the index level), rewritten every 2–6 s in the flood, then walk down a level at a time (a
+round trip each), so level 1 shows the water some seconds after the server's own 2 s+ hold: in all ~4–10 s late near
+the line, more far out.
 Owner (2026-12-02): "And finally I'm also seeing a bunch of dark lines on the water that I think are lighting/shadow updates
 gone wrong somehow." (BUGS.md #253) "And also, we started getting z fighting on walls where water touches walls. New bug."
 (BUGS.md #254) "Also set air friction to 0. Air drag I think it's called."
