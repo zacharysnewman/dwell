@@ -1,6 +1,0 @@
-{
-  "changes": [
-    "Water steps taller than 0.2 m now stand as water walls instead of stretching into tall see-through sheets.",
-    "Water's sun glint and sparkle stay on its surface, not on the walls between levels."
-  ]
-}
