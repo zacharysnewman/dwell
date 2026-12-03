@@ -582,6 +582,9 @@ interface DwellDebug {
    * last frame and the last upload error. Not ready: the near crowns and the LOD's trees draw.
    */
   impostors(): ImpostorStatus;
+  /** The trees within `radius` m and what of each draws: its real tree, its billboard or both
+   * (BUGS.md #255; docs/DEV_TOOLS.md), parsed JSON. */
+  treeReport(radius: number): unknown;
   /**
    * The impostors' debug view (BUGS.md #106): 0 off, 1 the quads solid, 2 the silhouettes solid,
    * 3 the albedo unlit; `ambient` and `albedo` override impostors.json `leafShade` for tuning.
@@ -1894,6 +1897,7 @@ async function start(): Promise<App | null> {
     },
     ecology: () => client.ecology() as EcologyReadout | null,
     impostors: () => client.impostorStatus() as ImpostorStatus,
+    treeReport: (radius) => JSON.parse(client.treeReport(radius)) as unknown,
     impostorDebug: (mode, ambient, albedo) => {
       client.setImpostorDebug(mode, ambient ?? -1, albedo ?? -1);
     },

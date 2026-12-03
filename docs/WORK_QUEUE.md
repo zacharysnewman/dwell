@@ -635,6 +635,28 @@ scene's terrain isn't written where its file places it in the page (a test-setup
 Found in the code meanwhile: a player standing on a moving body is carried by its velocity (`step_platform`, v + ω × r,
 from the client's extrapolated stand-in), not held in its frame; a snapshot's correction of the body then slides the
 player on the deck and snaps them back. The owner's rule (held relative to the raft while grounded on it) is the fix.
+Owner (2026-12-03), on the change list: "Make switches for #1166 and #1170. I think I may like the look of the more blocky
+surface."
+**Owner should see:** the smooth surface (#1166) and the edge sloping to lower ground (#1170) each switchable, to compare
+the blocky stepped water with the smooth one in game.
+Built (2026-12-03, #1192): `?watersmooth=0` meshes the blocky stepped tops (#1166 off), `?wateredge=0` keeps the smooth
+surface level to its edge over lower ground (#1170 off), carried by each chunk mesh job (`jobs::WaterLook`); meshed water
+only, set at the join; bench configs `water-blocky`, `water-noedge`. Waiting on the owner's comparison.
+Owner (2026-12-03): "After that, billboards on trees have 2 problems I'm seeing. They're showing through walls that are
+closer than them, so they're not properly depth sorted. And the billboards are showing up with the physical trees still
+both at the same time. Reiterate these issues and create tooling to test when a given tree or its billboard or both are
+present at a given distance. This isn't checkable visually as the billboard usually covers the real tree. For context on
+this, it seems like the real trees are showing up at a good distance but the billboards are continuing to show until you
+get "near"."
+**Owner should see:** (1) a tree's billboard hidden by a wall or hill in front of it; (2) each tree drawn as either its
+billboard or its real self, never both, handed over at one distance; and a tool that says, for a given tree at a given
+distance, whether its real tree, its billboard or both are drawn.
+Built (2026-12-03): `__dwell.treeReport(radius)` (docs/DEV_TOOLS.md; BUGS.md #255, #256). First readings at seed 0's spawn:
+big trees stay billboards inside the 54 m switch (42–54 m; `switch_distance` switches them by their box's far edge, up to
+16 m sooner); a tree at 41.5 m drew its billboard while 11 of its columns, owned by a near neighbour, showed real
+leaves (`both`). The see-through (#256) not reproduced yet. Fixes wait on the owner's call.
+Parked (2026-12-03): the dammed-river probe (`water_lod.rs` `probe_a_dammed_rivers_rise`) found no water at the old seed-0
+dam site's coordinates (the terrain has moved on); it needs a current dammed river to measure.
 Client's share measured (2026-12-02, dam flood bench, new telemetry `lod.refetch.l1`–`l8`: a section told it may be out
 of date → its new content arriving): p50 30–330 ms a level, p95 0.15–2 s (levels 1–2 the slowest, ~2 s). Clients hear
 only of level-8 sections (the index level), rewritten every 2–6 s in the flood, then walk down a level at a time (a

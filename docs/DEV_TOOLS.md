@@ -1895,6 +1895,11 @@ A column whose water shows that no chunk covers is a **hole**.
   the water's blocky stepped tops instead of the smooth surface (#1166); `?wateredge=0` keeps the smooth surface level to
   its edge over lower dry ground instead of sloping down to it (#1170). Set at the join (reload to switch); the meshed
   water only (the height grid's `?heightfield=1` keeps its own).
+- **Trees: real, billboard or both** (owner, 2026-12-03, BUGS.md #255): `__dwell.treeReport(radius)` lists the trees
+  within `radius` m (nearest first) as the hand-over has them: crown and switch distances, near share (1 real leaves, 0
+  billboard), `impostor` (its billboard draws), `meshed` (its chunk's mesh is in), `real` (its real leaves can draw),
+  its box's columns it owns, others own (`otherNear`: owned by a tree that is near) or none owns, and `both`; with the
+  far tier's `inM`, `outM`, `toM`, `fadeS`.
 - **The far water's lag** (owner, 2026-12-02): `cargo test --release -p dwell-sim --test water_lod far_waters_lag --
   --ignored --nocapture` runs a scene's dam break (`DWELL_SCENE`, default `dam_playground_64`, a player at the dam) and
   every 10 s prints, per LOD level, the sections that differ from a recompute of the world, those waiting past their

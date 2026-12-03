@@ -128,6 +128,24 @@ pub struct Tree {
     pub baked: bool,
 }
 
+/// One tree as the hand-over has it ([`TreeFades::report`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TreeRow {
+    pub key: [i32; 3],
+    pub foot: [f32; 3],
+    pub crown_m: f32,
+    pub switch_m: f32,
+    /// 1 its real leaves, 0 its impostor, between: a switch's fade; NaN: no state yet.
+    pub share: f32,
+    pub baked: bool,
+    pub owned_texels: u32,
+    pub other_texels: u32,
+    pub unowned_texels: u32,
+    /// Of `other_texels`, those whose owner is near (share over 0): this tree's leaves there show
+    /// with that tree, whatever this one is.
+    pub other_near_texels: u32,
+}
+
 /// The most (m) a big tree switches sooner than its crown's distance says ([`switch_distance`];
 /// owner, 2026-11-25: "Cap + true-size billboards"): a giant is its real self again within `inM`
 /// less this, its top past [`leaves_reach`] dropped while it is.
@@ -349,6 +367,81 @@ impl TreeFades {
         changed
     }
 
+    /// Each tree within `radius` m (crown, face-local) of the eye at `eye` (world) on `face`, at
+    /// `now` (s), as this hand-over has it (owner, 2026-12-03: "create tooling to test when a given
+    /// tree or its billboard or both are present at a given distance"; BUGS.md #255): its key and
+    /// foot, its crown's distance and its switch distance, its near share (1 real leaves, 0 its
+    /// impostor, between a fade), and of the map texels its box covers how many it owns (its leaves
+    /// there follow its share), how many another tree owns and how many none (leaves there are
+    /// real within `inM` whatever this tree is). Nearest first.
+    pub fn report(
+        &self,
+        now: f64,
+        face: FaceFrame,
+        eye: [f64; 3],
+        far: &Far,
+        radius: f64,
+    ) -> Vec<TreeRow> {
+        let e = face.point(eye);
+        let n = self.n as i32;
+        let mut rows: Vec<TreeRow> = self
+            .trees
+            .iter()
+            .enumerate()
+            .filter_map(|(ti, t)| {
+                let c = [t.foot[0], t.foot[1] + t.centre_y, t.foot[2]].map(f64::from);
+                let crown = (0..3).map(|k| (c[k] - e[k]).powi(2)).sum::<f64>().sqrt();
+                if crown > radius {
+                    return None;
+                }
+                let share = self
+                    .states
+                    .get(&t.key)
+                    .map_or(f32::NAN, |s| s.near_share(now, far.fade_s));
+                let (mut own, mut other, mut none, mut other_near) = (0u32, 0u32, 0u32, 0u32);
+                let [x0, z0, x1, z1] = t.columns;
+                for z in z0..=z1 {
+                    for x in x0..=x1 {
+                        let (i, k) = (x - self.origin[0], z - self.origin[1]);
+                        if !(0..n).contains(&i) || !(0..n).contains(&k) {
+                            continue;
+                        }
+                        match self.owner[(k * n + i) as usize] {
+                            NONE => none += 1,
+                            o if o as usize == ti => own += 1,
+                            o => {
+                                other += 1;
+                                // that tree near: its share over 0 shows the leaves here, this
+                                // tree's among them
+                                let near = self
+                                    .trees
+                                    .get(o as usize)
+                                    .and_then(|ot| self.states.get(&ot.key));
+                                if near.is_some_and(|st| st.near_share(now, far.fade_s) > 0.0) {
+                                    other_near += 1;
+                                }
+                            }
+                        }
+                    }
+                }
+                Some(TreeRow {
+                    key: t.key,
+                    foot: t.foot,
+                    crown_m: crown as f32,
+                    switch_m: switch_distance(t, e),
+                    share,
+                    baked: t.baked,
+                    owned_texels: own,
+                    other_texels: other,
+                    unowned_texels: none,
+                    other_near_texels: other_near,
+                })
+            })
+            .collect();
+        rows.sort_by(|a, b| a.crown_m.total_cmp(&b.crown_m));
+        rows
+    }
+
     /// Each texel's tree: of the trees whose columns hold it, the least by the meshers' rank
     /// (`tree_tint::column_rank`), so a leaf hands over with the tree its chunk owned it to.
     fn raster(&mut self) {
@@ -562,6 +655,45 @@ mod tests {
             move || Box::new(list.into_iter()),
             drawn,
         )
+    }
+
+    dwell_world::both_faces! {
+        /// BUGS.md #255 (owner, 2026-12-03: "create tooling to test when a given tree or its
+        /// billboard or both are present at a given distance"): the report says per tree its
+        /// share and whose columns its box covers. A small tree near the eye (its real self) and
+        /// a big one farther out (its billboard) whose box reaches over the small one's columns:
+        /// the big one's report counts those columns as owned by a near tree (`other_near`),
+        /// where its real leaves show with the small one's while its billboard draws.
+        fn the_report_counts_a_billboard_trees_columns_owned_by_a_near_tree(face: FaceFrame) {
+            let far = far();
+            let small = Tree {
+                key: [10, 0, 0],
+                foot: [10.5, 10.0, 0.5],
+                centre_y: 3.0,
+                columns: square([10, 0, 0], 1.0), rows: rows_of(0),
+                baked: true,
+            };
+            let x = far.out_m as i32 + 6;
+            let big = Tree {
+                key: [x, 0, 0],
+                foot: [x as f32 + 0.5, 10.0, 0.5],
+                centre_y: 3.0,
+                // reaching back over the small tree's columns
+                columns: [8, -3, x + 3, 3], rows: rows_of(0),
+                baked: true,
+            };
+            let mut f = TreeFades::new(window());
+            let eye = eye_at(face, [0.5, 13.0, 0.5]);
+            step(&mut f, 0.0, face, eye, &[small, big]);
+            let rows = f.report(10.0, face, eye, &far, 1000.0);
+            let s = rows.iter().find(|r| r.key == small.key).expect("the small tree");
+            let b = rows.iter().find(|r| r.key == big.key).expect("the big tree");
+            assert_eq!(s.share, 1.0, "the small tree near");
+            assert_eq!(b.share, 0.0, "the big tree its billboard");
+            assert!(b.other_near_texels > 0, "its box over a near tree's columns: {b:?}");
+            assert_eq!(s.other_near_texels, 0, "{s:?}");
+            assert!(rows[0].crown_m <= rows[1].crown_m, "nearest first");
+        }
     }
 
     dwell_world::both_faces! {

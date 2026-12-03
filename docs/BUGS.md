@@ -6,6 +6,24 @@ pins it.
 
 ## Open
 
+### 256. Far trees' billboards show through nearer walls (owner, 2026-12-03)
+
+"They're showing through walls that are closer than them, so they're not properly depth sorted." Not reproduced yet. The
+impostors draw in each scene pass (far and near) right after its opaque draws, depth-tested and writing depth
+(`render/impostors.rs`, `render/mod.rs` the scene passes); suspects: a wall drawn after them in the same pass, or one in
+the other pass's depth range. Owner should see: a tree's billboard hidden by a wall or hill in front of it.
+
+### 255. A tree drawn as its billboard and its real self at once (owner, 2026-12-03)
+
+"The billboards are showing up with the physical trees still both at the same time ... it seems like the real trees are
+showing up at a good distance but the billboards are continuing to show until you get near." Not checkable by eye (the
+billboard covers the real tree): `__dwell.treeReport(radius)` (docs/DEV_TOOLS.md) says per tree whether its impostor
+draws, whether its real leaves can, and `both`. Found with it (seed 0's spawn, 2026-12-03): (1) big trees stay billboards
+well inside the 54 m switch (`inM`): they switch by their box's far edge less 10 m (`switch_distance`, up to 16 m sooner),
+billboards at 42–54 m; (2) a tree at 41.5 m drew its billboard while 11 of its box's columns belong to a near neighbour
+(`columns.otherNear`), whose share shows the real leaves there. Owner should see: each tree its billboard or its real
+self, never both, switched at one distance.
+
 ### 253. Dark lines on the water (owner, 2026-12-02)
 
 "And finally I'm also seeing a bunch of dark lines on the water that I think are lighting/shadow updates gone wrong
