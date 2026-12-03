@@ -515,6 +515,16 @@ the sheets were not the main cost. `frame.cpu` p95 25.5 meshed vs 40.4 height gr
 Item 4, side by side (bench `--compare water-surface-dam`, before / flooding / far-60 / far-200 shots): the height grid
 has no seams but costs more (CPU p95 +15 ms, GPU p95 +8 ms); not yet ready to be the default by the owner's rule
 ("Optimize, then go on").
+Owner (2026-12-02), offered the queue: "Let's do #2 meshed water walls." Bring back `claude/meshed-walls` with the
+white wedges fixed.
+**Owner should see:** in the default (meshed) water, no tall see-through sheets in a flood and no white wedges; steps
+over 0.2 m read as water walls.
+Built (2026-12-02): the walls from `claude/meshed-walls` (chained joins as the height grid's; a wall down to lower water
+past 0.2 m, on past the chunk's floor where the water goes on under it). The white wedges were the sun's glint and
+sparkle on the walls (gone with `?waterdbg=glint,sparkle`, not with `foam`): both now fade out as a face turns off level
+(render/water.rs `glint_share`: none below 0.5 of up, all above 0.8). Bench (dam flood, `gpu.near.water` p50/p95 ms):
+meshed 12.7/37.9, height grid 4.1/44.8; the flooding and 60 m shots show no wedges. Native seams: meshed 2 side / 6
+stacked apart, worst 0.06 m (was 13 / 308, worst 28 m).
 Owner (2026-12-02): "And finally I'm also seeing a bunch of dark lines on the water that I think are lighting/shadow updates
 gone wrong somehow." (BUGS.md #253) "And also, we started getting z fighting on walls where water touches walls. New bug."
 (BUGS.md #254) "Also set air friction to 0. Air drag I think it's called."

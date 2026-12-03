@@ -589,7 +589,14 @@ fn a_surface_crossing_a_chunks_top_meets_itself_in_both_chunks_on_both_faces() {
             })
             .collect();
         assert!(!meshed[0].is_empty() && !meshed[1].is_empty(), "{meshed:?}");
-        assert_eq!(meshed[0], meshed[1], "meshed, mirror {mirror}");
+        // a 1 m step, past the meshed water's join (0.2 m, owner 2026-12-02: "walls over
+        // 0.2 m"): the upper chunk's wall comes down to the lower chunk's water and meets it
+        for h in &meshed[0] {
+            assert!(
+                meshed[1].iter().any(|u| (u - h).abs() < 1e-4),
+                "meshed, mirror {mirror}: {meshed:?}"
+            );
+        }
     }
 }
 
@@ -697,7 +704,8 @@ fn the_seam_check_passes_matching_chunks_and_finds_a_stale_ones_slot() {
     // The water seam check (owner, 2026-12-01: "create tooling to help you validate and resolve
     // the issues"): the fixture of a surface crossing a chunk's top, both chunks from one moment,
     // has no slot, in the tile and in the meshed water; with the upper chunk drawn from a moment
-    // its water stood a row higher (stale), the corners they share are reported apart.
+    // its water stood a row higher (stale), the tiles' shared corners are reported apart (the
+    // meshed water's wall bridges it).
     use crate::water_seams::{compare, meshed_surface, shown_columns, tile_surface};
     let water = water();
     let world = |raised: i32| {
@@ -754,6 +762,16 @@ fn the_seam_check_passes_matching_chunks_and_finds_a_stale_ones_slot() {
                 })
                 .collect::<Vec<_>>()
         };
+        // the meshed water joins at the data's 0.2 m (owner, 2026-12-02: "walls over 0.2 m"):
+        // the 1 m step is a wall, whose foot meets the lower water however high the stale upper
+        // chunk draws its top, so it has no slot; the tiles here slope across it (join 1000)
+        let stale_meshed = compare(&meshed(&stale), 0.0);
+        assert_eq!(
+            stale_meshed.stacked_apart + stale_meshed.holes,
+            0,
+            "meshed stale, mirror {mirror}: {}",
+            stale_meshed.to_json()
+        );
         for (what, same, slot) in [
             (
                 "tile",
@@ -763,7 +781,7 @@ fn the_seam_check_passes_matching_chunks_and_finds_a_stale_ones_slot() {
             (
                 "meshed",
                 compare(&meshed(&now), 0.0),
-                compare(&meshed(&stale), 0.0),
+                compare(&tiles(&stale), 0.0),
             ),
         ] {
             assert!(

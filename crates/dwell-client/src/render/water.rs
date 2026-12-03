@@ -645,6 +645,20 @@ pub fn inverse_aces(display: [f32; 3], exposure: f32) -> [f32; 3] {
 /// The water's cost-isolation switches (a dev tool, `?waterdbg=`; docs/WATER_RENDERING.md §8): each
 /// name turns one piece of the water's shading off, so its GPU time (`gpu.*.water`) can be told
 /// apart. Carried to the shader as a bit mask in the frame uniform (`wrap.z`); 0 draws everything.
+/// The sun's and moon's glint and the sparkle by how flat a water face lies (its geometric normal's
+/// face-local up component): none below `[0]` (a wall: the meshed water's steps between levels,
+/// owner 2026-12-02 "walls over 0.2 m", whose glint drew bright white wedges), all of it above
+/// `[1]` (a top and its gentle slopes), smooth between. Its GGX lobe and the sparkle's facets are
+/// a level surface's.
+pub const GLINT_FLAT: [f32; 2] = [0.5, 0.8];
+
+/// The share of the glint and sparkle a face whose normal's face-local up component is `up` gets
+/// ([`GLINT_FLAT`]; the shader's `glint_share`, the reference).
+pub fn glint_share(up: f32) -> f32 {
+    let t = ((up - GLINT_FLAT[0]) / (GLINT_FLAT[1] - GLINT_FLAT[0])).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
 pub const DEBUG_SWITCHES: [(&str, u32); 18] = [
     ("ripple0", 1),
     ("ripple1", 2),
@@ -746,6 +760,10 @@ pub fn wgsl() -> String {
         "const SURFACE_CAUSTICS_M: f32 = {:?};\nconst SURFACE_CAUSTICS_GAIN: f32 = {:?};\n",
         c.depth_m as f32, c.gain as f32
     ));
+    s.push_str(&format!(
+        "const GLINT_FLAT_LO: f32 = {:?};\nconst GLINT_FLAT_HI: f32 = {:?};\n",
+        GLINT_FLAT[0], GLINT_FLAT[1]
+    ));
     for (name, bit) in DEBUG_SWITCHES {
         s.push_str(&format!(
             "const DBG_{}: u32 = {bit}u;\n",
@@ -757,6 +775,27 @@ pub fn wgsl() -> String {
 
 #[cfg(test)]
 mod tests {
+    // face-a-only: the share takes the face-local up component, the same on either face.
+    #[test]
+    fn a_wall_between_water_levels_has_no_glint_and_a_top_all_of_it() {
+        // Owner, 2026-12-02 ("Let's do #2 meshed water walls"): the meshed water's new walls
+        // between levels caught the sun's glint and drew bright white wedges in a flood (the
+        // bench's flooding shot; gone with `?waterdbg=glint,sparkle`). Faces off level now get
+        // less, a wall none. Manual red: the flooding shot's wedges before, none after.
+        use super::glint_share;
+        assert_eq!(glint_share(0.0), 0.0, "a wall");
+        assert_eq!(glint_share(1.0), 1.0, "a level top");
+        assert!(
+            glint_share(0.98) > 0.99,
+            "a slope within the join (0.2 m over 1 m)"
+        );
+        assert!(
+            glint_share(0.7) > 0.0 && glint_share(0.7) < 1.0,
+            "a steep wedge: some"
+        );
+        assert!(glint_share(-1.0) == 0.0, "a face turned down");
+    }
+
     #[test]
     fn neighbours_wrap_without_a_modulo_as_the_modulo_would() {
         use super::{wrap_cell, wrap_step};

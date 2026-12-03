@@ -3020,7 +3020,9 @@ fn surface_light(i: FluidOut, s: Surface, f: Fluid, fres: f32, footprint: f32, r
     if (!water_off(DBG_SPARKLE)) {
         spark = sparkle(i, s, f, footprint);
     }
-    return fres * reflected + (1.0 - refl.a) * (glint + spark) * s.shadow;
+    // none on a wall, all of it on a top (render/water.rs `glint_share`, the reference)
+    let flat = smoothstep(GLINT_FLAT_LO, GLINT_FLAT_HI, normalize(i.normal).y * s.up);
+    return fres * reflected + (1.0 - refl.a) * (glint + spark) * s.shadow * flat;
 }
 
 // The reflection tier's switches (`frame.reflect_sky.y`, dwell-look `reflection_uniforms`): bit 0
