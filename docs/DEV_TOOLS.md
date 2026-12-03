@@ -1899,7 +1899,9 @@ A column whose water shows that no chunk covers is a **hole**.
   within `radius` m (nearest first) as the hand-over has them: crown and switch distances, near share (1 real leaves, 0
   billboard), `impostor` (its billboard draws), `meshed` (its chunk's mesh is in), `real` (its real leaves can draw),
   its box's columns it owns, others own (`otherNear`: owned by a tree that is near) or none owns, and `both`; with the
-  far tier's `inM`, `outM`, `toM`, `fadeS`.
+  far tier's `inM`, `outM`, `toM`, `fadeS`; `logsTagged`/`leavesTagged` (its trunk's and leaves' runs in the chunks round
+  it carry its anchor: untagged, they draw whatever its state), `chunks` and `taggedChunks`. `__dwell.hideImpostors(true)`
+  leaves the billboards out of the frame, so whatever else draws a tree there shows.
 - **The far water's lag** (owner, 2026-12-02): `cargo test --release -p dwell-sim --test water_lod far_waters_lag --
   --ignored --nocapture` runs a scene's dam break (`DWELL_SCENE`, default `dam_playground_64`, a player at the dam) and
   every 10 s prints, per LOD level, the sections that differ from a recompute of the world, those waiting past their

@@ -28,6 +28,12 @@ let vw = W, vh = H;
 await page.goto(url);
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
+// DWELL_LOG=text: the page's and its workers' console lines holding it, printed here (debugging)
+if (process.env.DWELL_LOG) {
+  const keep = (m) => { const t = m.text(); if (t.includes(process.env.DWELL_LOG)) console.log(t); };
+  page.on('console', keep);
+  page.on('worker', (w) => w.on('console', keep));
+}
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 // A cinematic take (__dwell.cinematic) hands each lossless frame and its stepped sound to this sink.
 let cineDir = null;

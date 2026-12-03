@@ -131,7 +131,8 @@ fn generation_init(
 
 impl WebJobs {
     /// `make_worker` creates a worker running the job worker script; `world` is the generator
-    /// version, seed and size the generation workers load, `maps` its world maps' bytes.
+    /// version, seed and size every worker loads (generation and meshing), `maps` its world maps'
+    /// bytes.
     pub fn new(
         make_worker: &Function,
         generators: usize,
@@ -166,13 +167,12 @@ impl WebJobs {
                     }
                 });
                 worker.set_onmessage(Some(onmessage.as_ref().unchecked_ref()));
-                let init = if kind == 0 {
-                    generation_init(world, maps, valleys)?
-                } else {
-                    let init = Object::new();
-                    Reflect::set(&init, &"t".into(), &"init".into())?;
-                    init
-                };
+                // Both kinds load the world: a chunk mesh job reads its trees from the generator
+                // its worker runs, which leaves and logs they grew and their leaf tints (ADR 0079,
+                // BUGS.md #197). Meshing workers loaded none (Phase 24e's split, from before
+                // those), so in the page no chunk's trees were handed over to their billboards:
+                // every real trunk and leaf drew under its tree's billboard (BUGS.md #255).
+                let init = generation_init(world, maps, valleys)?;
                 worker.post_message(&init)?;
                 slots[kind].push(WorkerSlot {
                     worker,

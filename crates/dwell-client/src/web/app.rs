@@ -2875,6 +2875,16 @@ impl Client {
     }
     /// The trees within `radius` m and what of each draws, JSON (`Renderer::tree_report`;
     /// BUGS.md #255, docs/DEV_TOOLS.md).
+    /// Hides the far trees' billboards (true) or shows them again: what else draws a tree where one
+    /// stands then shows (BUGS.md #255; docs/DEV_TOOLS.md).
+    #[wasm_bindgen(js_name = hideImpostors)]
+    pub fn hide_impostors(&self, hidden: bool) {
+        self.inner
+            .borrow()
+            .renderer
+            .borrow_mut()
+            .set_impostors_hidden(hidden);
+    }
     #[wasm_bindgen(js_name = treeReport)]
     pub fn tree_report(&self, radius: f64) -> String {
         self.inner.borrow().renderer.borrow().tree_report(radius)

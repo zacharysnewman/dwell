@@ -2018,6 +2018,9 @@ pub struct Renderer {
     impostors_override: Option<bool>,
     /// The far trees' impostors (render/impostors.rs), made when first drawn, and what they are
     /// made from: the scene's module and its frame layout.
+    /// The impostors left out of the frame (`__dwell.hideImpostors`, BUGS.md #255): what else
+    /// draws a tree where a billboard stands then shows.
+    impostors_hidden: bool,
     impostors: Option<impostors::Impostors>,
     impostor_parts: (wgpu::ShaderModule, wgpu::BindGroupLayout),
     /// Graphics → Distant shadows (`lod_shadows::lod_shadows_for`).
@@ -2924,6 +2927,7 @@ impl Renderer {
             plant_percent: 100,
             far_trees: true,
             impostors_override: None,
+            impostors_hidden: false,
             impostors: None,
             impostor_parts,
             distant_shadows: true,
@@ -3758,6 +3762,11 @@ impl Renderer {
                 .write(&self.queue, &i.fades.texels);
         }
     }
+    /// Leaves the far trees' impostors out of the frame (true) or draws them again (BUGS.md #255:
+    /// a tree drawn under its billboard is hidden by it).
+    pub fn set_impostors_hidden(&mut self, hidden: bool) {
+        self.impostors_hidden = hidden;
+    }
     /// The trees within `radius` m of the eye and what of each draws (`__dwell.treeReport`; owner,
     /// 2026-12-03, BUGS.md #255: "create tooling to test when a given tree or its billboard or both
     /// are present at a given distance"), JSON: the far tier's `inM`, `outM`, `toM` and whether
@@ -3790,6 +3799,39 @@ impl Renderer {
                 };
                 let chunk = tree_fade::ground_chunk(face, &t);
                 let meshed = self.terrain.chunks.contains_key(&chunk);
+                // its trunk's and leaves' runs in the chunks round its foot carry its anchor (the
+                // mesher tagged them: they follow its state; untagged, a chunk's logs always draw)
+                let tagged = |leaves: bool| {
+                    (-1..=1)
+                        .flat_map(|dx| {
+                            (-1..=2).flat_map(move |dy| (-1..=1).map(move |dz| (dx, dy, dz)))
+                        })
+                        .filter_map(|(dx, dy, dz)| {
+                            self.terrain.chunks.get(&ChunkCoord::new(
+                                chunk.x + dx,
+                                chunk.y + dy,
+                                chunk.z + dz,
+                            ))
+                        })
+                        .any(|c| {
+                            let runs = if leaves { &c.tree_leaves } else { &c.tree_logs };
+                            runs.iter().any(|(set, _)| set.contains(&r.key))
+                        })
+                };
+                let (logs_tagged, leaves_tagged) = (tagged(false), tagged(true));
+                let sample: Vec<[i32; 3]> = self
+                    .terrain
+                    .chunks
+                    .get(&chunk)
+                    .map(|c| {
+                        c.tree_logs
+                            .iter()
+                            .chain(&c.tree_leaves)
+                            .flat_map(|(set, _)| set.iter().copied())
+                            .take(3)
+                            .collect()
+                    })
+                    .unwrap_or_default();
                 let within = far.to <= 0.0 || r.crown_m <= far.to;
                 let share = if r.share.is_nan() { 0.0 } else { r.share };
                 let impostor = r.baked && share < 1.0 && within;
@@ -3803,6 +3845,10 @@ impl Renderer {
                     "share": r.share,
                     "impostor": impostor,
                     "meshed": meshed,
+                    "logsTagged": logs_tagged,
+                    "leavesTagged": leaves_tagged,
+                    "key": r.key,
+                    "chunkTags": sample,
                     "columns": {
                         "own": r.owned_texels,
                         "other": r.other_texels,
@@ -3814,8 +3860,17 @@ impl Renderer {
                 })
             })
             .collect();
+        let chunks = self.terrain.chunks.len();
+        let tagged_chunks = self
+            .terrain
+            .chunks
+            .values()
+            .filter(|c| !c.tree_logs.is_empty() || !c.tree_leaves.is_empty())
+            .count();
         serde_json::json!({
             "impostors": true,
+            "chunks": chunks,
+            "taggedChunks": tagged_chunks,
             "inM": far.in_m,
             "outM": far.out_m,
             "toM": far.to,
@@ -5604,8 +5659,13 @@ impl Renderer {
                 {
                     pass.set_bind_group(1, &self.draw_group, &[]);
                 }
-                // The far trees' impostors, with the opaque draws (render/impostors.rs).
-                if let Some(imp) = self.impostors.as_ref().filter(|_| !self.stage) {
+                // The far trees' impostors, with the opaque draws (render/impostors.rs); none
+                // while hidden (`__dwell.hideImpostors`: what else draws a tree there shows).
+                if let Some(imp) = self
+                    .impostors
+                    .as_ref()
+                    .filter(|_| !self.stage && !self.impostors_hidden)
+                {
                     let n = triangles;
                     imp.draw(&mut pass, &mut calls, &mut triangles);
                     impostor_triangles += triangles - n;
