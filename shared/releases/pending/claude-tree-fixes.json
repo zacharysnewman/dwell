@@ -1,7 +1,0 @@
-{
-  "changes": [
-    "Distant trees no longer draw their real trunks and leaves underneath their billboards.",
-    "Trees' leaves now show their species' tints in the browser.",
-    "Dev tools: __dwell.hideImpostors(true) hides the tree billboards; treeReport shows which trees are handed over."
-  ]
-}

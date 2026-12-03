@@ -2,6 +2,14 @@
   "$comment": "What changed in each build (docs/RELEASES.md §3): a few short lines per version, newest first, shown on the launcher's version page and in the main menu's Versions page. Every release needs its entry: a client test fails when client/package.json's version has none, and the release script refuses to publish without one. Earlier entries were drafted from the merged pull requests' titles (2026-10-28).",
   "versions": [
     {
+      "version": "0.76.84",
+      "changes": [
+        "Distant trees no longer draw their real trunks and leaves underneath their billboards.",
+        "Trees' leaves now show their species' tints in the browser.",
+        "Dev tools: __dwell.hideImpostors(true) hides the tree billboards; treeReport shows which trees are handed over."
+      ]
+    },
+    {
       "version": "0.76.83",
       "changes": [
         "Dev tool: __dwell.treeReport(radius) lists each nearby tree and whether its billboard, its real tree or both are drawn."
