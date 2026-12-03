@@ -133,6 +133,26 @@ fn water_seams_in_a_scene() {
         dwell_mesh::water_seams::fall_joins(&meshed, &falls),
     );
     println!("falls: {} ({} faces)", falls.len(), tf.faces);
+    if std::env::var("DWELL_FALLS_DEBUG").is_ok() {
+        for fl in falls.iter().take(3) {
+            println!("fall {:?}", fl);
+        }
+        let n = 32;
+        let fl = falls[0];
+        for t in &tiles {
+            for &([x, z], h) in &t.corners {
+                let (wx, wz) = (t.coord[0] * n + x, t.coord[2] * n + z);
+                if (wx - fl.x).abs() <= 1 && (wz - fl.z).abs() <= 1 {
+                    println!(
+                        "  corner ({wx},{wz}) chunk {:?} h {:.2} abs {:.2}",
+                        t.coord,
+                        h,
+                        (t.coord[1] * n) as f32 * 0.5 + h
+                    );
+                }
+            }
+        }
+    }
     println!("heightfield falls: {}", tf.to_json());
     println!("meshed falls: {}", mf.to_json());
     let line = |what: &str, r: &dwell_mesh::water_seams::Report| {

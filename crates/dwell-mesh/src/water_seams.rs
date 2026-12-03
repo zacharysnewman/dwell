@@ -34,6 +34,10 @@ pub struct ChunkSurface {
     pub shown: Vec<[i32; 2]>,
     /// When it was drawn (ms, the page's clock; 0 natively).
     pub at_ms: f64,
+    /// Its columns meet at a wall across a step past the join (the heightfield's tiles since
+    /// 2026-12-02, "walls over 0.2 m"): two such surfaces apart by more than the join at a corner
+    /// are a wall, not a slot.
+    pub walls: bool,
 }
 
 /// A slot or a hole, for the report and its map.
@@ -93,6 +97,7 @@ pub fn tile_surface(coord: [i32; 3], tile: &WaterTile, join_m: f32) -> ChunkSurf
     let mut s = ChunkSurface {
         coord,
         face_b: tile.face_b,
+        walls: true,
         ..ChunkSurface::default()
     };
     for v in 0..GRID_VERTICES {
@@ -228,6 +233,11 @@ pub fn compare(surfaces: &[ChunkSurface], frame_ms: f64) -> Report {
                     r.side += 1;
                 }
                 if gap <= SAME_M {
+                    continue;
+                }
+                // a step past the join between walled surfaces: the wall between, as intended
+                let join = dwell_look::water_tiers::HEIGHTFIELD.join_m as f32;
+                if surfaces[a].walls && surfaces[b].walls && gap > join + SAME_M {
                     continue;
                 }
                 if stacked {

@@ -91,40 +91,39 @@ fn hf_wet(h: f32) -> bool {{ return h > HF_DRY * 0.5; }}\n\
 // A surface this chunk draws: wet and in the chunk (a level over its top or under its floor is\n\
 // the next chunk's, kept so the corners match; dwell-mesh heightfield.rs `drawn`).\n\
 fn hf_drawn(h: f32) -> bool {{ return hf_wet(h) && h > 0.0 && h <= HF_CHUNK_H; }}\n\
-// A corner's height: the mean of the wet columns around it within HF_JOIN_M of the highest\n\
-// (dwell-mesh heightfield.rs `corner_height`); HF_DRY if none is wet. Corner (i, j) touches\n\
-// tile texels (i, j) to (i + 1, j + 1).\n\
-fn hf_corner(tile: vec2i, corner: vec2i) -> f32 {{\n\
+// A corner's height as a column at level `own` draws it (dwell-mesh heightfield.rs `corner_for`,\n\
+// the reference): the mean of the wet columns round it within HF_JOIN_M of `own`, so a step past\n\
+// that is a wall, each side at its own level (owner, 2026-12-02: \"walls over 0.2 m\"); where a\n\
+// dry column round it has its ground below `own`, that ground (\"Slope down to the ground\").\n\
+// Corner (i, j) touches tile texels (i, j) to (i + 1, j + 1).\n\
+fn hf_corner_for(tile: vec2i, corner: vec2i, own: f32) -> f32 {{\n\
+    if !hf_wet(own) {{ return HF_DRY; }}\n\
     let h = array<f32, 4>(\n\
         hf_level(tile, corner), hf_level(tile, corner + vec2i(1, 0)),\n\
         hf_level(tile, corner + vec2i(0, 1)), hf_level(tile, corner + vec2i(1, 1)));\n\
-    var top = HF_DRY;\n\
-    for (var k = 0; k < 4; k++) {{ if hf_wet(h[k]) {{ top = max(top, h[k]); }} }}\n\
-    if !hf_wet(top) {{ return HF_DRY; }}\n\
-    // A dry column whose ground lies under the water: the corner meets it (dwell-mesh\n\
-    // `corner_height_grounded`; owner, 2026-12-01: \"Slope down to the ground\").\n\
     var low = -1.0e9;\n\
     for (var k = 0; k < 4; k++) {{\n\
         let c = corner + vec2i(k % 2, k / 2);\n\
-        if !hf_wet(h[k]) {{ let g = hf_floor(tile, c); if g < top {{ low = max(low, g); }} }}\n\
+        if !hf_wet(h[k]) {{ let g = hf_floor(tile, c); if g < own {{ low = max(low, g); }} }}\n\
     }}\n\
     if low > -1.0e8 {{ return low; }}\n\
     var sum = 0.0;\n\
     var n = 0.0;\n\
     for (var k = 0; k < 4; k++) {{\n\
-        if hf_wet(h[k]) && top - h[k] <= HF_JOIN_M {{ sum += h[k]; n += 1.0; }}\n\
+        if hf_wet(h[k]) && abs(h[k] - own) <= HF_JOIN_M {{ sum += h[k]; n += 1.0; }}\n\
     }}\n\
-    return sum / n;\n\
+    return select(own, sum / n, n > 0.0);\n\
 }}\n\
-// A neighbour corner's height for the slope, the corner's own where it is dry.\n\
-fn hf_or(tile: vec2i, corner: vec2i, own: f32) -> f32 {{\n\
-    let h = hf_corner(tile, corner);\n\
-    return select(own, h, hf_wet(h) && abs(h - own) <= HF_JOIN_M);\n\
+// A neighbour corner's height for the slope (as the column at `own` draws it), the corner's own\n\
+// `at` where it is dry or past the join.\n\
+fn hf_or(tile: vec2i, corner: vec2i, at: f32, own: f32) -> f32 {{\n\
+    let h = hf_corner_for(tile, corner, own);\n\
+    return select(at, h, hf_wet(h) && abs(h - at) <= HF_JOIN_M);\n\
 }}\n\
 // The face-local normal at a corner: central differences over the corners beside it.\n\
-fn hf_normal(tile: vec2i, corner: vec2i, own: f32) -> vec3f {{\n\
-    let dx = hf_or(tile, corner + vec2i(1, 0), own) - hf_or(tile, corner - vec2i(1, 0), own);\n\
-    let dz = hf_or(tile, corner + vec2i(0, 1), own) - hf_or(tile, corner - vec2i(0, 1), own);\n\
+fn hf_normal(tile: vec2i, corner: vec2i, at: f32, own: f32) -> vec3f {{\n\
+    let dx = hf_or(tile, corner + vec2i(1, 0), at, own) - hf_or(tile, corner - vec2i(1, 0), at, own);\n\
+    let dz = hf_or(tile, corner + vec2i(0, 1), at, own) - hf_or(tile, corner - vec2i(0, 1), at, own);\n\
     return normalize(vec3f(-0.5 * dx, 1.0, -0.5 * dz));\n\
 }}\n\
 // Skirt vertex `index` (past the grid's, dwell-mesh heightfield.rs `skirt_vertex`, the\n\
@@ -149,9 +148,12 @@ fn hf_skirt(tile: vec2i, index: u32, o: ptr<function, FluidOut>) -> bool {{\n\
     let which = array<u32, 6>(0u, 1u, 1u, 0u, 1u, 0u);\n\
     let up = array<bool, 6>(true, true, false, true, false, false);\n\
     let corner = column + edges[side * 2u + which[k]];\n\
-    let top = hf_corner(tile, corner);\n\
+    let top = hf_corner_for(tile, corner, level);\n\
+    // down to the lower water's own edge there (`skirt_vertex`): the two surfaces meet the wall\n\
+    var foot = bottom;\n\
+    if hf_wet(beside) {{ foot = max(hf_corner_for(tile, corner, beside), bottom); }}\n\
     var h = top;\n\
-    if !up[k] {{ h = min(bottom, top); }}\n\
+    if !up[k] {{ h = min(foot, top); }}\n\
     (*o).normal = vec3f(f32(sides[side].x), 0.0, f32(sides[side].y));\n\
     (*o).flood = hf_light(tile, own);\n\
     (*o).wrapped = vec2f(f32(corner.x), f32(corner.y));\n\
@@ -200,8 +202,9 @@ fn heightfield_vs(@builtin(vertex_index) index: u32, @builtin(instance_index) k:
     var offsets = array<vec2i, 6>({offsets_a});\n\
     if face < 0.0 {{ offsets = array<vec2i, 6>({offsets_b}); }}\n\
     let corner = column + offsets[index % 6u];\n\
-    let h = hf_corner(tile, corner);\n\
-    let n = hf_normal(tile, corner, h);\n\
+    let lvl = hf_level(tile, column + vec2i(1));\n\
+    let h = hf_corner_for(tile, corner, lvl);\n\
+    let n = hf_normal(tile, corner, h, lvl);\n\
     // face-boundary: the face-local chunk turned back into world rows, as the chunk mesher's\n\
     // `flip_arrays_y` turns a face-B chunk's mesh (the draw's offset is the chunk's minimum).\n\
     let y = select(HF_CHUNK_H - h, h, face > 0.0);\n\

@@ -368,6 +368,31 @@ pub fn corner_height(columns: [f32; 4], join_m: f32) -> f32 {
     sum / n
 }
 
+/// A corner's height as column `own` (its level) draws it: the mean of the wet columns round it
+/// within `join_m` of `own` (its own among them), so a step bigger than that is no slope but a
+/// wall: each side keeps its own level and the skirt draws the wall between (owner, 2026-12-02:
+/// "Yes, walls over 0.2 m"; a corner shared across a big step stretched the lower column up to
+/// the higher water in tall see-through sheets). Where a dry column round it has its ground below
+/// `own`, the corner is that ground (the highest such): the edge slopes down to meet it ("Slope
+/// down to the ground", 2026-12-01). [`DRY`] for a dry `own`.
+pub fn corner_for(columns: [f32; 4], grounds: [f32; 4], own: f32, join_m: f32) -> f32 {
+    if !wet(own) {
+        return DRY;
+    }
+    let low = (0..4)
+        .filter(|&k| !wet(columns[k]) && grounds[k] < own)
+        .map(|k| grounds[k])
+        .fold(f32::MIN, f32::max);
+    if low > f32::MIN {
+        return low;
+    }
+    let (sum, n) = columns
+        .iter()
+        .filter(|h| wet(**h) && (**h - own).abs() <= join_m)
+        .fold((0.0, 0.0), |(s, n), h| (s + h, n + 1.0));
+    if n > 0.0 { sum / n } else { own }
+}
+
 /// [`corner_height`] meeting the ground: where a dry column round the corner has its ground
 /// (`grounds`, face-local metres; [`column_floor`] of a dry texel; the chunk's floor, 0, where nothing in it is solid) below the water there, the
 /// corner is that ground (the highest such), so the water's edge slopes down to meet lower dry
@@ -546,9 +571,10 @@ pub fn grid_vertex_grounded(
     let [ox, oz] = column_corners(face_b)[vertex % COLUMN_VERTICES];
     let (i, j) = (cx + ox, cz + oz);
     let g = |x: usize, z: usize| floors.get(x + TILE * z).copied().unwrap_or(f32::MAX);
-    let h = corner_height_grounded(
+    let h = corner_for(
         [l(i, j), l(i + 1, j), l(i, j + 1), l(i + 1, j + 1)],
         [g(i, j), g(i + 1, j), g(i, j + 1), g(i + 1, j + 1)],
+        l(cx + 1, cz + 1),
         join_m,
     );
     Some([i as f32, h, j as f32])
@@ -630,12 +656,18 @@ pub fn skirt_vertex(
     let (i, j) = (cx as usize + corner[0], cz as usize + corner[1]);
     let l = |x: usize, z: usize| levels[x + TILE * z];
     let g = |x: usize, z: usize| floors[x + TILE * z];
-    let top = corner_height_grounded(
-        [l(i, j), l(i + 1, j), l(i, j + 1), l(i + 1, j + 1)],
-        [g(i, j), g(i + 1, j), g(i, j + 1), g(i + 1, j + 1)],
-        join_m,
-    );
-    Some([i as f32, if up { top } else { bottom.min(top) }, j as f32])
+    let cols = [l(i, j), l(i + 1, j), l(i, j + 1), l(i + 1, j + 1)];
+    let grounds = [g(i, j), g(i + 1, j), g(i, j + 1), g(i + 1, j + 1)];
+    // the wall from this column's own edge down to the lower water's own edge there (each side
+    // keeps its level: the two surfaces meet the wall exactly), or to the floor or ground
+    let top = corner_for(cols, grounds, levels[own], join_m);
+    let beside = levels[texel(cx + dx, cz + dz)];
+    let foot = if wet(beside) {
+        corner_for(cols, grounds, beside, join_m).max(bottom)
+    } else {
+        bottom
+    };
+    Some([i as f32, if up { top } else { foot.min(top) }, j as f32])
 }
 
 /// The two corners (offsets from the column's own corner) of side `side`'s edge.
