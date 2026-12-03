@@ -670,6 +670,20 @@ Found and fixed (2026-12-03, BUGS.md #255): the page's meshing workers loaded no
 trunks and whole trees there). Every worker now loads the world: 387 of 735 tagged, nothing of a billboard tree drawn under
 it. Cost ~+640 MB (meshing workers ~41 → ~200 MB each): asked the owner. Also back: the species leaf tints (ADR 0079) the
 page never drew.
+Asked: keep the ~+640 MB, fewer meshing workers, or trees-only data → "Keep it for now". Asked whether big trees should
+switch at the same distance as the rest (the older rule, BUGS.md #197, switches them sooner by their box's far edge) →
+"Ideally it wouldn't be the crown or the bottom, it would be the closest point of the tree trunk, so you could simplify as
+a vertical line only, depending on your own vertical height for closest point sampling, simple math really. That way
+regardless of tree size it becomes high detail when you get close to any part of it? Reiterate this before implementing."
+Reiterated: the switch distance from the eye to the nearest point of the trunk as a vertical line (foot to top: horizontal
+distance, plus the height past the trunk's ends), the same `inM`/`outM` for every tree; the leaves' reach widened by how
+far a crown spreads from its trunk, so none is cut. Owner: "Yes that seems reasonable to build that way."
+**Owner should see:** every tree, big or small, turning real at the same distance from its trunk, none with leaves cut off.
+Built (2026-12-03): `tree_fade::switch_distance` is the eye's distance to the trunk as a vertical line (foot to the box's
+top: horizontal, plus the height past its ends); every tree switches at `inM`/`outM` by it (the early switch for big trees,
+`EARLY_SWITCH_M`, gone). Seed 0's widest crown spreads 8 m from its trunk, inside the leaves' 10 m allowance (`CROWN_M`), so
+none is cut; `a_crown_spreads_within_the_leaves_reach` fails if a species grows wider. Tests:
+`a_tree_switches_by_the_nearest_point_of_its_trunk_whatever_its_size` (red: the giant at 55.5 m by its box's edge).
 Client's share measured (2026-12-02, dam flood bench, new telemetry `lod.refetch.l1`–`l8`: a section told it may be out
 of date → its new content arriving): p50 30–330 ms a level, p95 0.15–2 s (levels 1–2 the slowest, ~2 s). Clients hear
 only of level-8 sections (the index level), rewritten every 2–6 s in the flood, then walk down a level at a time (a

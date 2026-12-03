@@ -30,8 +30,8 @@ draws whatever its tree's state. Natively the same job on seed 0 tags them (`job
 The page's meshing workers loaded no world (web/jobs.rs, Phase 24e's split, from before the trees' claims and tints), and
 a chunk meshed without it carries no tree runs (and no species leaf tints). Fixed 2026-12-03: every page worker loads the
 world; in the page `taggedChunks` 0 → 387 of 735, every billboard tree's trunk and leaves tagged, and with the billboards
-hidden nothing of those trees draws. Cost: ~+640 MB (the four meshing workers ~41 → ~200 MB each). Left: big trees
-switch sooner than the rest (`switch_distance`). Owner should see: each tree its billboard or its real self, never both, switched
+hidden nothing of those trees draws. Cost: ~+640 MB (the four meshing workers ~41 → ~200 MB each). Big trees now switch as
+the rest do, by the eye's distance to the nearest point of the trunk (owner, 2026-12-03). Owner should see: each tree its billboard or its real self, never both, switched
 at one distance.
 
 ### 253. Dark lines on the water (owner, 2026-12-02)
