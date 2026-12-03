@@ -491,6 +491,13 @@ Owner (2026-12-02): "Write up a Claude doc artifact visually explaining (workflo
 (column based, what that means, etc). In that water simulation doc, I want to see client and server interaction too."
 Written: "How Dwell's water works" (https://claude.ai/artifact/4W5MTr2RfHpTgWKXs21bBb): columns (a cross-section), the flow
 law, held/asleep/rest water, the clock, server and client (a two-lane flow), drawing, open work.
+GPU p95 found (2026-12-02, dam flood, `gpu.near.water` p50/p95 ms): meshed 11.4/30.0, height grid 3.8/50.7, its every
+vertex collapsed (`?waterdbg=hfcollapse`) 7.2/27.9, not drawn (`hfnone`) 7.4/25.5: its vertices cost ~2 ms, its pixels
+~25 ms. A grid corner is shared by its four columns and takes the highest water, so a low column beside a much higher one
+stretches two corners up to it: tall see-through sheets (the screenshot's), many in a flood. Asked: steps over 0.2 m a
+vertical wall, each column its own level → "Yes, walls over 0.2 m": smooth within `joinM`, past it flat tops and the skirt's
+wall between; the seam check learns a wall is intended.
+**Owner should see:** no tall see-through sheets in a flood; the height grid's GPU p95 near the meshed water's.
 Owner (2026-12-02): "And finally I'm also seeing a bunch of dark lines on the water that I think are lighting/shadow updates
 gone wrong somehow." (BUGS.md #253) "And also, we started getting z fighting on walls where water touches walls. New bug."
 (BUGS.md #254) "Also set air friction to 0. Air drag I think it's called."

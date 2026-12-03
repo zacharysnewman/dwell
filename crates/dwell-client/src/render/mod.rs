@@ -4588,7 +4588,12 @@ impl Renderer {
                     mesh: DrawMesh::Chunk(coord, Part::Water),
                 });
             }
-            if let Some(quat) = self.heightfield.draw_of(coord) {
+            // the `hfnone` cost switch (`?waterdbg=hfnone`) leaves the heightfield out
+            if let Some(quat) = self
+                .heightfield
+                .draw_of(coord)
+                .filter(|_| self.water_debug & 131072 == 0)
+            {
                 out.push(DrawItem {
                     kind: Kind::Fluid,
                     water: true,

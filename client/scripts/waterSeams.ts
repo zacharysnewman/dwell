@@ -257,8 +257,10 @@ async function main(argv: string[]): Promise<void> {
     );
     for (const file of files) {
       console.log(file);
-      const reports = reportsIn(JSON.parse(readFileSync(file, 'utf8')) as unknown);
+      const json = JSON.parse(readFileSync(file, 'utf8')) as { falls?: unknown };
+      const reports = reportsIn(json);
       for (const [name, r] of reports) console.log(summary(name, r));
+      if (json.falls !== undefined) console.log(`falls: ${JSON.stringify(json.falls)}`);
       drawMap(reports, file.replace(/\.json$/, '') + '.png');
     }
     return;

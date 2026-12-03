@@ -1904,6 +1904,13 @@ Step 3 (2026-12-02, the owner's "Read neighbour's tile"): tiles from the padded 
 from the stacked chunks' tiles through up to four chunks, and water on ground ending at a chunk's top marked to read
 up. Native at 12 s: heightfield side 0 / stacked 0 / holes 0 (meshed side 10 / stacked 238).
 
+**Falls' joins** (2026-12-02): each report also checks each waterfall face against the drawn corners at its lip edge,
+`falls` `{faces, topApart, bottomApart, worstTopM, worstBottomM}`: a face is apart at the top when no corner at either
+end of its edge is within 5 cm of the fall's lip, at the bottom when none is within 5 cm of its landing (natively the
+falls round the scene, `falls_near`; on the page the falls drawn). **Cost switches** for the height grid's GPU time:
+`?waterdbg=hfcollapse` (every vertex collapsed: the fixed per-tile vertex cost) and `hfnone` (its draws left out), bench
+configs `heightfield-hfcollapse` and `heightfield-hfnone`.
+
 ## Water cost (M1 Air)
 
 The owner's "cheaper water … break down what's most expensive" (2026-11-07). Main at 0.50.17, Chrome on

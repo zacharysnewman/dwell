@@ -645,7 +645,7 @@ pub fn inverse_aces(display: [f32; 3], exposure: f32) -> [f32; 3] {
 /// The water's cost-isolation switches (a dev tool, `?waterdbg=`; docs/WATER_RENDERING.md §8): each
 /// name turns one piece of the water's shading off, so its GPU time (`gpu.*.water`) can be told
 /// apart. Carried to the shader as a bit mask in the frame uniform (`wrap.z`); 0 draws everything.
-pub const DEBUG_SWITCHES: [(&str, u32); 16] = [
+pub const DEBUG_SWITCHES: [(&str, u32); 18] = [
     ("ripple0", 1),
     ("ripple1", 2),
     ("ripple2", 4),
@@ -664,6 +664,10 @@ pub const DEBUG_SWITCHES: [(&str, u32); 16] = [
     ("corners", 16384),
     // the heightfield's skirts (its sides; render/heightfield.rs): off draws the tops alone
     ("skirts", 32768),
+    // the heightfield's every vertex collapsed at once (its fixed per-tile vertex cost alone)
+    ("hfcollapse", 65536),
+    // the heightfield's draws left out (what drawing it costs at all)
+    ("hfnone", 131072),
 ];
 
 /// The mask for a `?waterdbg=` value: names (`DEBUG_SWITCHES`) separated by commas; `all` sets

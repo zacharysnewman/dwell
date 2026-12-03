@@ -162,6 +162,11 @@ fn hf_skirt(tile: vec2i, index: u32, o: ptr<function, FluidOut>) -> bool {{\n\
 @vertex\n\
 fn heightfield_vs(@builtin(vertex_index) index: u32, @builtin(instance_index) k: u32) -> FluidOut {{\n\
     let draw = draws[k];\n\
+    if water_off(65536u) {{\n\
+        var c: FluidOut;\n\
+        c.clip = vec4f(2.0, 2.0, 2.0, 1.0);\n\
+        return c;\n\
+    }}\n\
     let tile = vec2i(draw.quat.xy);\n\
     let face = draw.quat.z;\n\
     // Six unshared vertices per column (dwell-mesh heightfield.rs `grid_vertex`, the reference):\n\

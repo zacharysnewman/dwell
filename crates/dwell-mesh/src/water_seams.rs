@@ -318,3 +318,84 @@ impl Report {
         )
     }
 }
+
+/// How a waterfall's sheet meets the surfaces round it (owner's step 2, 2026-12-02: the falls'
+/// joins in the seam check): each fall face's lip edge, the drawn corners there against the
+/// fall's lip (its top join) and its landing (its bottom join).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct FallJoins {
+    /// Fall faces checked (a fall `width` faces wide counts each).
+    pub faces: usize,
+    /// Of those, how many have no drawn corner within [`SAME_M`] of the lip at both ends of their
+    /// edge (the sheet's top stands off the water it pours from).
+    pub top_apart: usize,
+    /// How many have no drawn corner within [`SAME_M`] of the landing at their edge (the lower
+    /// water meets the edge at another height: it ramps up to the lip, or stops short).
+    pub bottom_apart: usize,
+    /// The largest top and bottom gaps (m).
+    pub worst_top_m: f32,
+    pub worst_bottom_m: f32,
+}
+
+impl FallJoins {
+    /// The joins as JSON (the seam check's reports).
+    pub fn to_json(&self) -> String {
+        format!(
+            "{{\"faces\":{},\"topApart\":{},\"bottomApart\":{},\"worstTopM\":{:.3},\"worstBottomM\":{:.3}}}",
+            self.faces, self.top_apart, self.bottom_apart, self.worst_top_m, self.worst_bottom_m
+        )
+    }
+}
+
+/// [`FallJoins`] of `falls` against the drawn `surfaces` (face-local, each corner placed in its
+/// face's frame by its chunk's floor).
+pub fn fall_joins(surfaces: &[ChunkSurface], falls: &[dwell_world::falls::Fall]) -> FallJoins {
+    let n = dwell_world::CHUNK_SIZE;
+    // every drawn corner by face and world cell (x, z), at face-local heights (m)
+    let mut at: HashMap<(bool, [i32; 2]), Vec<f32>> = HashMap::new();
+    for s in surfaces {
+        let floor = (f64::from(floor_row(s.coord, s.face_b)) * CELL_H) as f32;
+        for &([x, z], h) in &s.corners {
+            at.entry((s.face_b, [s.coord[0] * n + x, s.coord[2] * n + z]))
+                .or_default()
+                .push(floor + h);
+        }
+    }
+    let mut out = FallJoins::default();
+    for fall in falls {
+        let [dx, dz] = dwell_world::falls::DIRS[usize::from(fall.dir)];
+        let along = if dx == 0 { [1, 0] } else { [0, 1] };
+        for k in 0..fall.width as i32 {
+            let (x, z) = (fall.x + along[0] * k, fall.z + along[1] * k);
+            // the edge between the high column and the one it falls toward: its two corners
+            let (ex, ez) = (x + dx.max(0), z + dz.max(0));
+            let ends = if dx == 0 {
+                [[x, ez], [x + 1, ez]]
+            } else {
+                [[ex, z], [ex, z + 1]]
+            };
+            let gap = |target: f64| -> f32 {
+                ends.iter()
+                    .map(|c| {
+                        at.get(&(fall.face.is_b(), *c)).map_or(f32::MAX, |hs| {
+                            hs.iter()
+                                .map(|h| (h - target as f32).abs())
+                                .fold(f32::MAX, f32::min)
+                        })
+                    })
+                    .fold(0.0, f32::max)
+            };
+            let (top, bottom) = (gap(fall.lip), gap(fall.land));
+            out.faces += 1;
+            if top > SAME_M {
+                out.top_apart += 1;
+                out.worst_top_m = out.worst_top_m.max(top.min(1000.0));
+            }
+            if bottom > SAME_M {
+                out.bottom_apart += 1;
+                out.worst_bottom_m = out.worst_bottom_m.max(bottom.min(1000.0));
+            }
+        }
+    }
+    out
+}
