@@ -1,0 +1,5 @@
+{
+  "changes": [
+    "Water now glides smoothly from one step to the next instead of jumping ten times a second."
+  ]
+}

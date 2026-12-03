@@ -2766,6 +2766,8 @@ struct FluidIn {
     @location(3) fluid: f32,
     // The flood light (sky, block as shares of 15; dwell-mesh: the cells the face looks into).
     @location(4) flood: vec2f,
+    // How far above its place the vertex starts its glide between water steps (render/water_glide.rs).
+    @location(5) rise: f32,
 };
 struct FluidOut {
     @builtin(position) clip: vec4f,
@@ -2792,7 +2794,9 @@ fn fluid_vs(v: FluidIn, @builtin(instance_index) k: u32) -> FluidOut {
     let draw = draws[k];
     var o: FluidOut;
     o.draw = k;
-    o.rel = draw.offset.xyz + v.position * draw.offset.w;
+    // a chunk's water glides from where it was drawn to its new level over a water step: its
+    // draw's quat.x is how much of the glide is left (0 for every other fluid draw)
+    o.rel = draw.offset.xyz + (v.position + vec3f(0.0, v.rise * draw.quat.x, 0.0)) * draw.offset.w;
     o.clip = frame.view_proj * vec4f(o.rel, 1.0);
     o.normal = v.normal;
     o.color = v.color;
