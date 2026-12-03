@@ -146,37 +146,21 @@ pub struct TreeRow {
     pub other_near_texels: u32,
 }
 
-/// The most (m) a big tree switches sooner than its crown's distance says ([`switch_distance`];
-/// owner, 2026-11-25: "Cap + true-size billboards"): a giant is its real self again within `inM`
-/// less this, its top past [`leaves_reach`] dropped while it is.
-pub const EARLY_SWITCH_M: f32 = 16.0;
-
-/// The distance (m) a tree switches by, the eye at `e` (face-local): its crown's centre's, or, for
-/// a tree whose box reaches farther than [`CROWN_M`] from it, its box's farthest point's less
-/// `CROWN_M`, so a near tree's every leaf lies within [`leaves_reach`] (BUGS.md #197: a big crown's
-/// far leaves, past the reach, were dropped while the tree was near), but never more than
-/// [`EARLY_SWITCH_M`] past its crown's (a giant's box never came within the reach, so 0.76.20 kept
-/// it its billboard at every distance).
+/// The distance (m) a tree switches by, the eye at `e` (face-local): to the nearest point of its
+/// trunk taken as a vertical line from its foot to its box's top (owner, 2026-12-03: "it would be
+/// the closest point of the tree trunk, so you could simplify as a vertical line only, depending
+/// on your own vertical height for closest point sampling ... That way regardless of tree size it
+/// becomes high detail when you get close to any part of it"): the horizontal distance to the
+/// trunk, with the height past the line's ends. Every tree switches at the tier's `inM`/`outM` by
+/// it; a crown spreads at most [`CROWN_M`] from its trunk (`a_crown_spreads_within_the_leaves_reach`),
+/// so a near tree's every leaf lies within [`leaves_reach`]. (Before: its crown's centre, a big
+/// tree up to 16 m sooner by its box's far edge, BUGS.md #197.)
 pub fn switch_distance(t: &Tree, e: [f64; 3]) -> f32 {
-    let c = [t.foot[0], t.foot[1] + t.centre_y, t.foot[2]].map(f64::from);
-    let crown = (0..3).map(|k| (c[k] - e[k]).powi(2)).sum::<f64>().sqrt();
-    let h = dwell_world::CELL_H;
-    let lo = [
-        f64::from(t.columns[0]),
-        f64::from(t.rows[0]) * h,
-        f64::from(t.columns[1]),
-    ];
-    let hi = [
-        f64::from(t.columns[2] + 1),
-        f64::from(t.rows[1] + 1) * h,
-        f64::from(t.columns[3] + 1),
-    ];
-    let farthest = (0..3)
-        .map(|k| (e[k] - lo[k]).abs().max((e[k] - hi[k]).abs()).powi(2))
-        .sum::<f64>()
-        .sqrt();
-    let early = (farthest - f64::from(CROWN_M)).min(crown + f64::from(EARLY_SWITCH_M));
-    crown.max(early) as f32
+    let foot = t.foot.map(f64::from);
+    let top = (f64::from(t.rows[1] + 1) * dwell_world::CELL_H).max(foot[1]);
+    let dy = e[1] - e[1].clamp(foot[1], top);
+    let (dx, dz) = (e[0] - foot[0], e[2] - foot[2]);
+    (dx * dx + dy * dy + dz * dz).sqrt() as f32
 }
 
 /// The chunk whose mesh holds a tree's real foot: the ground cell under its trunk (face-local, a
@@ -871,15 +855,97 @@ mod tests {
         }
     }
 
+    // face-a-only: switch_distance is face-local arithmetic, the same on either face.
+    #[test]
+    fn a_tree_switches_by_the_nearest_point_of_its_trunk_whatever_its_size() {
+        // Owner, 2026-12-03: "it would be the closest point of the tree trunk, so you could
+        // simplify as a vertical line only, depending on your own vertical height for closest
+        // point sampling ... regardless of tree size it becomes high detail when you get close to
+        // any part of it". A small tree and a giant (a box 8 m round its trunk, 30 m tall), each
+        // 50 m off (inside `inM`) at the eye's height: both near by the same rule. Red before: the
+        // giant switched by its box's far edge, 58 m, past `outM`, a billboard. Above a trunk's top
+        // the height past it counts; level with it, only the horizontal distance.
+        let far = far();
+        let small = Tree {
+            key: [50, 20, 0],
+            foot: [50.5, 10.0, 0.5],
+            centre_y: 3.0,
+            columns: square([50, 20, 0], 2.0),
+            rows: [20, 32],
+            baked: true,
+        };
+        let giant = Tree {
+            key: [50, 20, 0],
+            foot: [50.5, 10.0, 0.5],
+            centre_y: 15.0,
+            columns: square([50, 20, 0], 8.0),
+            rows: [20, 79],
+            baked: true,
+        };
+        let eye = [0.5, 12.0, 0.5];
+        for t in [small, giant] {
+            let d = switch_distance(&t, eye);
+            assert!((d - 50.0).abs() < 1e-3, "{d}");
+            assert!(d < far.in_m, "near at 50 m from its trunk");
+        }
+        // 20 m over the small tree's top (16.5 m): sqrt(50² + 20²)
+        let high = switch_distance(&small, [0.5, 36.5, 0.5]);
+        assert!(
+            (high - (50.0f32 * 50.0 + 20.0 * 20.0).sqrt()).abs() < 1e-3,
+            "{high}"
+        );
+        // level with the giant's trunk at that height: still 50 m
+        assert!((switch_distance(&giant, [0.5, 36.5, 0.5]) - 50.0).abs() < 1e-3);
+    }
+
+    // face-a-only: the trees' data, face-local.
+    #[test]
+    fn a_crown_spreads_within_the_leaves_reach() {
+        // The switch is by the trunk now (owner, 2026-12-03), so a near tree's leaves lie as far
+        // past the switch as its crown spreads from its trunk; the leaves' reach allows CROWN_M
+        // (owner: widen the reach so no leaf is cut). Every far tree, fully grown, over a broad
+        // stretch of seed 0's world spreads within it (8 m at most, 2026-12-03): a species that
+        // grew wider would fail here, and the reach would have to grow with it.
+        let t = dwell_worldgen::BifacialTerrain::for_generator(dwell_world::GENERATOR_TERRAIN, 0)
+            .expect("terrain");
+        let mut n = 0;
+        for k in 0..12 {
+            let (x, z) = (k * 211 - 3000, k * 173 - 2500);
+            for tr in t
+                .local(dwell_world::Face::A)
+                .far_trees((x, z), (x + 255, z + 255))
+            {
+                let g = tr.grown_by(1e6);
+                let a = g.anchor;
+                let spread = [
+                    a[0] - g.columns[0],
+                    a[2] - g.columns[1],
+                    g.columns[2] - a[0],
+                    g.columns[3] - a[2],
+                ]
+                .into_iter()
+                .max()
+                .unwrap_or(0);
+                assert!(
+                    spread as f32 <= CROWN_M,
+                    "a crown {spread} m from its trunk: {a:?}"
+                );
+                n += 1;
+            }
+        }
+        assert!(n > 100, "{n} trees");
+    }
+
     dwell_world::both_faces! {
         /// Standing at the boundary (between inM and outM) and wobbling there switches nothing.
         fn the_gap_between_in_and_out_keeps_a_tree_from_flickering(face: FaceFrame) {
             let far = far();
+            // its trunk from 10 m up to 16.5 m, the eye at 15 m: the distance is the horizontal one
             let tree = Tree {
                 key: [0, 0, 0],
                 foot: [0.5, 10.0, 0.5],
                 centre_y: 5.0,
-                columns: square([0, 0, 0], 2.0), rows: rows_of(0),
+                columns: square([0, 0, 0], 2.0), rows: rows_of(20),
                 baked: true,
             };
             let trees = [tree];

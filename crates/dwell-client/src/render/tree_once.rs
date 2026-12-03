@@ -209,9 +209,9 @@ dwell_world::both_faces! {
                         let (real, missing_near, impostor) = drawn(face, far, &fades, &x, e);
                         checked += 1;
                         let all = x.cells.len();
-                        // Within `inM` less the early switch's cap a tree is its real self (BUGS.md
-                        // #197: 0.76.20 kept a giant its billboard at every distance).
-                        let near = (d as f32) < far.in_m - tree_fade::EARLY_SWITCH_M;
+                        // Within `inM` of its trunk a tree is its real self, whatever its size
+                        // (owner, 2026-12-03: the switch by the trunk's nearest point).
+                        let near = tree_fade::switch_distance(&t, e) < far.in_m;
                         let ok = if impostor > 0.0 {
                             real == 0 && !near
                         } else {
