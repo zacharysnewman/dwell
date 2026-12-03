@@ -31,6 +31,9 @@ pub const FLOW: FlowData = FlowData {
     slosh_damp_s: 30.0,
     slosh_window_s: 120.0,
     slosh_speed_ms: 0.05,
+    spring_reach_m: 10.0,
+    spring_min_m3s: 0.0625,
+    spring_max_m3s: 256.0,
     liquids: &[
         LiquidFlow { block: "dwell:water", manning: 0.03, weir: 1.7, running: "dwell:running_water" },
     ],

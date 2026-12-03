@@ -512,7 +512,8 @@ pub struct Wave {
 /// A spring or a sink a scene places (owner, 2026-11-30: "A real spring", for the aqueduct river;
 /// scene data only): the free columns within `radius` (m) of `at` (world x, z) on face `f`, their
 /// floors found under `top_m` (face-local m). A spring pours `rate` m³/s into them, shared evenly;
-/// a sink (`rate` None) takes every drop that reaches them. They keep their chunks awake.
+/// a sink takes every drop that reaches them (`rate` None) or drains them at most `-rate` m³/s
+/// (a negative rate: one turned down in creative, owner 2026-12-03). They keep their chunks awake.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Source {
     pub f: FaceFrame,
@@ -976,6 +977,12 @@ impl Water {
         for &(c, l, rate) in cols {
             let d = &mut self.chunks[c].w.depth[l];
             match rate {
+                Some(q) if q < 0.0 => {
+                    // a sink at a rate: at most its share, never below dry
+                    let take = (-q * dt).min(*d);
+                    *d -= take;
+                    self.sunk += f64::from(take);
+                }
                 Some(q) => {
                     *d += q * dt;
                     self.poured += f64::from(q * dt);

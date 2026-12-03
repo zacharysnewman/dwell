@@ -58,10 +58,14 @@ pub enum Ability {
     /// (`shared/physics/bodies.json` `hold`; owner, 2026-11-23: "Hold E inside the hull", creative).
     /// Without it the hold only rights a tipped body.
     Bail,
+    /// A scene's springs and sinks turned up or down from the panel over them (owner, 2026-12-03:
+    /// "Creative only, springs and sinks"; `SpringAdjust`). Without it the server ignores the
+    /// adjust and the client shows no panel.
+    Springs,
 }
 
 impl Ability {
-    pub const ALL: [Ability; 13] = [
+    pub const ALL: [Ability; 14] = [
         Ability::Damage,
         Ability::Flight,
         Ability::Brushes,
@@ -75,6 +79,7 @@ impl Ability {
         Ability::TheaterViewpoint,
         Ability::Blueprints,
         Ability::Bail,
+        Ability::Springs,
     ];
     /// The data's name (`shared/modes/gen.mjs` `ABILITIES`).
     pub const fn name(self) -> &'static str {
@@ -92,6 +97,7 @@ impl Ability {
             Ability::TheaterViewpoint => "theaterViewpoint",
             Ability::Blueprints => "blueprints",
             Ability::Bail => "bail",
+            Ability::Springs => "springs",
         }
     }
     pub const fn bit(self) -> u32 {

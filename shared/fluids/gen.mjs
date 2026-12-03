@@ -40,6 +40,9 @@ export const FLOW_RANGES = {
   sloshDampS: [0, 36000, false],
   sloshWindowS: [0, 36000, false],
   sloshSpeedMs: [0.0001, 10, false],
+  springReachM: [1, 64, false],
+  springMinM3s: [0.0001, 10, false],
+  springMaxM3s: [0.01, 100000, false],
 };
 
 /** The registry's blocks (name → liquid?), from shared/blocks/dwell.json. */
@@ -83,6 +86,7 @@ export function validateFlow(data, blocks = registryBlocks()) {
   if (data.wakeBandM < data.sleepBandM) bad('wakeBandM must be at least sleepBandM');
   if (data.threadStepBudget < data.stepBudget) bad('threadStepBudget must be at least stepBudget');
   if (data.restBack < data.restCut) bad('restBack must be at least restCut');
+  if (data.springMaxM3s < data.springMinM3s) bad('springMaxM3s must be at least springMinM3s');
   return data;
 }
 

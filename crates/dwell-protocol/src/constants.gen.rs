@@ -172,6 +172,8 @@ pub enum MessageType {
     LodIndex = 19,
     LodIndexUpdate = 20,
     LodFineUpdate = 25,
+    Springs = 26,
+    SpringAdjust = 113,
     LodData = 21,
     LodRequest = 76,
     ChunkRequest = 77,
@@ -246,6 +248,8 @@ impl MessageType {
             19 => Some(Self::LodIndex),
             20 => Some(Self::LodIndexUpdate),
             25 => Some(Self::LodFineUpdate),
+            26 => Some(Self::Springs),
+            113 => Some(Self::SpringAdjust),
             21 => Some(Self::LodData),
             76 => Some(Self::LodRequest),
             77 => Some(Self::ChunkRequest),
@@ -712,6 +716,8 @@ pub mod capability_names {
     pub const PLAYERS_LOOKS: &str = "players.looks";
     /// The server sends `LodFineUpdate` (owner, 2026-12-02, the far water's lag): each LOD section under the index level (levels 1–7) it rewrote, with its revision, coalesced as LodIndexUpdate is, so a client asks again at once for the ones it holds instead of walking down from the index level a round trip a level (in a flood the far water was ~4–10 s late). Without it the server sends none and the client finds them as before.
     pub const LOD_FINE: &str = "lod.fine";
+    /// The server sends `Springs` (owner, 2026-12-03: a panel over a scene's springs and sinks to turn them up or down, creative only): the world's scene springs and sinks in order, each its kind (spring or sink), its point (world m) and its rate (m³/s; a sink's NaN: draining everything), on the join and whenever one changes; the client sends `SpringAdjust` (an index into that list, up or down) where the world's mode has the `springs` ability. Without it the server sends none and the client shows no panel.
+    pub const WATER_SPRINGS: &str = "water.springs";
     /// Every capability this build knows, in the table's order.
-    pub const ALL: &[&str] = &[STRUCTURES_PLACE, GRID_FRAMES, DAMAGE_CHUNKS, CREATURES_NPCS, WEAPONS_CLASH, CREATURES_POSES, NPCS_SWINGS, HUMANS_DEFEAT, THEATER_VIEWPOINT, HITS_AT_CONTACT, MARKERS_PRIVATE, GRID_SUN, BLUEPRINTS_WORLD, BODIES_HOLD, BODIES_PASTE, NPCS_CARRY, PLAYERS_LOOKS, LOD_FINE];
+    pub const ALL: &[&str] = &[STRUCTURES_PLACE, GRID_FRAMES, DAMAGE_CHUNKS, CREATURES_NPCS, WEAPONS_CLASH, CREATURES_POSES, NPCS_SWINGS, HUMANS_DEFEAT, THEATER_VIEWPOINT, HITS_AT_CONTACT, MARKERS_PRIVATE, GRID_SUN, BLUEPRINTS_WORLD, BODIES_HOLD, BODIES_PASTE, NPCS_CARRY, PLAYERS_LOOKS, LOD_FINE, WATER_SPRINGS];
 }

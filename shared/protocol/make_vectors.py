@@ -282,6 +282,15 @@ def lod_fine(entries):
     return out + b"".join(struct.pack("<BiiiI", level, *s, rev) for level, s, rev in entries)
 
 
+def springs(entries):
+    out = struct.pack("<BH", T["Springs"], len(entries))
+    return out + b"".join(struct.pack("<Bdddf", sink, *at, rate) for sink, at, rate in entries)
+
+
+def spring_adjust(i, up):
+    return struct.pack("<BHB", T["SpringAdjust"], i, up)
+
+
 def lod_request(sections):
     out = struct.pack("<BB", T["LodRequest"], len(sections))
     return out + b"".join(struct.pack("<BiiiI", level, *s, known) for level, s, known in sections)
@@ -375,6 +384,9 @@ vectors = {
     "lod_index_empty": lod_index(1, []),
     "lod_index_part": lod_index(0, [(-5, 1022, 3, 1)]),
     "lod_index_update": lod_update([(5, 1024, 6, 9)]),
+    "springs": springs([(0, (12.5, 580.25, -40.0), 4.0), (1, (30.0, 571.5, 2.5), float("nan"))]),
+    "springs_empty": springs([]),
+    "spring_adjust": spring_adjust(1, 1),
     "lod_fine_update": lod_fine([(1, (8192, 8195, 8192), 12), (7, (64, 65, 63), 3)]),
     "lod_request": lod_request([(3, (-4, 17, 8), 0), (12, (0, 0, 0), 12)]),
     "lod_data_generated": lod_head(LF["Generated"], 5, (100, 3, -2), 0),
@@ -567,6 +579,9 @@ malformed = {
     "!lod_index_bad_flags": lod_index(2, []),
     "!lod_index_truncated": lod_index(1, [(1, 2, 3, 4)])[:-1],
     "!lod_update_empty": lod_update([]),
+    "!springs_negative_rate": springs([(0, (1.0, 2.0, 3.0), -1.0)]),
+    "!springs_spring_nan": springs([(0, (1.0, 2.0, 3.0), float("nan"))]),
+    "!spring_adjust_up_2": spring_adjust(0, 2),
     "!lod_fine_empty": lod_fine([]),
     "!lod_fine_index_level": lod_fine([(8, (64, 64, 64), 1)]),
     "!lod_request_empty": lod_request([]),
