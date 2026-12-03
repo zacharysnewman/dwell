@@ -44,6 +44,7 @@ pub mod tree_fade;
 mod tree_once;
 pub mod upscale;
 pub mod water;
+pub mod water_glide;
 pub mod water_tiles;
 pub mod waterfalls;
 
@@ -707,10 +708,10 @@ const STRIDES: [u64; 6] = [
     // (unorm8x4), crack (unorm8x4): 52 bytes (`packed_lit`, WORK_QUEUE item 32: 84 before; the
     // tile in 16 bits since the 60 fps pass, 2026-11-15: 60 before).
     4 * (3 + 1 + 3 + 2 + 2 + 1 + 1),
-    4 * (3 + 3 + 3),         // Flat: position, normal, colour
-    4 * (3 + 3 + 3 + 1),     // Line: position, colour, the other end, side (a quad corner)
-    4 * (3 + 3),             // Ghost: position, colour (triangles)
-    4 * (3 + 3 + 3 + 1 + 2), // Fluid: position, normal, colour, fluid id, flood
+    4 * (3 + 3 + 3),             // Flat: position, normal, colour
+    4 * (3 + 3 + 3 + 1),         // Line: position, colour, the other end, side (a quad corner)
+    4 * (3 + 3),                 // Ghost: position, colour (triangles)
+    4 * (3 + 3 + 3 + 1 + 2 + 1), // Fluid: position, normal, colour, fluid id, flood, rise
     // Cutout: position, normal (snorm8x4), colour (unorm8x4 over a scale, `scaled_rgb`), uv
     // (float16x2), tile (unorm16x4), plant (sway, wind speed, fade; a leaf card's packed normal in
     // its y, so full floats), and light, flood and bare (unorm8x4): 52 bytes (`packed_lit`,
@@ -934,8 +935,9 @@ fn packed_lit(m: &MeshArrays, light: &[f32], flood: &[f32], bare: bool) -> (Vec<
     (normals, lit)
 }
 
-/// A fluid mesh's interleaved vertices (`STRIDES`' Fluid): position, normal, colour, fluid id
-/// and flood light (sky, block as shares of 15). A mesh without the flood stream (an LOD
+/// A fluid mesh's interleaved vertices (`STRIDES`' Fluid): position, normal, colour, fluid id,
+/// flood light (sky, block as shares of 15) and rise (`water_glide.rs`: how far above it the
+/// vertex starts its glide, m; none without the stream). A mesh without the flood stream (an LOD
 /// section's water, which is open sea) is lit as open sky.
 fn fluid_vertices(
     positions: &[f32],
@@ -943,8 +945,11 @@ fn fluid_vertices(
     colors: &[f32],
     fluids: &[f32],
     flood: &[f32],
+    rise: &[f32],
 ) -> Vec<f32> {
     let count = positions.len() / 3;
+    let mut rise = rise.to_vec();
+    rise.resize(count, 0.0);
     let mut ids = fluids.to_vec();
     ids.resize(count, dwell_mesh::NO_FLUID);
     let flood: std::borrow::Cow<'_, [f32]> = if flood.len() == 2 * count {
@@ -958,6 +963,7 @@ fn fluid_vertices(
         (colors, 3),
         (&ids, 1),
         (&flood, 2),
+        (&rise, 1),
     ])
 }
 
@@ -1082,13 +1088,14 @@ impl GpuMesh {
         colors: &[f32],
         fluids: &[f32],
         flood: &[f32],
+        rise: &[f32],
         indices: &[u32],
         staged: Option<&mut Vec<staged::Write>>,
     ) -> Option<Self> {
         if indices.is_empty() {
             return None;
         }
-        let vertices = fluid_vertices(positions, normals, colors, fluids, flood);
+        let vertices = fluid_vertices(positions, normals, colors, fluids, flood, rise);
         let bytes = 4 * (vertices.len() + indices.len()) as u64;
         Some(Self::upload_to(
             arena,
@@ -1296,6 +1303,8 @@ pub struct RasterTerrain {
     /// once whole, their old meshes until then, and the writes waiting.
     pending: HashMap<ChunkCoord, Chunk>,
     writes: staged::WriteQueue<ChunkCoord>,
+    /// The chunks' water glides between its steps (`water_glide.rs`).
+    glides: water_glide::Glides,
     /// A frame's upload budget in bytes (`shared/render/streaming.json`; unlimited: written at
     /// once).
     stage_budget: u64,
@@ -1312,6 +1321,7 @@ impl RasterTerrain {
             stand_ins: Vec::new(),
             pending: HashMap::default(),
             writes: staged::WriteQueue::default(),
+            glides: water_glide::Glides::default(),
             stage_budget: u64::MAX,
         }
     }
@@ -1352,10 +1362,19 @@ impl TerrainRenderer for RasterTerrain {
         }
         let Some(m) = meshes else {
             self.chunks.remove(&coord);
+            self.glides.remove(coord);
             return;
         };
         let t0 = crate::telemetry::now_ms();
         let t = &m.transparent;
+        // where its water was drawn: the new mesh glides from there over a water step
+        let rise = if t.indices.is_empty() {
+            self.glides.remove(coord);
+            Vec::new()
+        } else {
+            self.glides
+                .arrive(coord, &t.positions, &t.normals, &t.indices, t0)
+        };
         // Over the frame's budget, its bytes are written a slice a frame and the old mesh drawn
         // until they are all there; else at once, as before.
         let mut writes = Vec::new();
@@ -1396,6 +1415,7 @@ impl TerrainRenderer for RasterTerrain {
             &t.colors,
             &t.fluids,
             &t.flood,
+            &rise,
             &t.indices,
             stage.then_some(&mut writes),
         );
@@ -1452,6 +1472,7 @@ impl TerrainRenderer for RasterTerrain {
             &w.normals,
             &w.colors,
             &w.fluids,
+            &[],
             &[],
             &w.indices,
             None,
@@ -2218,7 +2239,7 @@ impl Renderer {
         let flat_attrs = attrs(&[(0, 3), (1, 3), (2, 3)]);
         let line_attrs = attrs(&[(0, 3), (1, 3), (2, 3), (3, 1)]);
         let ghost_attrs = attrs(&[(0, 3), (1, 3)]);
-        let fluid_attrs = attrs(&[(0, 3), (1, 3), (2, 3), (3, 1), (4, 2)]);
+        let fluid_attrs = attrs(&[(0, 3), (1, 3), (2, 3), (3, 1), (4, 2), (5, 1)]);
         crate::telemetry::mark("dwell:create:layouts");
         let mut pipelines = HashMap::default();
         // Opaque terrain, LOD sections and players; lines (depth-tested or over everything); and
@@ -4457,6 +4478,8 @@ impl Renderer {
         // Past the far trees' hand-over a chunk's cutout draws its plants alone, past the
         // plants' fades nothing (`impostors::cutout_draw`).
         let far = self.far_drawn().filter(|f| f.impostor);
+        // the water's glides between its steps (`water_glide.rs`): how much of each is left
+        let now_ms = crate::telemetry::now_ms();
         for (&coord, c) in &self.terrain.chunks {
             let fade = chunk_fade(coord).filter(|f| !f.is_hidden());
             let passes = if fade.is_some() {
@@ -4581,7 +4604,8 @@ impl Renderer {
                     fade,
                     tint: plain,
                     rotation: fluid_rotation(c.origin),
-                    quat: IDENTITY_QUAT,
+                    // a chunk's water: x is how much of its glide is left (`fluid_vs`)
+                    quat: [self.terrain.glides.remaining(coord, now_ms), 0.0, 0.0, 1.0],
                     page: 0,
                     passes,
                     key: 0,
@@ -7677,13 +7701,21 @@ mod tests {
         let n = [0.0, 1.0, 0.0, 0.0, 1.0, 0.0];
         let c = [0.5f32; 6];
         let stride = (STRIDES[Kind::Fluid as usize] / 4) as usize;
-        let lit = fluid_vertices(&p, &n, &c, &[0.0, 0.0], &[0.2, 0.0, 0.4, 0.1]);
+        // the flood light, then the glide's rise (render/water_glide.rs) last
+        let lit = fluid_vertices(&p, &n, &c, &[0.0, 0.0], &[0.2, 0.0, 0.4, 0.1], &[0.5]);
         assert_eq!(lit.len(), 2 * stride);
-        assert_eq!(&lit[stride - 2..stride], &[0.2, 0.0]);
-        assert_eq!(&lit[2 * stride - 2..], &[0.4, 0.1]);
-        let open = fluid_vertices(&p, &n, &c, &[], &[]);
+        assert_eq!(&lit[stride - 3..stride], &[0.2, 0.0, 0.5]);
+        assert_eq!(
+            &lit[2 * stride - 3..],
+            &[0.4, 0.1, 0.0],
+            "a missing rise is none"
+        );
+        let open = fluid_vertices(&p, &n, &c, &[], &[], &[]);
         assert_eq!(open.len(), 2 * stride);
-        assert_eq!(&open[stride - 3..stride], &[dwell_mesh::NO_FLUID, 1.0, 0.0]);
+        assert_eq!(
+            &open[stride - 4..stride],
+            &[dwell_mesh::NO_FLUID, 1.0, 0.0, 0.0]
+        );
     }
 
     #[test]
@@ -7716,7 +7748,7 @@ mod tests {
             (Kind::Flat, 4 * (3 + 3 + 3)),
             (Kind::Line, 4 * (3 + 3 + 3 + 1)),
             (Kind::Ghost, ghost),
-            (Kind::Fluid, 4 * (3 + 3 + 3 + 1 + 2)),
+            (Kind::Fluid, 4 * (3 + 3 + 3 + 1 + 2 + 1)),
             (Kind::Cutout, 4 * (3 + 1 + 1 + 1 + 2 + 4 + 1)),
         ] {
             assert_eq!(STRIDES.get(kind as usize), Some(&stride), "{kind:?}");

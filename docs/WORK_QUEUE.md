@@ -543,6 +543,16 @@ make it look smoother, since now it's choppy with server physics tick." Queued a
 first).
 **Owner should see:** water and moving bodies gliding smoothly between the server's ticks, not stepping.
 Asked which to smooth first (water's 10 Hz steps / bodies between snapshots / both) → "Both together".
+Found: bodies (falling pieces, ships) already interpolate `INTERP_DELAY_MS` behind the latest snapshots
+(`pieces.rs`); the water has no smoothing (each 10 Hz step redrawn at its new level). Asked how the water should smooth
+(interpolate one step behind / ease toward each new level / extrapolate ahead) → "Interpolate, ~100 ms behind".
+Asked which bodies looked choppy → "Bodies on moving dynamic objects floating on water".
+Asked what rode the floating body → "Me (my player)".
+Built (2026-12-03), the water: a chunk keeps its columns' surface heights as drawn; a new water mesh's vertices start
+where the water was drawn (each its column's rise, read off the meshes: `render/water_glide.rs`) and glide to the new
+level over one water step (`tickEvery` 6 server ticks, 100 ms), the shader's `rise` stream times the draw's share left.
+Corners on a chunk's edge read the neighbour's columns. Bench (dam flood): renders as before, `gpu.near.water` p95 40 ms
+(within the runs' spread). Next: the player on a floating body.
 Client's share measured (2026-12-02, dam flood bench, new telemetry `lod.refetch.l1`–`l8`: a section told it may be out
 of date → its new content arriving): p50 30–330 ms a level, p95 0.15–2 s (levels 1–2 the slowest, ~2 s). Clients hear
 only of level-8 sections (the index level), rewritten every 2–6 s in the flood, then walk down a level at a time (a
