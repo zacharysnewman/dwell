@@ -1865,3 +1865,78 @@ dwell_world::both_faces!(
         assert_eq!(one, run(4), "four threads move it as one");
     }
 );
+
+dwell_world::both_faces!(
+    /// Owner, 2026-12-02 ("water doesn't seem to drop first ... I want it to be more realistic"):
+    /// a 64-block dam removed from a scene's lake left the columns it stood on closed to the water
+    /// for 1–2 s, and then kept them empty while the lake poured into them (the water vanished).
+    /// A deep held lake behind a wall that goes a row into its bed, the wall removed whole: within
+    /// a few ticks the opened columns hold water, and none is lost.
+    fn a_wall_removed_from_a_deep_lake_opens_at_once_and_loses_no_water(f: FaceFrame) {
+        let mut s = Scene::new(f);
+        let stone = require("dwell:stone");
+        // the lake: x 0..=7, z 0..=7, 110 rows (55 m) deep, walls to row 112; the wall at x = 8
+        // from row -1: deeper than the 48 m the edit's floor search reached
+        s.fill([-2, 13, -2], [21, 113, 9], M.air);
+        for r in 0..=112 {
+            for x in -1..=9 {
+                s.set(x, r, -1, stone);
+                s.set(x, r, 8, stone);
+            }
+            for z in -1..=8 {
+                s.set(-1, r, z, stone);
+            }
+        }
+        for r in -1..=112 {
+            for z in 0..=7 {
+                s.set(8, r, z, stone);
+            }
+        }
+        s.fill([0, 0, 0], [7, 109, 7], M.water);
+        // below the wall, a dry channel x 9..=20 with walls, its floor at row 0
+        for r in 0..=112 {
+            for x in 9..=20 {
+                s.set(x, r, -1, stone);
+                s.set(x, r, 8, stone);
+            }
+        }
+        s.run(3);
+        let total = |s: &Scene| -> f64 {
+            let mut v = 0.0;
+            for x in -30..=46 {
+                for z in -30..=46 {
+                    if let Some((floor, depth)) = s.water.column_at(f, x, z)
+                        && !floor.is_nan()
+                    {
+                        v += f64::from(depth);
+                    }
+                }
+            }
+            v
+        };
+        let before = total(&s);
+        assert!(before > 3000.0, "the lake: {before:.1} m³");
+        let wall: Vec<(i32, i32, i32)> = (0..=7)
+            .flat_map(|z| (-1..=112).map(move |r| (8, r, z)))
+            .collect();
+        s.edit(&wall, M.air);
+        let mut opened = None;
+        for t in 1..=20 {
+            s.water.tick(&mut s.world, &[], 0.1);
+            let gap = s.water.column_at(f, 8, 3);
+            if opened.is_none() && gap.is_some_and(|(fl, d)| !fl.is_nan() && d > 0.1) {
+                opened = Some(t);
+            }
+        }
+        assert!(
+            opened.is_some_and(|t| t <= 3),
+            "the gap holds water within 0.3 s: {opened:?}, {:?}",
+            s.water.column_at(f, 8, 3)
+        );
+        let after = total(&s);
+        assert!(
+            (after - before).abs() < 0.01 * before,
+            "no water lost: {before:.1} → {after:.1} m³"
+        );
+    }
+);

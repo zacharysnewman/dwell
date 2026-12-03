@@ -144,7 +144,8 @@ fn the_dam_break_is_heard_from_the_takes_camera() {
         [-62.0 - 4.0 * s, 90.0 + 4.0 * s, 86.0 + 128.0 * s]
     };
     let down = [0.0, -1.0, 0.0];
-    let mut rush = RushSounds::new();
+    // the engine heard whatever the data says (the roar is off in the data, owner 2026-12-02)
+    let mut rush = RushSounds::heard();
     let mut out = Vec::new();
     let mut levels = Vec::new();
     for tick in 0..60 * 20 {

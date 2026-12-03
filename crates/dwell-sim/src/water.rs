@@ -150,8 +150,11 @@ impl Default for Settings {
 
 /// A cell's water is drawn in eighths.
 const STEP: f32 = CELL_H as f32 / 8.0;
-/// Rows a column's floor is looked for at most, either way.
-const SCAN_ROWS: i32 = 96;
+/// Rows a column's floor is looked for at most, either way: past any water's depth (owner,
+/// 2026-12-02: at 96 rows, 48 m, a removed dam's columns under the playground's 63 m deep lake
+/// found no floor and stayed closed, the lake seeping out only where the valley's sides were
+/// shallower). Unloaded cells still end the search.
+const SCAN_ROWS: i32 = 2048;
 
 /// A cell's kind, or none where the world isn't loaded (the grid's copy, `cells.rs`).
 fn cell_kind(world: &Cells, c: [i32; 3]) -> Option<Kind> {
@@ -717,6 +720,21 @@ impl Water {
         let k = &self.chunks[c];
         (!k.w.floor[l].is_nan() && k.w.depth[l] > DRY)
             .then(|| f64::from(k.w.floor[l] + k.w.depth[l]))
+    }
+
+    /// Face-local column (x, z)'s floor and depth as the grid holds them (m; floor NaN: no open
+    /// column there), if its chunk is held (tests and probes).
+    pub fn column_at(&self, f: FaceFrame, x: i32, z: i32) -> Option<(f32, f32)> {
+        let (c, l) = self.find(f, x, z)?;
+        let k = &self.chunks[c];
+        Some((k.w.floor[l], k.w.depth[l]))
+    }
+
+    /// Face-local column (x, z)'s flows over its +x and +z faces (m²/s; tests and probes).
+    pub fn flows_at(&self, f: FaceFrame, x: i32, z: i32) -> Option<(f32, f32)> {
+        let (c, l) = self.find(f, x, z)?;
+        let k = &self.chunks[c];
+        Some((k.w.qx[l], k.w.qz[l]))
     }
 
     /// Whether face-local column (x, z) is held (generated water at rest).

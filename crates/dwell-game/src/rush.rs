@@ -209,9 +209,8 @@ impl RushSounds {
         Self::default()
     }
 
-    /// Heard whatever the data says (the engine's tests).
-    #[cfg(test)]
-    fn heard() -> Self {
+    /// Heard whatever the data's `ambient.rush.on` says (tests of the engine and of what it hears).
+    pub fn heard() -> Self {
         Self {
             on: true,
             ..Self::default()
