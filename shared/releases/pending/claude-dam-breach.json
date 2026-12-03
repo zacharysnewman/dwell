@@ -1,5 +1,0 @@
-{
-  "changes": [
-    "Fixed: a dam taller than about 48 m now breaks properly: the water drops at once and slumps forward, instead of seeping out one side."
-  ]
-}
