@@ -1,0 +1,6 @@
+{
+  "changes": [
+    "Height-grid water (?heightfield=1): steps taller than 0.2 m stand as walls instead of stretching into tall see-through sheets.",
+    "Height-grid water: gentle slopes no longer open thin cracks between neighbouring columns."
+  ]
+}

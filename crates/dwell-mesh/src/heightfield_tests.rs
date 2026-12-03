@@ -890,21 +890,31 @@ fn water_on_ground_ending_at_a_chunks_top_is_wet_in_the_chunk_under_it_on_both_f
                 hs.into_iter().map(|(_, h)| h).collect()
             })
             .collect();
+        assert_eq!(corners[0].len(), 6, "mirror {mirror}: {corners:?}");
         assert_eq!(corners[1].len(), 6, "mirror {mirror}: {corners:?}");
-        // the lower chunk draws no column there (both surfaces are the upper's): where it
-        // draws a corner, it is the upper's
-        for (a, b) in corners[0].iter().zip(&corners[1]) {
-            assert!((a - b).abs() < 1e-4, "mirror {mirror}: {corners:?}");
-        }
-        let fl = floors(&tiles[0]);
-        let shared: Vec<f32> = (0..GRID_VERTICES)
-            .filter_map(|v| grid_vertex_grounded(&tiles[0].levels, &fl, 0.2, v, mirror))
-            .filter(|p| p[0] == 10.0)
-            .map(|p| p[1])
-            .collect();
+        // the lower chunk sees the column on the ground as wet, at the upper water's level (it
+        // took it for dry ground at its top before), so its own corners stay at its own level:
+        // a 1 m step is a wall (2026-12-02, "walls over 0.2 m"), each side at its own level
+        let wet_col = tiles[0].levels[11 + TILE * 6];
         assert!(
-            shared.iter().all(|&h| h > CHUNK_M - 1e-4),
-            "mirror {mirror}: {shared:?}"
+            (wet_col - corners[1][0]).abs() < 0.1,
+            "mirror {mirror}: the column on the ground {wet_col} vs {:?}",
+            corners[1]
+        );
+        assert!(corners[0].iter().all(|&h| (h - corners[0][0]).abs() < 1e-4));
+        assert!(corners[1].iter().all(|&h| (h - corners[1][0]).abs() < 1e-4));
+        // and the upper column's skirt closes the wall down to the lower water's edge, or to its
+        // own floor where that is higher (here its ground's top, 16 m: stone below)
+        let fl = floors(&tiles[1]);
+        let foot = (0..SKIRT_VERTICES)
+            .filter_map(|v| skirt_vertex(&tiles[1].levels, &fl, 0.2, v))
+            .filter(|p| p[0] == 10.0 && (4.0..=9.0).contains(&p[2]))
+            .map(|p| p[1] + CHUNK_M)
+            .fold(f32::MAX, f32::min);
+        let expect = corners[0][0].max(CHUNK_M);
+        assert!(
+            (foot - expect).abs() < 1e-3,
+            "mirror {mirror}: the wall's foot {foot}, expected {expect}"
         );
     }
 }
@@ -1018,4 +1028,107 @@ fn water_draws_no_face_in_a_wall_standing_over_it_on_both_faces() {
             .count();
         assert_eq!(skirts, 0, "skirts, mirror {mirror}");
     }
+}
+
+// both-faces: the same face-local fixture on either face draws the same corners.
+#[test]
+fn a_step_over_the_join_is_a_wall_not_a_sheet_on_both_faces() {
+    // Owner, 2026-12-02 ("Yes, walls over 0.2 m"): a grid corner shared by four columns took
+    // the highest water, so a low column beside one 5 m higher stretched two corners up to it, a
+    // tall see-through sheet (most of a flood's GPU worst frames). Each column now keeps corners
+    // within the join of its own level; the step between is the higher column's skirt, down to
+    // the lower water. Red before: the low pool's corners at x = 10 stood at the lake's level.
+    let water = water();
+    let mut cells = Vec::new();
+    for z in -1..=32 {
+        for x in -1..=32 {
+            for y in -1..4 {
+                cells.push((x, y, z, stone()));
+            }
+            if (2..10).contains(&x) && (2..20).contains(&z) {
+                // the lake: its floor at row 4, water to row 15
+                for y in 4..=15 {
+                    cells.push((x, y, z, water));
+                }
+            }
+            if (10..20).contains(&x) && (2..20).contains(&z) {
+                // the pool beside it, 5 m lower: water to row 5
+                for y in 4..=5 {
+                    cells.push((x, y, z, water));
+                }
+            }
+        }
+    }
+    let local = voxels(&cells);
+    for mirror in [false, true] {
+        let block = if mirror {
+            mirror_padded(&local)
+        } else {
+            local.clone()
+        };
+        let tile = water_tile(&block, &[], mirror).expect("a tile");
+        let fl = floors(&tile);
+        let pool = tile.levels[11 + TILE * 6];
+        let lake = tile.levels[9 + TILE * 6];
+        assert!(lake - pool > 4.0, "a 5 m step: {lake} over {pool}");
+        let pool_corners: Vec<f32> = (0..GRID_VERTICES)
+            .filter(|v| (v / COLUMN_VERTICES) % COLUMNS == 10)
+            .filter_map(|v| grid_vertex_grounded(&tile.levels, &fl, 0.2, v, mirror))
+            // the pool's ends slope down to the dry ground beside them: its middle rows
+            .filter(|p| (4.0..=16.0).contains(&p[2]))
+            .map(|p| p[1])
+            .collect();
+        assert!(!pool_corners.is_empty());
+        assert!(
+            pool_corners.iter().all(|&h| (h - pool).abs() < 0.2 + 1e-4),
+            "mirror {mirror}: the pool's corners {:?} stay at its level {pool}",
+            pool_corners.iter().fold(f32::MIN, |a, &b| a.max(b))
+        );
+        // the lake's skirt toward the pool reaches down to the pool's surface
+        let foot = (0..SKIRT_VERTICES)
+            .filter_map(|v| skirt_vertex(&tile.levels, &fl, 0.2, v))
+            .filter(|p| p[0] == 10.0 && (4.0..=17.0).contains(&p[2]))
+            .map(|p| p[1])
+            .fold(f32::MAX, f32::min);
+        assert!(
+            (foot - pool).abs() < 0.2 + 1e-4,
+            "mirror {mirror}: the wall's foot {foot}, pool {pool}"
+        );
+    }
+}
+
+// both-faces: corner_for takes face-local levels, the same numbers on either face.
+#[test]
+fn columns_within_the_join_draw_their_shared_corner_alike() {
+    // Owner, 2026-12-02 ("Yes, walls over 0.2 m"): each column took the mean of the columns within
+    // the join of its own level, so two columns 0.15 m apart, one also within 0.2 m of a third and
+    // the other not, drew their shared corner at different heights: a crack in a gentle slope with
+    // no skirt to close it (the seam check's 185 side corners apart, worst 0.25 m). Columns now
+    // join in chains within the join, so every column of a chain draws the corner alike. Red
+    // before: 5.075 vs 5.1875.
+    let join: f32 = 0.2;
+    let grounds = [f32::MIN; 4];
+    for cols in [
+        [5.0f32, 5.15, 5.3, 5.3],
+        [5.0, 5.15, 5.3, 9.0],
+        [1.0, 1.1, 1.25, 1.4],
+        [2.0, 2.1, 6.0, 6.15],
+    ] {
+        for a in 0..4 {
+            for b in 0..4 {
+                if (cols[a] - cols[b]).abs() <= join {
+                    let ca = corner_for(cols, grounds, cols[a], join);
+                    let cb = corner_for(cols, grounds, cols[b], join);
+                    assert!(
+                        (ca - cb).abs() < 1e-6,
+                        "{cols:?}: column {a} draws {ca}, column {b} {cb}"
+                    );
+                }
+            }
+        }
+    }
+    // a step past the join between chains is still a wall: each side keeps its own level
+    let cols = [2.0f32, 2.1, 6.0, 6.15];
+    assert!(corner_for(cols, grounds, 2.0, join) < 2.2);
+    assert!(corner_for(cols, grounds, 6.0, join) > 5.9);
 }
