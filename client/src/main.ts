@@ -1299,6 +1299,11 @@ async function start(): Promise<App | null> {
     // over it (a dev tool, DEV_TOOLS.md).
     const cards = new URLSearchParams(location.search).get('cards');
     client.setCards(cards === '1' || cards === '0' ? Number(cards) : s.leafCards ? -1 : 0);
+    // ?watersmooth=0 meshes the water's blocky stepped tops (the smooth surface, #1166, off);
+    // ?wateredge=0 keeps its surface level to the edge over lower ground (#1170 off). Owner,
+    // 2026-12-03: "Make switches for #1166 and #1170" (a dev tool, DEV_TOOLS.md).
+    const look = new URLSearchParams(location.search);
+    client.setWaterLook(look.get('watersmooth') !== '0', look.get('wateredge') !== '0');
     client.setClouds(s.clouds);
     // FXAA and the atlas's anisotropic filtering apply live (?aa= and ?aniso= override them).
     const aa = antialiasFromQuery(location.search, s.antialias);

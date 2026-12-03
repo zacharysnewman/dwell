@@ -12,6 +12,26 @@ use dwell_world::lod::{self, LodBounds, LodCoord, LodGenerator, LodSurfaces};
 use dwell_world::{Chunk, ChunkCoord, ChunkGenerator, chunk_hash};
 use dwell_worldgen::BifacialTerrain;
 
+/// The meshed water's look switches (owner, 2026-12-03: "Make switches for #1166 and #1170. I
+/// think I may like the look of the more blocky surface"): `smooth` the smooth surface, columns
+/// sharing their corners (#1166; off: the blocky stepped tops), `edges` its edge sloping down to
+/// lower dry ground (#1170; off: level to the edge). The data's `smoothMeshed` and both on by
+/// default; `?watersmooth=0`, `?wateredge=0` (docs/DEV_TOOLS.md).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WaterLook {
+    pub smooth: bool,
+    pub edges: bool,
+}
+
+impl Default for WaterLook {
+    fn default() -> Self {
+        Self {
+            smooth: dwell_look::water_tiers::SMOOTH_MESHED,
+            edges: true,
+        }
+    }
+}
+
 /// One unit of background work.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Job {
@@ -79,6 +99,8 @@ pub enum Job {
         /// The world's growth day (`Pool::day`): the stage each listed tree has grown to, for which
         /// trees grew each cell (BUGS.md #197).
         day: f64,
+        /// The water's look switches (`?watersmooth=`, `?wateredge=`; `WaterLook`).
+        water_look: WaterLook,
     },
     /// An LOD section's meshes.
     MeshSection {
@@ -381,6 +403,7 @@ impl Runner {
                     cards,
                     plants,
                     day: 0.0,
+                    water_look: WaterLook::default(),
                 })
             }
             Job::Generate { coord } => {
@@ -595,6 +618,7 @@ impl Runner {
                 cards,
                 plants,
                 day,
+                water_look,
             } => match dwell_mesh::mesh_chunk_claimed(
                 &padded,
                 &light,
@@ -614,7 +638,8 @@ impl Runner {
                     water_tops,
                     cards,
                     plants,
-                    smooth_water: dwell_look::water_tiers::SMOOTH_MESHED,
+                    smooth_water: water_look.smooth,
+                    water_edges: water_look.edges,
                 },
                 &damage,
                 // Its species trees' leaf tints, from the generator this worker runs (ADR 0079),
@@ -875,6 +900,7 @@ mod tests {
                 cards: false,
                 plants: 0,
                 day: 0.0,
+                water_look: WaterLook::default(),
             }) else {
                 panic!("a chunk's mesh")
             };

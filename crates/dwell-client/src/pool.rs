@@ -173,6 +173,8 @@ pub struct Pool {
     /// The share of cross plants chunk meshes carry, percent (Graphics → Tall grass,
     /// `Scene::plant_percent`).
     pub plants: u8,
+    /// The meshed water's look switches (`jobs::WaterLook`).
+    pub water_look: crate::jobs::WaterLook,
     /// LOD sections draw their trees (Graphics → Far trees, `Scene::draws_far_trees`).
     pub trees: bool,
     /// The world's growth day (the server's ticks over the day's length): chunk meshes hand each
@@ -229,6 +231,7 @@ impl Pool {
             water_tops: true,
             cards: true,
             plants: 100,
+            water_look: Default::default(),
             day: 0.0,
             trees: true,
             focus: None,
@@ -492,9 +495,9 @@ impl Mesher for MeshJobs {
         2 * pool.capacity(true) * pool.frame_scale
     }
     fn mesh(&mut self, job: MeshJob) {
-        let (water_tops, cards, plants, day) = {
+        let (water_tops, cards, plants, day, water_look) = {
             let p = self.0.borrow();
-            (p.water_tops, p.cards, p.plants, p.day)
+            (p.water_tops, p.cards, p.plants, p.day, p.water_look)
         };
         self.0.borrow_mut().submit_at(
             Purpose::ChunkMesh(job.coord, job.token),
@@ -510,6 +513,7 @@ impl Mesher for MeshJobs {
                 cards,
                 plants,
                 day,
+                water_look,
             },
             job.urgent,
         );
