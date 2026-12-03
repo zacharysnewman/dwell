@@ -472,6 +472,16 @@ inertia first before it moved, then it would drop distributing down and forward 
 gets pushed forward (a standard wave)."
 **Owner should see:** a dam removed: the water face drops and slumps into a curved slope running forward, not a wall
 sliding out.
+Measured (2026-12-02, native, the 64-block dam, ~60 m deep): nothing moves for 0.5 s; after 5 s the lake has sagged only
+3–5 m, flat; 5 s in, water crosses the dam's line on one side only, most of the old dam columns dry in the water grid
+though the world's dam is gone. Next: why the grid opens only part of the breach (the scene's removal event?), then the
+profile against the dam-break solution.
+Owner (2026-12-02): "And finally I'm also seeing a bunch of dark lines on the water that I think are lighting/shadow updates
+gone wrong somehow." (BUGS.md #253) "And also, we started getting z fighting on walls where water touches walls. New bug."
+(BUGS.md #254) "Also set air friction to 0. Air drag I think it's called."
+Asked which drag (player / player keeping fall damage / everything) → "Player, keep fall damage": the player's air drag
+0, fall damage re-tuned so 5 m still first hurts and 15 m still kills.
+**Owner should see:** no air drag on the player; a 5 m drop the first that hurts, 15 m still kills.
 **Owner should see:** the measurements; then the height grid drawing all water but the falls with no seams on the
 map (side and stacked near 0, falls' joins counted); then both in game to compare.
 
