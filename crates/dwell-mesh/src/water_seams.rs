@@ -143,7 +143,7 @@ pub fn meshed_surface(
         coord,
         face_b,
         shown,
-        // the meshed smooth water slopes across every step (no join)
+        join_m: Some(dwell_look::water_tiers::HEIGHTFIELD.join_m as f32),
         ..ChunkSurface::default()
     };
     for tri in t.indices.chunks_exact(3) {
