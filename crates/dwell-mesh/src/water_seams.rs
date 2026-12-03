@@ -34,10 +34,10 @@ pub struct ChunkSurface {
     pub shown: Vec<[i32; 2]>,
     /// When it was drawn (ms, the page's clock; 0 natively).
     pub at_ms: f64,
-    /// Its columns meet at a wall across a step past the join (the heightfield's tiles since
-    /// 2026-12-02, "walls over 0.2 m"): two such surfaces apart by more than the join at a corner
-    /// are a wall, not a slot.
-    pub walls: bool,
+    /// The join it was drawn with (owner, 2026-12-02: "walls over 0.2 m"): two surfaces apart at
+    /// a corner by more than both their joins meet at a wall (the higher column's skirt or wall,
+    /// down to the lower water or ground), not a slot; none: it slopes across every step.
+    pub join_m: Option<f32>,
 }
 
 /// A slot or a hole, for the report and its map.
@@ -97,7 +97,7 @@ pub fn tile_surface(coord: [i32; 3], tile: &WaterTile, join_m: f32) -> ChunkSurf
     let mut s = ChunkSurface {
         coord,
         face_b: tile.face_b,
-        walls: true,
+        join_m: Some(join_m),
         ..ChunkSurface::default()
     };
     for v in 0..GRID_VERTICES {
@@ -143,6 +143,7 @@ pub fn meshed_surface(
         coord,
         face_b,
         shown,
+        join_m: Some(dwell_look::water_tiers::HEIGHTFIELD.join_m as f32),
         ..ChunkSurface::default()
     };
     for tri in t.indices.chunks_exact(3) {
@@ -235,9 +236,12 @@ pub fn compare(surfaces: &[ChunkSurface], frame_ms: f64) -> Report {
                 if gap <= SAME_M {
                     continue;
                 }
-                // a step past the join between walled surfaces: the wall between, as intended
-                let join = dwell_look::water_tiers::HEIGHTFIELD.join_m as f32;
-                if surfaces[a].walls && surfaces[b].walls && gap > join + SAME_M {
+                // a step past both surfaces' joins: the wall between, as intended (chained
+                // joins, heightfield.rs `join_group`: columns drawing a corner apart are in
+                // different chains, more than the join apart, the higher one's wall between)
+                if let (Some(ja), Some(jb)) = (surfaces[a].join_m, surfaces[b].join_m)
+                    && gap > ja.max(jb) + 1e-3
+                {
                     continue;
                 }
                 if stacked {

@@ -92,25 +92,33 @@ fn hf_wet(h: f32) -> bool {{ return h > HF_DRY * 0.5; }}\n\
 // the next chunk's, kept so the corners match; dwell-mesh heightfield.rs `drawn`).\n\
 fn hf_drawn(h: f32) -> bool {{ return hf_wet(h) && h > 0.0 && h <= HF_CHUNK_H; }}\n\
 // A corner's height as a column at level `own` draws it (dwell-mesh heightfield.rs `corner_for`,\n\
-// the reference): the mean of the wet columns round it within HF_JOIN_M of `own`, so a step past\n\
-// that is a wall, each side at its own level (owner, 2026-12-02: \"walls over 0.2 m\"); where a\n\
-// dry column round it has its ground below `own`, that ground (\"Slope down to the ground\").\n\
+// the reference): the mean of the wet columns round it chained to `own` in steps within\n\
+// HF_JOIN_M (`join_group`), so a step past that is a wall, each side at its own level (owner,\n\
+// 2026-12-02: \"walls over 0.2 m\"); where a dry column round it has its ground below the\n\
+// group's top, that ground (\"Slope down to the ground\").\n\
 // Corner (i, j) touches tile texels (i, j) to (i + 1, j + 1).\n\
 fn hf_corner_for(tile: vec2i, corner: vec2i, own: f32) -> f32 {{\n\
     if !hf_wet(own) {{ return HF_DRY; }}\n\
     let h = array<f32, 4>(\n\
         hf_level(tile, corner), hf_level(tile, corner + vec2i(1, 0)),\n\
         hf_level(tile, corner + vec2i(0, 1)), hf_level(tile, corner + vec2i(1, 1)));\n\
+    var lo = own;\n\
+    var hi = own;\n\
+    for (var r = 0; r < 3; r++) {{\n\
+        for (var k = 0; k < 4; k++) {{\n\
+            if hf_wet(h[k]) && h[k] >= lo - HF_JOIN_M && h[k] <= hi + HF_JOIN_M {{ lo = min(lo, h[k]); hi = max(hi, h[k]); }}\n\
+        }}\n\
+    }}\n\
     var low = -1.0e9;\n\
     for (var k = 0; k < 4; k++) {{\n\
         let c = corner + vec2i(k % 2, k / 2);\n\
-        if !hf_wet(h[k]) {{ let g = hf_floor(tile, c); if g < own {{ low = max(low, g); }} }}\n\
+        if !hf_wet(h[k]) {{ let g = hf_floor(tile, c); if g < hi {{ low = max(low, g); }} }}\n\
     }}\n\
     if low > -1.0e8 {{ return low; }}\n\
     var sum = 0.0;\n\
     var n = 0.0;\n\
     for (var k = 0; k < 4; k++) {{\n\
-        if hf_wet(h[k]) && abs(h[k] - own) <= HF_JOIN_M {{ sum += h[k]; n += 1.0; }}\n\
+        if hf_wet(h[k]) && h[k] >= lo && h[k] <= hi {{ sum += h[k]; n += 1.0; }}\n\
     }}\n\
     return select(own, sum / n, n > 0.0);\n\
 }}\n\

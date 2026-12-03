@@ -498,6 +498,16 @@ stretches two corners up to it: tall see-through sheets (the screenshot's), many
 vertical wall, each column its own level → "Yes, walls over 0.2 m": smooth within `joinM`, past it flat tops and the skirt's
 wall between; the seam check learns a wall is intended.
 **Owner should see:** no tall see-through sheets in a flood; the height grid's GPU p95 near the meshed water's.
+Owner (2026-12-02), on the list left (1 finish the walls, 2 the meshed water's sheets, 3 #253's dark lines, 4 the
+side-by-side comparison): "Do 1, 2, and 4. We'll leave 3 for later." #253 waits.
+**Owner should see:** walls instead of tall sheets in a flood in both the height grid and the meshed water (the app's);
+then the two side by side, in pictures and numbers.
+Built (2026-12-02): `joinM` 0.2 reached the generated code (it still read 1000). Corners now join in chains (dwell-mesh
+`join_group`): columns within 0.2 m of each other draw a shared corner alike, so a gentle slope has no cracks (the per-
+column rule left 185 side corners up to 0.25 m apart). The meshed smooth water takes the same rule, with a wall down to
+lower water past the join (it stretched across every step, worst 28 m). The seam check takes a gap past both surfaces'
+joins as a wall. Native seams (dam playground, 12 s): height grid 0 side / 0 stacked apart; meshed 2 / 6, worst 0.06 m
+(was 13 / 308, worst 28 m).
 Owner (2026-12-02): "And finally I'm also seeing a bunch of dark lines on the water that I think are lighting/shadow updates
 gone wrong somehow." (BUGS.md #253) "And also, we started getting z fighting on walls where water touches walls. New bug."
 (BUGS.md #254) "Also set air friction to 0. Air drag I think it's called."

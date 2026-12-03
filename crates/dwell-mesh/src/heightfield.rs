@@ -369,18 +369,19 @@ pub fn corner_height(columns: [f32; 4], join_m: f32) -> f32 {
 }
 
 /// A corner's height as column `own` (its level) draws it: the mean of the wet columns round it
-/// within `join_m` of `own` (its own among them), so a step bigger than that is no slope but a
+/// joined to `own` ([`join_group`]: chained in steps within `join_m`, its own among them), so a step bigger than that is no slope but a
 /// wall: each side keeps its own level and the skirt draws the wall between (owner, 2026-12-02:
 /// "Yes, walls over 0.2 m"; a corner shared across a big step stretched the lower column up to
 /// the higher water in tall see-through sheets). Where a dry column round it has its ground below
-/// `own`, the corner is that ground (the highest such): the edge slopes down to meet it ("Slope
+/// the group's top, the corner is that ground (the highest such): the edge slopes down to meet it ("Slope
 /// down to the ground", 2026-12-01). [`DRY`] for a dry `own`.
 pub fn corner_for(columns: [f32; 4], grounds: [f32; 4], own: f32, join_m: f32) -> f32 {
     if !wet(own) {
         return DRY;
     }
+    let (lo, hi) = join_group(columns, own, join_m);
     let low = (0..4)
-        .filter(|&k| !wet(columns[k]) && grounds[k] < own)
+        .filter(|&k| !wet(columns[k]) && grounds[k] < hi)
         .map(|k| grounds[k])
         .fold(f32::MIN, f32::max);
     if low > f32::MIN {
@@ -388,9 +389,26 @@ pub fn corner_for(columns: [f32; 4], grounds: [f32; 4], own: f32, join_m: f32) -
     }
     let (sum, n) = columns
         .iter()
-        .filter(|h| wet(**h) && (**h - own).abs() <= join_m)
+        .filter(|h| wet(**h) && **h >= lo && **h <= hi)
         .fold((0.0, 0.0), |(s, n), h| (s + h, n + 1.0));
     if n > 0.0 { sum / n } else { own }
+}
+
+/// The span of the wet columns round a corner joined to `own`: those reached from it in steps of
+/// at most `join_m` (a chain, so every column in it draws the corner alike and two columns within
+/// `join_m` of each other never part: no crack between them; a step past `join_m` between groups
+/// is the skirt's wall).
+pub fn join_group(columns: [f32; 4], own: f32, join_m: f32) -> (f32, f32) {
+    let (mut lo, mut hi) = (own, own);
+    for _ in 0..3 {
+        for h in columns.iter().copied().filter(|h| wet(*h)) {
+            if h >= lo - join_m && h <= hi + join_m {
+                lo = lo.min(h);
+                hi = hi.max(h);
+            }
+        }
+    }
+    (lo, hi)
 }
 
 /// [`corner_height`] meeting the ground: where a dry column round the corner has its ground

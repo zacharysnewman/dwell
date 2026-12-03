@@ -589,7 +589,14 @@ fn a_surface_crossing_a_chunks_top_meets_itself_in_both_chunks_on_both_faces() {
             })
             .collect();
         assert!(!meshed[0].is_empty() && !meshed[1].is_empty(), "{meshed:?}");
-        assert_eq!(meshed[0], meshed[1], "meshed, mirror {mirror}");
+        // a 1 m step, past the meshed water's join (0.2 m, owner 2026-12-02: "walls over
+        // 0.2 m"): the upper chunk's wall comes down to the lower chunk's water and meets it
+        for h in &meshed[0] {
+            assert!(
+                meshed[1].iter().any(|u| (u - h).abs() < 1e-4),
+                "meshed, mirror {mirror}: {meshed:?}"
+            );
+        }
     }
 }
 
@@ -697,7 +704,8 @@ fn the_seam_check_passes_matching_chunks_and_finds_a_stale_ones_slot() {
     // The water seam check (owner, 2026-12-01: "create tooling to help you validate and resolve
     // the issues"): the fixture of a surface crossing a chunk's top, both chunks from one moment,
     // has no slot, in the tile and in the meshed water; with the upper chunk drawn from a moment
-    // its water stood a row higher (stale), the corners they share are reported apart.
+    // its water stood a row higher (stale), the tiles' shared corners are reported apart (the
+    // meshed water's wall bridges it).
     use crate::water_seams::{compare, meshed_surface, shown_columns, tile_surface};
     let water = water();
     let world = |raised: i32| {
@@ -754,6 +762,16 @@ fn the_seam_check_passes_matching_chunks_and_finds_a_stale_ones_slot() {
                 })
                 .collect::<Vec<_>>()
         };
+        // the meshed water joins at the data's 0.2 m (owner, 2026-12-02: "walls over 0.2 m"):
+        // the 1 m step is a wall, whose foot meets the lower water however high the stale upper
+        // chunk draws its top, so it has no slot; the tiles here slope across it (join 1000)
+        let stale_meshed = compare(&meshed(&stale), 0.0);
+        assert_eq!(
+            stale_meshed.stacked_apart + stale_meshed.holes,
+            0,
+            "meshed stale, mirror {mirror}: {}",
+            stale_meshed.to_json()
+        );
         for (what, same, slot) in [
             (
                 "tile",
@@ -763,7 +781,7 @@ fn the_seam_check_passes_matching_chunks_and_finds_a_stale_ones_slot() {
             (
                 "meshed",
                 compare(&meshed(&now), 0.0),
-                compare(&meshed(&stale), 0.0),
+                compare(&tiles(&stale), 0.0),
             ),
         ] {
             assert!(
@@ -1095,4 +1113,40 @@ fn a_step_over_the_join_is_a_wall_not_a_sheet_on_both_faces() {
             "mirror {mirror}: the wall's foot {foot}, pool {pool}"
         );
     }
+}
+
+// both-faces: corner_for takes face-local levels, the same numbers on either face.
+#[test]
+fn columns_within_the_join_draw_their_shared_corner_alike() {
+    // Owner, 2026-12-02 ("Yes, walls over 0.2 m"): each column took the mean of the columns within
+    // the join of its own level, so two columns 0.15 m apart, one also within 0.2 m of a third and
+    // the other not, drew their shared corner at different heights: a crack in a gentle slope with
+    // no skirt to close it (the seam check's 185 side corners apart, worst 0.25 m). Columns now
+    // join in chains within the join, so every column of a chain draws the corner alike. Red
+    // before: 5.075 vs 5.1875.
+    let join: f32 = 0.2;
+    let grounds = [f32::MIN; 4];
+    for cols in [
+        [5.0f32, 5.15, 5.3, 5.3],
+        [5.0, 5.15, 5.3, 9.0],
+        [1.0, 1.1, 1.25, 1.4],
+        [2.0, 2.1, 6.0, 6.15],
+    ] {
+        for a in 0..4 {
+            for b in 0..4 {
+                if (cols[a] - cols[b]).abs() <= join {
+                    let ca = corner_for(cols, grounds, cols[a], join);
+                    let cb = corner_for(cols, grounds, cols[b], join);
+                    assert!(
+                        (ca - cb).abs() < 1e-6,
+                        "{cols:?}: column {a} draws {ca}, column {b} {cb}"
+                    );
+                }
+            }
+        }
+    }
+    // a step past the join between chains is still a wall: each side keeps its own level
+    let cols = [2.0f32, 2.1, 6.0, 6.15];
+    assert!(corner_for(cols, grounds, 2.0, join) < 2.2);
+    assert!(corner_for(cols, grounds, 6.0, join) > 5.9);
 }
