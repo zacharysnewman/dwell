@@ -21,8 +21,14 @@ billboard covers the real tree): `__dwell.treeReport(radius)` (docs/DEV_TOOLS.md
 draws, whether its real leaves can, and `both`. Found with it (seed 0's spawn, 2026-12-03): (1) big trees stay billboards
 well inside the 54 m switch (`inM`): they switch by their box's far edge less 10 m (`switch_distance`, up to 16 m sooner),
 billboards at 42–54 m; (2) a tree at 41.5 m drew its billboard while 11 of its box's columns belong to a near neighbour
-(`columns.otherNear`), whose share shows the real leaves there. Owner should see: each tree its billboard or its real
-self, never both, switched at one distance.
+(`columns.otherNear`), whose share shows the real leaves there. (2) is moot for tagged leaves (a leaf carries its own
+tree's anchor and reads the map there, as its impostor does). The cause found (2026-12-03): `__dwell.hideImpostors(true)`
+at seed 0's spawn shows bare trunks and whole real trees under the billboards, and `treeReport`'s `taggedChunks` is 0 of
+735: in the page no chunk mesh carries its trees' runs (`tree_log_runs`, `tree_leaf_runs`), so every real trunk and leaf
+draws whatever its tree's state. Natively the same job on seed 0 tags them (`jobs/mod.rs`
+`probe_seed_0_spawn_tree_tags`: the tree at (7542, 8509)'s trunk and leaves carry its anchor). Next: why the page's
+workers mesh without the trees' claims. Owner should see: each tree its billboard or its real self, never both, switched
+at one distance.
 
 ### 253. Dark lines on the water (owner, 2026-12-02)
 

@@ -926,6 +926,59 @@ mod tests {
     );
 
     #[test]
+    #[ignore = "a probe: seed 0's spawn forest's tree tags (BUGS.md #255)"]
+    fn probe_seed_0_spawn_tree_tags() {
+        // face-a-only: seed 0's spawn, face A.
+        let r = Runner::world(GENERATOR_TERRAIN, 0);
+        for (anchor, day) in [
+            ([7542, 1713, 8509], 0.0),
+            ([7542, 1713, 8509], 0.4),
+            ([7514, 1720, 8478], 0.0),
+        ] {
+            for up in [0, 8, 16] {
+                let coord = dwell_world::chunk_of(anchor[0], anchor[1] + up, anchor[2]);
+                let mut world = dwell_world::VoxelWorld::new(
+                    dwell_worldgen::generator_for(GENERATOR_TERRAIN, 0),
+                    None,
+                );
+                let padded = world.padded_box(coord, [1, 1, 1]);
+                let Output::ChunkMesh(m) = r.run(Job::MeshChunk {
+                    padded,
+                    light: Vec::new(),
+                    mirror: false,
+                    origin: [coord.x, coord.y, coord.z].map(|v| v * dwell_world::CHUNK_SIZE),
+                    cuts: Vec::new(),
+                    damage: Vec::new(),
+                    ground: None,
+                    water_tops: true,
+                    cards: false,
+                    plants: 0,
+                    day,
+                    water_look: WaterLook::default(),
+                }) else {
+                    panic!("a chunk's mesh")
+                };
+                let logs = dwell_mesh::tree_log_ranges(&m.opaque);
+                let leaves = dwell_mesh::tree_leaf_ranges(&m.cutout);
+                let fade = m
+                    .cutout
+                    .plants
+                    .chunks(4)
+                    .filter(|p| p[3] == dwell_mesh::TREE_LEAF_FADE)
+                    .count();
+                println!(
+                    "anchor {anchor:?} day {day} +{up} rows chunk {coord:?}: log runs {} (first {:?}), leaf runs {} (first {:?}), leaf verts {fade}, opaque tree_logs {}",
+                    logs.len(),
+                    logs.first().map(|r| r.0.clone()),
+                    leaves.len(),
+                    leaves.first().map(|r| r.0.clone()),
+                    m.opaque.tree_logs,
+                );
+            }
+        }
+    }
+
+    #[test]
     fn a_stand_in_job_meshes_a_portals_shaft_as_generated() {
         // face-a-only: a chunk of the shaft under face A's opening; the stand-ins' rows on both
         // faces are tested in dwell-worldgen's portals.rs.

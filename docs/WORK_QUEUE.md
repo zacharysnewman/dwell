@@ -657,6 +657,8 @@ big trees stay billboards inside the 54 m switch (42–54 m; `switch_distance` s
 leaves (`both`). The see-through (#256) not reproduced yet. Fixes wait on the owner's call.
 Parked (2026-12-03): the dammed-river probe (`water_lod.rs` `probe_a_dammed_rivers_rise`) found no water at the old seed-0
 dam site's coordinates (the terrain has moved on); it needs a current dammed river to measure.
+Proposed: each tree switches as one (a neighbour's columns can't show its leaves while its billboard draws) and big
+trees switch at the same distance as the rest. Owner (2026-12-03): "Yes go ahead with the tree fixes".
 Client's share measured (2026-12-02, dam flood bench, new telemetry `lod.refetch.l1`–`l8`: a section told it may be out
 of date → its new content arriving): p50 30–330 ms a level, p95 0.15–2 s (levels 1–2 the slowest, ~2 s). Clients hear
 only of level-8 sections (the index level), rewritten every 2–6 s in the flood, then walk down a level at a time (a

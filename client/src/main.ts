@@ -585,6 +585,8 @@ interface DwellDebug {
   /** The trees within `radius` m and what of each draws: its real tree, its billboard or both
    * (BUGS.md #255; docs/DEV_TOOLS.md), parsed JSON. */
   treeReport(radius: number): unknown;
+  /** Hides the far trees' billboards (true) or shows them again (BUGS.md #255). */
+  hideImpostors(hidden: boolean): void;
   /**
    * The impostors' debug view (BUGS.md #106): 0 off, 1 the quads solid, 2 the silhouettes solid,
    * 3 the albedo unlit; `ambient` and `albedo` override impostors.json `leafShade` for tuning.
@@ -1898,6 +1900,9 @@ async function start(): Promise<App | null> {
     ecology: () => client.ecology() as EcologyReadout | null,
     impostors: () => client.impostorStatus() as ImpostorStatus,
     treeReport: (radius) => JSON.parse(client.treeReport(radius)) as unknown,
+    hideImpostors: (hidden) => {
+      client.hideImpostors(hidden);
+    },
     impostorDebug: (mode, ambient, albedo) => {
       client.setImpostorDebug(mode, ambient ?? -1, albedo ?? -1);
     },
