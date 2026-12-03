@@ -1,5 +1,0 @@
-{
-  "changes": [
-    "Dev tool: __dwell.treeReport(radius) lists each nearby tree and whether its billboard, its real tree or both are drawn."
-  ]
-}
