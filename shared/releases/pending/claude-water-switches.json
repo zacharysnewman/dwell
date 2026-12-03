@@ -1,5 +1,0 @@
-{
-  "changes": [
-    "Dev switches to compare the water's look: ?watersmooth=0 for the blocky stepped surface, ?wateredge=0 to keep the water level to its edge."
-  ]
-}
