@@ -480,6 +480,17 @@ Owner (2026-12-02), clarifying: "I meant that in real life there would be inerti
 wave. And I want it to be more realistic." The target: a removed wall's water accelerates from rest (a short, visible
 start, not instant), its face drops and slumps into the curved dam-break profile (the column at the gap falling toward 4/9
 of its depth, a negative wave running back, the front running forward), measured against the analytic dam-break solution.
+Found and fixed (2026-12-02): an edit's column found its floor by searching at most 96 rows (48 m) down from the water
+beside it; under the playground's 63 m lake no removed dam column found one and stayed closed, so the lake only seeped
+out where the valley's sides were shallower (the half-second of nothing, the lopsided breach, the flat sag). The search
+now reaches 2048 rows (`water.rs` `SCAN_ROWS`); test `a_wall_removed_from_a_deep_lake_opens_at_once_and_loses_no_water`
+(red: the gap closed). Re-measured (`tests/dam_wave.rs`): the water at the gap drops ~17 m in 0.25 s, the drop runs back
+up the lake at ~22–24 m/s (√(gh) for 63 m: 25 m/s), the front runs forward at ~8 m/s (the friction-free solution's
+2√(gh) is ~50 m/s; real fronts are slowed by the bed, but this is slow): next, options for the flow law's front.
+Owner (2026-12-02): "Write up a Claude doc artifact visually explaining (workflows etc) how our water simulation works
+(column based, what that means, etc). In that water simulation doc, I want to see client and server interaction too."
+Written: "How Dwell's water works" (https://claude.ai/artifact/4W5MTr2RfHpTgWKXs21bBb): columns (a cross-section), the flow
+law, held/asleep/rest water, the clock, server and client (a two-lane flow), drawing, open work.
 Owner (2026-12-02): "And finally I'm also seeing a bunch of dark lines on the water that I think are lighting/shadow updates
 gone wrong somehow." (BUGS.md #253) "And also, we started getting z fighting on walls where water touches walls. New bug."
 (BUGS.md #254) "Also set air friction to 0. Air drag I think it's called."
