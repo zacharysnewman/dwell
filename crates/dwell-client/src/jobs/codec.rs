@@ -312,6 +312,7 @@ pub fn encode_job(id: u32, job: &Job) -> Vec<u8> {
             cards,
             plants,
             day,
+            water_look,
         } => {
             w.u8(4);
             // The message's size up front: one allocation, not a doubling buffer.
@@ -322,8 +323,13 @@ pub fn encode_job(id: u32, job: &Job) -> Vec<u8> {
             w.0.reserve(
                 64 + 2 * padded.len() + light.len() + cuts.len() * 128 + generated + damage_bytes,
             );
-            // Bit 0 the mirror, bit 1 no water tops, bit 2 no leaf cards.
-            w.u8(u8::from(*mirror) | if *water_tops { 0 } else { 2 } | if *cards { 0 } else { 4 });
+            // Bit 0 the mirror, bit 1 no water tops, bit 2 no leaf cards, bit 3 the water blocky
+            // (not smooth), bit 4 its edges level (not sloping down to lower ground).
+            w.u8(u8::from(*mirror)
+                | if *water_tops { 0 } else { 2 }
+                | if *cards { 0 } else { 4 }
+                | if water_look.smooth { 0 } else { 8 }
+                | if water_look.edges { 0 } else { 16 });
             w.u8(*plants);
             w.f64(*day);
             origin.iter().for_each(|v| w.i32(*v));
@@ -476,6 +482,10 @@ pub fn decode_job(bytes: &[u8]) -> Result<(u32, Job), DecodeError> {
         4 => {
             let bits = r.u8()?;
             let (mirror, water_tops, cards) = (bits & 1 != 0, bits & 2 == 0, bits & 4 == 0);
+            let water_look = crate::jobs::WaterLook {
+                smooth: bits & 8 == 0,
+                edges: bits & 16 == 0,
+            };
             let plants = r.u8()?;
             let day = r.f64()?;
             let origin = [r.i32()?, r.i32()?, r.i32()?];
@@ -539,6 +549,7 @@ pub fn decode_job(bytes: &[u8]) -> Result<(u32, Job), DecodeError> {
                 cards,
                 plants,
                 day,
+                water_look,
             }
         }
         5 => {
@@ -882,6 +893,7 @@ mod tests {
             cards: true,
             plants: 100,
             day: 2.5,
+            water_look: crate::jobs::WaterLook::default(),
         };
         let out = encode_job(9, &job);
         assert!(
@@ -1004,6 +1016,7 @@ mod tests {
             cards: false,
             plants: 37,
             day: 2.5,
+            water_look: crate::jobs::WaterLook::default(),
         });
         jobs.push(Job::MeshSection {
             cells: vec![1; dwell_world::lod::VOLUME],
@@ -1104,6 +1117,11 @@ mod tests {
                 cards: true,
                 plants: 100,
                 day: 2.5,
+                // blocky, edges level: the two switches' bits round-trip
+                water_look: crate::jobs::WaterLook {
+                    smooth: false,
+                    edges: false,
+                },
             },
         );
         for n in 0..bytes.len() {

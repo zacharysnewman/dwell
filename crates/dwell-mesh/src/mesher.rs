@@ -2801,6 +2801,11 @@ pub struct ChunkFlags {
     /// walls between columns of the water, walls only toward dry columns, down to the water's
     /// floor ([`smooth_surface`]); the terraced tops, steps and pour slopes are left out.
     pub smooth_water: bool,
+    /// With `smooth_water`: where a dry column's ground lies under the water round a corner, the
+    /// corner meets that ground, the edge sloping down to it (owner, 2026-12-01: "Slope down to
+    /// the ground"); off, the surface stays level to its edge (owner, 2026-12-03: a switch to
+    /// compare, `?wateredge=0`).
+    pub water_edges: bool,
     /// The share of cross plants (tall grass, flowers) meshed, in percent (0–100; the Graphics
     /// → Tall grass setting, WORK_QUEUE item 30): a plant is kept where its cell's hash is under
     /// it, so a lower density thins the same plants out evenly and a higher one adds them back.
@@ -2818,6 +2823,7 @@ impl Default for ChunkFlags {
         Self {
             water_tops: true,
             smooth_water: false,
+            water_edges: true,
             cards: true,
             plants: 100,
         }
@@ -3899,7 +3905,7 @@ fn mesh_cells(
         cutout.m.tree_leaf_runs = runs;
     }
     if smooth && let Some(runs) = &runs {
-        smooth_surface(&mut transparent, &cells, runs, outside);
+        smooth_surface(&mut transparent, &cells, runs, outside, flags.water_edges);
     }
     // Fluids and see-through faces are lit by their own shader: no baked light, but the flood
     // light (docs/DAY_NIGHT.md §11), so water in a cave or under a roof is dark.
@@ -3925,6 +3931,7 @@ fn smooth_surface(
     cells: &Cells<'_>,
     runs: &[Option<WaterRun>],
     outside: &[Outside],
+    edges: bool,
 ) {
     let index = |x: i32, z: i32| {
         ((-1..=N).contains(&x) && (-1..=N).contains(&z))
@@ -3998,7 +4005,7 @@ fn smooth_surface(
         let low = cols
             .iter()
             .filter(|&&(x, z)| {
-                (-1..=N).contains(&x) && (-1..=N).contains(&z) && level(x, z).is_none()
+                edges && (-1..=N).contains(&x) && (-1..=N).contains(&z) && level(x, z).is_none()
             })
             .filter_map(|&(x, z)| ground(x, z))
             .filter(|&g| g < hi)

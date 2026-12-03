@@ -1891,6 +1891,10 @@ A column whose water shows that no chunk covers is a **hole**.
   `drawn` (what is on screen) and `rebuilt` (the same chunks from the world as it is now). A slot in `drawn` but not
   `rebuilt` is neighbours drawn from different moments; one in both is the rules'. `apartInTime` counts slots between
   chunks drawn more than two frames apart. A screenshot is saved beside each report.
+- **The water's look switches** (owner, 2026-12-03: "Make switches for #1166 and #1170"): `?watersmooth=0` meshes
+  the water's blocky stepped tops instead of the smooth surface (#1166); `?wateredge=0` keeps the smooth surface level to
+  its edge over lower dry ground instead of sloping down to it (#1170). Set at the join (reload to switch); the meshed
+  water only (the height grid's `?heightfield=1` keeps its own).
 - **The far water's lag** (owner, 2026-12-02): `cargo test --release -p dwell-sim --test water_lod far_waters_lag --
   --ignored --nocapture` runs a scene's dam break (`DWELL_SCENE`, default `dam_playground_64`, a player at the dam) and
   every 10 s prints, per LOD level, the sections that differ from a recompute of the world, those waiting past their

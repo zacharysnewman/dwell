@@ -202,6 +202,20 @@
       }
     },
     {
+      "name": "water-blocky",
+      "notes": "The meshed water's blocky stepped tops (`?watersmooth=0`): the smooth surface (#1166) off, to compare (owner, 2026-12-03: \"Make switches for #1166 and #1170\").",
+      "params": {
+        "watersmooth": "0"
+      }
+    },
+    {
+      "name": "water-noedge",
+      "notes": "The smooth surface level to its edge over lower ground (`?wateredge=0`): #1170 off.",
+      "params": {
+        "wateredge": "0"
+      }
+    },
+    {
       "name": "cheapwater",
       "notes": "The meshed water with its costly shading off (`?waterdbg=refraction,ssr,caustics,clouds,sky`): with `heightfield-cheapwater`, whether the height grid's GPU p95 is its pixels (owner's item 2, 2026-12-02).",
       "params": {

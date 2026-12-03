@@ -3380,6 +3380,7 @@ dwell_world::both_faces!(
                 cards: true,
                 plants: 100,
                 smooth_water: false,
+                water_edges: true,
             },
             &[],
             &[tree_over_chunk()],
@@ -3748,6 +3749,7 @@ dwell_world::both_faces!(
                     cards: false,
                     plants: 100,
                     smooth_water: false,
+                    water_edges: true,
                 },
                 &[],
                 trees,
@@ -3886,6 +3888,7 @@ dwell_world::both_faces!(
                 cards: false,
                 plants: 100,
                 smooth_water: false,
+                water_edges: true,
             },
         )
         .expect("padded")
@@ -4440,6 +4443,51 @@ fn smooth_waters_edge_slopes_down_to_lower_ground_and_stays_level_at_a_bank() {
     );
     let bank = at_x(4.0).into_iter().fold(f64::MIN, f64::max);
     assert!(bank > 4.5, "level against the bank: {bank}");
+}
+
+#[test]
+fn with_its_edges_switched_off_smooth_water_stays_level_over_lower_ground() {
+    // face-a-only: the mesher's water, chunk-local cells.
+    // Owner, 2026-12-03: "Make switches for #1166 and #1170": `water_edges` false (`?wateredge=0`)
+    // keeps the surface level to its edge where #1170 sloped it down to the lower dry ground. The
+    // same pool on a ledge as `smooth_waters_edge_slopes_down_to_lower_ground_and_stays_level_at_a_bank`.
+    // Red before: no such switch (the edge always met the ground at row 1).
+    let water = water();
+    let mut cells = Vec::new();
+    for z in 2..12 {
+        for x in 0..14 {
+            cells.push((x, 0, z, stone()));
+            if x < 10 {
+                for y in 1..=2 {
+                    cells.push((x, y, z, stone()));
+                }
+            }
+            if x < 4 {
+                for y in 3..=6 {
+                    cells.push((x, y, z, stone()));
+                }
+            } else if x < 10 {
+                cells.push((x, 3, z, water));
+                cells.push((x, 4, z, water));
+            }
+        }
+    }
+    let flags = ChunkFlags {
+        smooth_water: true,
+        water_edges: false,
+        ..ChunkFlags::default()
+    };
+    let m = super::mesh_chunk_flags(&voxels(&cells), &[], false, [0, 0, 0], &[], None, flags)
+        .map(in_cells)
+        .expect("meshes");
+    let t = &m.transparent;
+    let tops: Vec<f64> = (0..t.positions.len() / 3)
+        .map(|i| vertex(&t.positions, i as u32))
+        .filter(|p| (p[0] - 10.0).abs() < 1e-6 && p[2] > 3.0 && p[2] < 11.0)
+        .map(|p| p[1])
+        .collect();
+    let top = tops.iter().copied().fold(f64::MIN, f64::max);
+    assert!(top > 4.5, "level to the edge at x = 10: {top}");
 }
 
 #[test]

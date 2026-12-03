@@ -288,6 +288,9 @@ struct Inner {
     shell_events: Vec<JsValue>,
     /// The F3 overlay is on: kept here so it holds for a game started later (`?debug=1`).
     debug_visible: bool,
+    /// The meshed water's look switches (`?watersmooth=`, `?wateredge=`), handed to the job pool
+    /// at the join: chunks meshed from then on follow them.
+    water_look: crate::jobs::WaterLook,
     /// The motion effects' settings and whether the game menu is open (docs/MOTION_EFFECTS.md).
     motion: dwell_look::motion::MotionSettings,
     menu_open: bool,
@@ -467,6 +470,7 @@ impl Client {
             },
             shell_events: Vec::new(),
             debug_visible: false,
+            water_look: crate::jobs::WaterLook::default(),
             motion: Default::default(),
             menu_open: false,
             gamepad_ms: None,
@@ -2861,6 +2865,14 @@ impl Client {
             g.set_lod_detail(distance, pixel_error, (memory_mb * 1_048_576.0) as usize);
         }
     }
+    /// The meshed water's look (owner, 2026-12-03: "Make switches for #1166 and #1170. I think I
+    /// may like the look of the more blocky surface"): `smooth` false meshes the blocky stepped
+    /// tops (#1166 off), `edges` false keeps the surface level to its edge over lower ground (#1170
+    /// off). `?watersmooth=0`, `?wateredge=0` (docs/DEV_TOOLS.md); set before the join, as `?cards=`.
+    #[wasm_bindgen(js_name = setWaterLook)]
+    pub fn set_water_look(&self, smooth: bool, edges: bool) {
+        self.inner.borrow_mut().water_look = crate::jobs::WaterLook { smooth, edges };
+    }
     #[wasm_bindgen(js_name = setDebugVisible)]
     pub fn set_debug_visible(&self, visible: bool) {
         let mut s = self.inner.borrow_mut();
@@ -4314,6 +4326,7 @@ impl Inner {
             }
         };
         let pool = Pool::new(Box::new(jobs));
+        pool.borrow_mut().water_look = self.water_look;
         let verification = (!self.options.full_chunks)
             .then(|| dwell_world::ChunkCoord::from_array(verification_chunk));
         let mut game = Game::new(
