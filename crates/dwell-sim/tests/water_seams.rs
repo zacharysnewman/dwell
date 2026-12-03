@@ -124,6 +124,17 @@ fn water_seams_in_a_scene() {
         ));
     }
     let (t, m) = (compare(&tiles, 0.0), compare(&meshed, 0.0));
+    // the waterfalls' joins (owner's step 2): the falls round the scene's origin
+    let origin = scene.origin;
+    let eye = [origin[0], 560.0, origin[1] + 250.0];
+    let falls = dwell_world::falls::falls_near(f.server.world(), eye, 300.0);
+    let (tf, mf) = (
+        dwell_mesh::water_seams::fall_joins(&tiles, &falls),
+        dwell_mesh::water_seams::fall_joins(&meshed, &falls),
+    );
+    println!("falls: {} ({} faces)", falls.len(), tf.faces);
+    println!("heightfield falls: {}", tf.to_json());
+    println!("meshed falls: {}", mf.to_json());
     let line = |what: &str, r: &dwell_mesh::water_seams::Report| {
         println!(
             "{what}: side {} apart {}, stacked {} apart {}, holes {}, worst {:.2} m",
@@ -135,9 +146,11 @@ fn water_seams_in_a_scene() {
     line("meshed", &m);
     if let Ok(out) = std::env::var("DWELL_OUT") {
         let json = format!(
-            "{{\"scene\":\"{name}\",\"atS\":{at_s},\"source\":\"native\",\"heightfield\":{},\"meshed\":{}}}",
+            "{{\"scene\":\"{name}\",\"atS\":{at_s},\"source\":\"native\",\"heightfield\":{},\"meshed\":{},\"falls\":{{\"heightfield\":{},\"meshed\":{}}}}}",
             t.to_json(),
-            m.to_json()
+            m.to_json(),
+            tf.to_json(),
+            mf.to_json()
         );
         std::fs::write(&out, json).expect("write the report");
         println!("report: {out}");

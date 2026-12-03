@@ -217,6 +217,22 @@
       }
     },
     {
+      "name": "heightfield-hfcollapse",
+      "notes": "The heightfield with every vertex collapsed (`?waterdbg=hfcollapse`): its fixed per-tile vertex cost alone (owner's item 2, the GPU p95, 2026-12-02).",
+      "params": {
+        "heightfield": "1",
+        "waterdbg": "hfcollapse"
+      }
+    },
+    {
+      "name": "heightfield-hfnone",
+      "notes": "The heightfield's draws left out (`?waterdbg=hfnone`): what drawing it costs at all, its tiles still built and uploaded.",
+      "params": {
+        "heightfield": "1",
+        "waterdbg": "hfnone"
+      }
+    },
+    {
       "name": "heightfield-noskirts",
       "notes": "The heightfield (`?heightfield=1`) without its skirts (`?waterdbg=skirts`): the skirts' share of its cost (owner's step 1, 2026-12-02).",
       "params": {

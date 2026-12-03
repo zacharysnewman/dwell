@@ -2271,11 +2271,14 @@ impl<S: Scene> Game<S> {
         // two chunks drawn more than two frames apart were drawn from different moments
         let d = compare(&surfaces, 34.0);
         let r = compare(&rebuilt, 0.0);
+        // the falls' joins (owner's step 2): the falls drawn, against the drawn surfaces
+        let joins = dwell_mesh::water_seams::fall_joins(&surfaces, &self.falls_steady);
         format!(
-            "{{\"source\":\"page\",\"chunks\":{},\"drawn\":{},\"rebuilt\":{}}}",
+            "{{\"source\":\"page\",\"chunks\":{},\"drawn\":{},\"rebuilt\":{},\"falls\":{}}}",
             surfaces.len(),
             d.to_json(),
-            r.to_json()
+            r.to_json(),
+            joins.to_json()
         )
     }
 
