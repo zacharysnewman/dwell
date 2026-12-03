@@ -1164,21 +1164,19 @@ fn a_slide_has_no_speed_cap_downhill() {
 }
 
 #[test]
-fn the_air_holds_a_fall_to_its_top_speed() {
-    // Owner (2026-11-25): "add air drag … Ideally like 0.75 what actual air drag is", then "Cut air
-    // drag in half." Falling, the drag (`air.scale` × ½ ρ Cd·A v² ÷ m, standing: 1.2 kg/m³, 0.7 m²,
-    // 80 kg) meets gravity (20 m/s²) at √(g ÷ k): ~101 m/s at 0.375 (71 at 0.75); without it a fall
-    // kept speeding up (320 m/s after 16 s).
+fn the_air_puts_no_drag_on_a_fall() {
+    // Owner (2026-12-02): "set air friction to 0. Air drag I think it's called" (the player's
+    // only, keeping fall damage). The air's drag (`air.scale` × ½ ρ Cd·A v² ÷ m) is 0: a fall
+    // gains g each second, ~320 m/s after 16 s at 20 m/s². Red before: held to ~101 m/s (0.375).
     let mut w = PlayerTestWorld::new();
+    assert_eq!(w.config.air.scale, 0.0);
     let e = w.spawn(Vec3::new(0.5, 4000.0, 0.5));
     w.step(ticks(16.0));
-    let a = w.config.air;
-    let k = a.scale * 0.5 * a.density * a.drag_area / w.config.body.mass;
-    let top = libm::sqrtf(w.config.body.gravity / k);
+    let free = w.config.body.gravity * 16.0;
     let speed = -w.vel(e).y;
     assert!(
-        (speed - top).abs() < 0.02 * top,
-        "falling at {speed} m/s after 16 s (the air's top speed {top})"
+        (speed - free).abs() < 0.02 * free,
+        "falling at {speed} m/s after 16 s (free fall {free})"
     );
 }
 

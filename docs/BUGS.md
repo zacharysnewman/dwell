@@ -6,6 +6,19 @@ pins it.
 
 ## Open
 
+### 254. Z-fighting on walls where water touches them (owner, 2026-12-02)
+
+"And also, we started getting z fighting on walls where water touches walls. New bug." New since a recent build: the
+water's side against a wall flickers with the wall. Not reproduced yet; suspects: a water side face drawn in the wall's
+plane (the skirts or the meshed water's sides after the stacked-tile and patch changes). Owner should see: water against
+a wall with no flicker.
+
+### 253. Dark lines on the water (owner, 2026-12-02)
+
+"And finally I'm also seeing a bunch of dark lines on the water that I think are lighting/shadow updates gone wrong
+somehow." Not reproduced yet; suspects: a tile's flood light (the cell over each surface) read wrong or stale at a
+chunk edge, or the meshed water's light at chunk borders. Owner should see: open water evenly lit, no dark lines.
+
 ### 251. Gaps between water columns at different heights: you see inside the water (owner, 2026-12-01)
 
 "There's also gaps between columns visually where you can see inside the water when vertically displaced. So with any

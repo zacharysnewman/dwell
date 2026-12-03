@@ -1122,7 +1122,7 @@ Owner (2026-11-25): *"Let's add air drag and also tune this with a multiplier. I
 what actual air drag is."*, then *"Cut air drag in half."* The air slows the player by `scale × ½ ρ
 Cd·A × v² ÷ m` against the velocity, relative to the ground's carry (a platform's air moves with
 it): `air.density` 1.2 kg/m³, `air.drag_area` (Cd·A) 0.7 m² standing and `air.crouch_drag_area`
-0.4 m² crouched, the body's mass 80 kg, `air.scale` 0.375 (0.75 until the same day). It acts walking, running, sliding (ground or steep), jumping
+0.4 m² crouched, the body's mass 80 kg, `air.scale` 0 (owner, 2026-12-02: "set air friction to 0", fall damage's heights kept, as they are read through the air; 0.375 from 2026-11-25, 0.75 until that day): with it 0 the air puts no drag on the player. It acts walking, running, sliding (ground or steep), jumping
 and falling; climbing, swimming and flying keep their own drags. At walking speeds it is nothing
 (0.12 m/s² at 8 m/s, which input makes up); it gives every downhill its top speed now that the
 slides have no caps (crouched down ½ m ramps ~63 m/s, down 45° ~97 m/s) and a fall its terminal
