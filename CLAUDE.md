@@ -180,7 +180,37 @@ merges. When a later request shows an earlier one fell short, the item says so a
 Owner, 2026-11-11. Small changes — bug fixes, tuning, tests, docs — update only `docs/WORK_QUEUE.md`
 (and `docs/BUGS.md` for a reported bug) and the release note. `docs/ARCHITECTURE.md` and ADRs change
 only when the architecture actually changes; `docs/IMPLEMENTATION_PLAN.md` and its Progress table only
-for phase work. The ARCHITECTURE.md and progress sections below apply in full to those cases.
+for phase work. The ARCHITECTURE.md and progress sections below apply in full to those cases. Lighter
+paperwork is not stale docs: a small change still keeps every doc it makes wrong current (the next section).
+
+## Requirement: keep all documentation up to date
+
+Owner, 2026-12-03: "We need to ensure the Claude Md also requires documentation to stay up to date." Every change
+updates, **in the same change**, every doc it makes wrong or incomplete; a change that leaves a doc describing
+something that is no longer true is incomplete, however small. Docs say what is true now (history goes in ADRs
+and the archive). What changes with what ([`docs/DOCS.md`](docs/DOCS.md) has the kinds of doc):
+
+| When the change… | Update |
+| --- | --- |
+| adds, moves, renames or removes a folder, crate, `shared/` folder, client module, doc or workflow | its line in `PROJECT_MAP.jsonl` (sorted by path) |
+| changes a crate's job, rules, threads, entry points or dependencies | `crates/<crate>/README.md` |
+| changes the architecture | `docs/ARCHITECTURE.md` or its sub-spec, or an ADR (next section) |
+| changes the order of a runtime flow (join, tick, edit, felling, save/load, face crossing, defeat) | its diagram in `docs/FLOWS.md` |
+| adds or changes a time, size or rate budget in code or data | `shared/budgets/budgets.json`, then `node shared/budgets/gen.mjs` |
+| adds or changes a `shared/*` data file | its `$comment` (first sentence), then `node tools/docs/datafiles.mjs` |
+| changes a feature's data, rules or behaviour | its design doc (new ones from `docs/templates/DESIGN_DOC.md`) |
+| coins or changes the meaning of a term | `docs/GLOSSARY.md` |
+| takes on or pays off debt, a prototype shortcut or a known CI failure | `docs/RISKS.md` |
+| starts, finishes or re-scopes an owner's request, bug or phase | `docs/WORK_QUEUE.md`, `docs/BUGS.md`, `docs/IMPLEMENTATION_PLAN.md`; confirmed-done items move to `docs/archive/` |
+| changes how agents build, check or work | `docs/AGENT_QUICKSTART.md` and this file |
+
+- **Never edit generated pages** (`docs/BUDGETS.md`, `docs/DATA_FILES.md`): change their source and regenerate.
+- **Links:** moving or renaming a heading or file fixes every link to it (the link check finds them).
+- **Found stale?** A doc you find wrong while working is fixed in that change, or recorded in `docs/RISKS.md` §2
+  if the fix is large; never left silently.
+- **The check:** `.github/workflows/docs.yml` runs on every push and PR (links, the project map, the crate READMEs'
+  connections, the generated pages, the architecture check); run `npm run check:tools` in `client/` before pushing.
+  CI cannot see a doc whose prose went wrong: that part is on the author and the reviewer.
 
 ## Requirement: keep ARCHITECTURE.md up to date
 

@@ -90,6 +90,9 @@ Local machine only (cloud sessions have no GPU, [CLOUD_SESSIONS.md](CLOUD_SESSIO
   `docs/WORK_QUEUE.md` (and `docs/BUGS.md` for a reported bug) and the release note;
   `docs/ARCHITECTURE.md` and ADRs only when the architecture actually changes;
   `docs/IMPLEMENTATION_PLAN.md` only for phase work (CLAUDE.md "lighter paperwork").
+- **Docs stay current:** every change updates, in the same change, each doc it makes wrong (map line, crate
+  README, flows, budgets, data `$comment`, design doc, glossary, risks, logs); generated pages are regenerated,
+  never edited (CLAUDE.md "keep all documentation up to date").
 - **Docs CI** (`docs.yml`, every push): links resolve, `PROJECT_MAP.jsonl` covers new folders and docs, generated
   pages are fresh, and architecture paths come with `ARCHITECTURE.md`/an ADR or `Architecture: unchanged — <why>`
   ([DOCS.md](DOCS.md) §3; locally `npm run check:tools`).

@@ -24,6 +24,10 @@ field: the code has the fields.
 
 ## 2. Where does this fact go?
 
+The rule that every change keeps these current, with the table of what changes with what, is CLAUDE.md
+"Requirement: keep all documentation up to date".
+
+
 - A rule that always holds for one crate → its README; across crates → `ARCHITECTURE.md`.
 - Why we chose X over Y → an ADR. How it got this way → the ADR or the plan, not `ARCHITECTURE.md`.
 - A number the game holds itself to (ms, cells a tick, bytes a frame) → `shared/budgets/budgets.json`.

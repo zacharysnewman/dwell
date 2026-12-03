@@ -64,6 +64,13 @@ Not done (recorded in `docs/RISKS.md` §2): the history inside `ARCHITECTURE.md`
 cleaned), moving the older design docs to the template, and moving finished items that sit inside "Next, in order"
 (their done-ness needs the owner's confirmation). The docs workflow has not run on GitHub yet.
 
+Owner (2026-12-03): "We need to ensure the Claude Md also requires documentation to stay up to date." Owner should
+see: in `CLAUDE.md`, a requirement that every change keeps every doc it affects current in the same change (the map,
+crate READMEs, flows, budgets, glossary, risks, design docs, generated pages, the archive, the quickstart), with the
+docs CI named as its check; the same rule in one line in `docs/AGENT_QUICKSTART.md`.
+Built 2026-12-03: CLAUDE.md "Requirement: keep all documentation up to date" (a table of what changes with what),
+"Lighter paperwork" clarified (small changes still keep the docs they touch current), the quickstart's rule.
+
 ## Water performance, step by step (owner, 2026-11-30)
 
 "I would like to table everything we were working on for now. And I would like to improve water performance, I'm mostly
