@@ -614,6 +614,27 @@ Repro attempt (2026-12-03, harbour scene, a 5 × 5 plank raft with a helm via `d
 `d.scene('use')` at the helm, KeyW held 6 s): the helm takes (third-person camera, `move` [0, 1] sent) but the raft
 doesn't sail in the page (1 cm in 6 s; `ships.rs` sails > 1 m in 4 s natively); the drawn eye (new per-frame telemetry
 `view.eye.x/y/z`) still. Asked the owner how they rode it.
+Owner (2026-12-03): "Go ahead" ... "You should be effectively moving relative to the raft while grounded on it."
+Owner, same message (an aside, after the raft): "I've noticed occasionally (or maybe even often) that flooding (given a
+dammed river) only rises so far before stopping even though the water hasn't overtopped the dam or surrounding terrain.
+I'm not sure what the cause is, perhaps somehow the sleeping water up river isn't updating and so it doesn't update
+downstream and raise the river? I'm not sure how these systems interact, perhaps you could explain"
+Owner, same message: "Also, we made a lot of changes, some logical, some visual. Can you list them? I'm not liking the end
+result visually, the gapping seems worse in my opinion, but I need to understand fully what we did to decide which parts
+to roll back." Then: "There's two things I want to focus on, reviewing/reverting some of the water look and on tree
+billboards."
+**Owner should see:** riding a raft, the view as smooth as on land; an explanation of the dam's stalled rise; a list of
+this run's water changes to pick rollbacks from.
+Asked whether to add in-game switches or roll back now → "I want you to list them. First all the logical changes, then
+all the visual changes."
+Owner (2026-12-03), on the raft repro's empty valley: "On flat world with hardcoded terrain it takes awhile 10+s to load
+the dams level. Possibly up to 30+. For context on loading times"
+Retried (2026-12-03) beside the harbour scene's valley, its chunks loaded 35 s, then built (`cells` 195120 in 28 chunks)
+and 2 min more: the page and the server's collision still show flat land at 576 m where the valley should be, so the
+scene's terrain isn't written where its file places it in the page (a test-setup problem apart from the load time).
+Found in the code meanwhile: a player standing on a moving body is carried by its velocity (`step_platform`, v + ω × r,
+from the client's extrapolated stand-in), not held in its frame; a snapshot's correction of the body then slides the
+player on the deck and snaps them back. The owner's rule (held relative to the raft while grounded on it) is the fix.
 Client's share measured (2026-12-02, dam flood bench, new telemetry `lod.refetch.l1`–`l8`: a section told it may be out
 of date → its new content arriving): p50 30–330 ms a level, p95 0.15–2 s (levels 1–2 the slowest, ~2 s). Clients hear
 only of level-8 sections (the index level), rewritten every 2–6 s in the flood, then walk down a level at a time (a
