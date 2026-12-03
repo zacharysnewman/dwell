@@ -171,6 +171,7 @@ pub enum MessageType {
     ChunkResync = 75,
     LodIndex = 19,
     LodIndexUpdate = 20,
+    LodFineUpdate = 25,
     LodData = 21,
     LodRequest = 76,
     ChunkRequest = 77,
@@ -244,6 +245,7 @@ impl MessageType {
             75 => Some(Self::ChunkResync),
             19 => Some(Self::LodIndex),
             20 => Some(Self::LodIndexUpdate),
+            25 => Some(Self::LodFineUpdate),
             21 => Some(Self::LodData),
             76 => Some(Self::LodRequest),
             77 => Some(Self::ChunkRequest),
@@ -708,6 +710,8 @@ pub mod capability_names {
     pub const NPCS_CARRY: &str = "npcs.carry";
     /// Players' looks travel (docs/CHARACTERS.md §9.4, the Character menu): a `Looks` message both ways, C→S your look on each change, S→C every player's once after the client's `Capabilities` and each changed one after; each look its parts' colours by name and whether the hat is worn. Without it nobody's look is sent and players are drawn as the model is.
     pub const PLAYERS_LOOKS: &str = "players.looks";
+    /// The server sends `LodFineUpdate` (owner, 2026-12-02, the far water's lag): each LOD section under the index level (levels 1–7) it rewrote, with its revision, coalesced as LodIndexUpdate is, so a client asks again at once for the ones it holds instead of walking down from the index level a round trip a level (in a flood the far water was ~4–10 s late). Without it the server sends none and the client finds them as before.
+    pub const LOD_FINE: &str = "lod.fine";
     /// Every capability this build knows, in the table's order.
-    pub const ALL: &[&str] = &[STRUCTURES_PLACE, GRID_FRAMES, DAMAGE_CHUNKS, CREATURES_NPCS, WEAPONS_CLASH, CREATURES_POSES, NPCS_SWINGS, HUMANS_DEFEAT, THEATER_VIEWPOINT, HITS_AT_CONTACT, MARKERS_PRIVATE, GRID_SUN, BLUEPRINTS_WORLD, BODIES_HOLD, BODIES_PASTE, NPCS_CARRY, PLAYERS_LOOKS];
+    pub const ALL: &[&str] = &[STRUCTURES_PLACE, GRID_FRAMES, DAMAGE_CHUNKS, CREATURES_NPCS, WEAPONS_CLASH, CREATURES_POSES, NPCS_SWINGS, HUMANS_DEFEAT, THEATER_VIEWPOINT, HITS_AT_CONTACT, MARKERS_PRIVATE, GRID_SUN, BLUEPRINTS_WORLD, BODIES_HOLD, BODIES_PASTE, NPCS_CARRY, PLAYERS_LOOKS, LOD_FINE];
 }

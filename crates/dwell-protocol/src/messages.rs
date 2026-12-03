@@ -267,6 +267,15 @@ pub struct LodIndexEntry {
     pub revision: u32,
 }
 
+/// A section under the index level the server rewrote (`LodFineUpdate`, the `lod.fine` capability).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct LodFineEntry {
+    /// 1..`INDEX_LEVEL`.
+    pub level: u8,
+    pub section: [i32; 3],
+    pub revision: u32,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct LodIndex {
     pub last: bool,
@@ -547,6 +556,10 @@ pub enum Message {
     LodIndex(LodIndex),
     /// Index entries written since the last update.
     LodIndexUpdate(Vec<LodIndexEntry>),
+    /// S→C reliable, LOD channel, only to a client with the `lod.fine` capability: sections under
+    /// the index level rewritten since the last update (owner, 2026-12-02, the far water's lag),
+    /// 1..`MAX_LOD_INDEX_ENTRIES`.
+    LodFineUpdate(Vec<LodFineEntry>),
     LodRequest(Vec<LodSectionRequest>),
     LodData(LodData),
     /// Chunks beyond the view to draw at full detail, 1..`MAX_RESYNC_CHUNKS`.
@@ -1049,6 +1062,7 @@ impl Message {
             M::ChunkResync(_) => MessageType::ChunkResync,
             M::LodIndex(_) => MessageType::LodIndex,
             M::LodIndexUpdate(_) => MessageType::LodIndexUpdate,
+            M::LodFineUpdate(_) => MessageType::LodFineUpdate,
             M::LodRequest(_) => MessageType::LodRequest,
             M::LodData(_) => MessageType::LodData,
             M::ChunkRequest(_) => MessageType::ChunkRequest,
@@ -1646,6 +1660,15 @@ fn write_body(w: &mut ByteWriter, m: &Message) {
             let count = e.len().min(limits::MAX_LOD_INDEX_ENTRIES);
             w.u16(count as u16);
             write_index_entries(w, &e[..count]);
+        }
+        M::LodFineUpdate(e) => {
+            let count = e.len().min(limits::MAX_LOD_INDEX_ENTRIES);
+            w.u16(count as u16);
+            for e in &e[..count] {
+                w.u8(e.level);
+                write_coord(w, &e.section);
+                w.u32(e.revision);
+            }
         }
         M::LodRequest(s) => {
             let count = s.len().min(lod::MAX_REQUEST_SECTIONS as usize);
@@ -2961,6 +2984,25 @@ fn read_body(r: &mut ByteReader, t: MessageType) -> Option<Message> {
             } else {
                 Vec::new()
             })
+        }
+        T::LodFineUpdate => {
+            let count = usize::from(r.u16());
+            r.check((1..=limits::MAX_LOD_INDEX_ENTRIES).contains(&count));
+            let mut out = Vec::new();
+            for _ in 0..count {
+                if !r.ok() {
+                    break;
+                }
+                let level = r.u8();
+                r.check((1..lod::INDEX_LEVEL).contains(&i64::from(level)));
+                let section = read_coord(r);
+                out.push(LodFineEntry {
+                    level,
+                    section,
+                    revision: r.u32(),
+                });
+            }
+            M::LodFineUpdate(out)
         }
         T::LodRequest => {
             let count = i64::from(r.u8());

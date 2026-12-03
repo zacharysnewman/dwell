@@ -1361,6 +1361,48 @@ fn asks_again_with_the_revision_it_holds_when_an_index_entry_changes_unchanged_s
     assert!(dwell_world::lod::in_world(section_at(8, site)));
 }
 
+#[test]
+fn a_fine_update_asks_again_at_once_for_the_section_it_names() {
+    // Owner, 2026-12-02 (the far water's lag; "3 sounds good"): a client heard only of the index
+    // level's sections and walked down a level a round trip at a time (`lod.refetch.l1` p95 ~2 s
+    // in a flood). A `LodFineUpdate` (the `lod.fine` capability) names the sections under the
+    // index level the server rewrote: a held one asks again in the next round, with the revision
+    // it holds. Red before: the first round asked nothing (no index entry changed).
+    let mut r = Requests::new();
+    let site = [100.0, 0.0, 100.0];
+    let mut s = Server::new(site);
+    s.index(&mut r, 5);
+    s.exchange(&mut r, 60);
+    let finest = s
+        .asked
+        .iter()
+        .filter(|q| s.on_path(q))
+        .map(|q| q.level)
+        .min()
+        .expect("the path was asked");
+    assert!(finest < 8, "the view holds the path below the index level");
+    let c = section_at(i32::from(finest), site);
+    s.asked.clear();
+    s.revision = 9;
+    let m = Message::LodFineUpdate(vec![LodFineEntry {
+        level: finest,
+        section: [c.i, c.j, c.k],
+        revision: 9,
+    }]);
+    r.lod.on_message(&m, 20, r.now);
+    r.run(1);
+    s.answer(&mut r);
+    let asked: Vec<LodId> = s.asked.iter().map(request_id).collect();
+    assert_eq!(asked, vec![id_of(c)], "that section alone, at once");
+    assert_eq!(s.asked[0].known_revision, 5, "with the revision it holds");
+    // The same revision again asks nothing.
+    s.asked.clear();
+    r.lod.on_message(&m, 20, r.now);
+    r.run(3);
+    s.answer(&mut r);
+    assert!(s.asked.is_empty(), "{:?}", s.asked);
+}
+
 // --- LOD chunk requests (§6.6) -------------------------------------------------------------------
 
 fn chunk_of(p: Vec3) -> ChunkCoord {

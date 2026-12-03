@@ -21,7 +21,8 @@ use std::collections::VecDeque;
 
 use dwell_mesh::{SURFACE_STRIDE, SectionMeshes, section_bytes};
 use dwell_protocol::{
-    ChunkCoordNet, LodData, LodForm, LodIndexEntry, LodSectionRequest, Message, limits, lod, world,
+    ChunkCoordNet, LodData, LodFineEntry, LodForm, LodIndexEntry, LodSectionRequest, Message,
+    limits, lod, world,
 };
 use dwell_world::lod::{
     INDEX_LEVEL, LodBounds, LodCoord, LodKind, MAX_LEVEL, SECTION_CELLS, cell_index, cell_size,
@@ -881,6 +882,7 @@ impl LodSystem {
         match m {
             Message::LodIndex(x) => self.on_index(&x.entries),
             Message::LodIndexUpdate(entries) => self.on_index(entries),
+            Message::LodFineUpdate(entries) => self.on_fine(entries),
             Message::LodData(d) => self.on_data(d),
             _ => {}
         }
@@ -1860,6 +1862,24 @@ impl LodSystem {
                     break;
                 }
                 c = parent(c);
+            }
+        }
+    }
+
+    /// Sections under the index level the server rewrote (`LodFineUpdate`, the `lod.fine`
+    /// capability): each one held with another revision asks again at once, not when the walk
+    /// down from the index level reaches it a round trip a level (owner, 2026-12-02: the far
+    /// water was ~4–10 s late in a flood). One not held is asked as before when it is needed.
+    fn on_fine(&mut self, entries: &[LodFineEntry]) {
+        for e in entries {
+            let id = lod_id(i32::from(e.level), e.section[0], e.section[1], e.section[2]);
+            if let Some(n) = self.nodes.get_mut(&id)
+                && !n.needs_answer
+                && n.kind.is_some()
+                && n.revision != e.revision
+            {
+                n.stale = true;
+                n.stale_since.get_or_insert(self.now_ms);
             }
         }
     }

@@ -542,11 +542,28 @@ Owner (2026-12-02), same message: "we'll probably want to interpolate water and 
 make it look smoother, since now it's choppy with server physics tick." Queued after the far water; a design (questions
 first).
 **Owner should see:** water and moving bodies gliding smoothly between the server's ticks, not stepping.
+Asked which to smooth first (water's 10 Hz steps / bodies between snapshots / both) → "Both together".
 Client's share measured (2026-12-02, dam flood bench, new telemetry `lod.refetch.l1`–`l8`: a section told it may be out
 of date → its new content arriving): p50 30–330 ms a level, p95 0.15–2 s (levels 1–2 the slowest, ~2 s). Clients hear
 only of level-8 sections (the index level), rewritten every 2–6 s in the flood, then walk down a level at a time (a
 round trip each), so level 1 shows the water some seconds after the server's own 2 s+ hold: in all ~4–10 s late near
 the line, more far out.
+Options given: (1) the index names the fine sections the server rewrote (no walk down); (2) shorter holds for water near
+players; (3) both (recommended). Owner (2026-12-03): "An option I see is we could align the nearer chunks edges with the
+far chunk edges on the client even though it would be somewhat inaccurate for the near chunks, it would be farther away
+so it wouldn't "feel" wrong to be near it, because by then you'd be on near chunks. But that's only if we're still
+gapping between near->far chunks." Kept as the fallback if a gap remains after the fix.
+Suggested the reverse (the far water's edge takes the near water's level, which the client has). Owner: "And I think 3
+sounds good. And you're right, far chunks aligning with near (reverse of what I said) does sound better." Doing 3 (fine
+sections first, then shorter holds near players); the far edge taking the near level is the fallback.
+Built (2026-12-03): (1) the `lod.fine` capability: the server names each section under the index level it rewrote
+(`LodFineUpdate`, coalesced as the index's updates), and a client holding one asks again at once. Bench (dam flood,
+`lod.refetch`): no more walk down from level 8; level 1's p95 0.9 s (was 2.0 s), others ≤ 0.7 s; level 1 refetched 269
+times (was 146). (2) Water-held sections within 512 m of a player wait a quarter of their hold (`water_due`: 0.5 s at
+levels 1 and 2, was 2 s); the server computed ~33% more LOD sections in the dam break's first minute (2,871 vs 2,162,
+a player at the dam). Tests: `a_fine_update_asks_again_at_once_for_the_section_it_names` (red: nothing asked),
+`a_client_with_lod_fine_hears_of_the_sections_the_water_rewrote_and_one_without_does_not`,
+`water_near_a_player_comes_due_sooner_than_out_of_sight`.
 Owner (2026-12-02): "And finally I'm also seeing a bunch of dark lines on the water that I think are lighting/shadow updates
 gone wrong somehow." (BUGS.md #253) "And also, we started getting z fighting on walls where water touches walls. New bug."
 (BUGS.md #254) "Also set air friction to 0. Air drag I think it's called."

@@ -45,6 +45,23 @@ pub fn water_hold_at(base: u64, level: i32) -> u64 {
     base << (level - 2).clamp(0, 4)
 }
 
+/// A water-held section within this many metres of a player (its centre)...
+pub const NEAR_WATER_M: f64 = 512.0;
+/// ...waits this share of its hold: the far water a player sees keeps up with the near water
+/// (owner, 2026-12-02, the far water's lag: "3 sounds good"; 0.5 s at levels 1 and 2), while the
+/// water out of their sight keeps the long holds that spared the server's tick in a flood.
+pub const NEAR_WATER_HOLD_SHARE: u64 = 4;
+
+/// When a section held from step `from` until `due` comes due: sooner within [`NEAR_WATER_M`]
+/// of a player (`centers`; none: far).
+pub fn water_due(from: u64, due: u64, c: LodCoord, centers: &[[f64; 3]]) -> u64 {
+    if !centers.is_empty() && distance_sq(c, centers) < NEAR_WATER_M * NEAR_WATER_M {
+        from + (due - from) / NEAR_WATER_HOLD_SHARE
+    } else {
+        due
+    }
+}
+
 /// Modified sections' generated bases kept (34³ cells each, 78 KB): computing one again is its
 /// downsample only.
 pub const MAX_BASES: usize = 96;
@@ -107,7 +124,8 @@ pub struct LodPropagation {
     bases: HashMap<LodCoord, Arc<LodCells>>,
     bases_order: VecDeque<LodCoord>,
     /// Dirty sections held until this step (`mark_chunk_settling`).
-    hold: HashMap<LodCoord, u64>,
+    /// Held sections: the step held from and the step due (far from players).
+    hold: HashMap<LodCoord, (u64, u64)>,
     /// Dirty sections an edit changed (`mark_chunk`), and their parents as each is written: computed
     /// ahead of the water's (`mark_chunk_settling`), so an edit climbs to the index at a level a
     /// tick while a flood keeps its own sections dirty (the 64-block dam break, 2026-12-01).
@@ -330,13 +348,13 @@ impl LodPropagation {
     /// Section `s` changed by the water: computed `hold` steps from now unless already dirty.
     fn mark_settling(&mut self, s: LodCoord, hold: u64) {
         if in_world_of(s, &self.world) && self.dirty.insert(s) {
-            self.hold.insert(s, self.steps + hold);
+            self.hold.insert(s, (self.steps, self.steps + hold));
             self.watery.insert(s);
         }
     }
     /// Dirty sections held (`mark_chunk_settling`) and not yet due.
     pub fn held(&self) -> usize {
-        self.hold.values().filter(|&&d| d > self.steps).count()
+        self.hold.values().filter(|&&(_, d)| d > self.steps).count()
     }
     /// Loading a saved world: a section's cached content.
     pub fn restore(&mut self, c: LodCoord, section: LodSection) {
@@ -462,7 +480,10 @@ impl LodPropagation {
                 .dirty
                 .iter()
                 .filter(|c| !self.in_flight.contains(c))
-                .filter(|c| hold.get(c).is_none_or(|&d| d <= steps))
+                .filter(|c| {
+                    hold.get(c)
+                        .is_none_or(|&(from, due)| water_due(from, due, **c, centers) <= steps)
+                })
                 .map(|&c| {
                     (
                         (
@@ -775,4 +796,39 @@ pub fn modified_voxels(chunk: Option<&Chunk>) -> Option<Vec<u16>> {
     chunk
         .filter(|c| c.revision() > 0)
         .map(|c| c.voxels().to_vec())
+}
+
+#[cfg(test)]
+mod water_due_tests {
+    use super::*;
+
+    // face-a-only: distances from a player to a section, the same on either face.
+    #[test]
+    fn water_near_a_player_comes_due_sooner_than_out_of_sight() {
+        // Owner, 2026-12-02 (the far water's lag; "3 sounds good"): a flood's far water waited
+        // its level's whole hold (2 s at level 1) even where a player saw it beside the near
+        // water. Within NEAR_WATER_M it now waits a quarter; further out, or with no player, the
+        // whole hold.
+        let c = LodCoord::new(1, 0, 0, 0);
+        let o = section_origin(c);
+        let half = section_size(1) as f64 / 2.0;
+        let centre = [o.x as f64 + half, o.y as f64 + half, o.z as f64 + half];
+        assert_eq!(
+            water_due(100, 220, c, &[centre]),
+            130,
+            "near: a quarter of 120"
+        );
+        let far = [centre[0] + NEAR_WATER_M + 1.0, centre[1], centre[2]];
+        assert_eq!(
+            water_due(100, 220, c, &[far]),
+            220,
+            "out of sight: all of it"
+        );
+        assert_eq!(water_due(100, 220, c, &[]), 220, "no player: all of it");
+        assert_eq!(
+            water_due(100, 220, c, &[far, centre]),
+            130,
+            "the nearest player counts"
+        );
+    }
 }

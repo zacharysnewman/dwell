@@ -770,6 +770,7 @@ impl Session {
                     | Message::EditAck(_)
                     | Message::LodIndex(_)
                     | Message::LodIndexUpdate(_)
+                    | Message::LodFineUpdate(_)
                     | Message::LodData(_)
                     | Message::ItemDrops(_)
                     | Message::Creatures(_)

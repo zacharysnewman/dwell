@@ -1891,6 +1891,11 @@ A column whose water shows that no chunk covers is a **hole**.
   `drawn` (what is on screen) and `rebuilt` (the same chunks from the world as it is now). A slot in `drawn` but not
   `rebuilt` is neighbours drawn from different moments; one in both is the rules'. `apartInTime` counts slots between
   chunks drawn more than two frames apart. A screenshot is saved beside each report.
+- **The far water's lag** (owner, 2026-12-02): `cargo test --release -p dwell-sim --test water_lod far_waters_lag --
+  --ignored --nocapture` runs a scene's dam break (`DWELL_SCENE`, default `dam_playground_64`, a player at the dam) and
+  every 10 s prints, per LOD level, the sections that differ from a recompute of the world, those waiting past their
+  hold, and the server's LOD computations so far. On the page, `lod.refetch.l1`–`l8` (bench samples) time a held
+  section from told it may be out of date to its new content arriving.
 - **The map**: each run writes `<name>.json` and `<name>.png` (out: `--out DIR`, default `<tmp>/dwell-water-seams`):
   one panel a report, side slots red, stacked magenta, holes yellow, chunk lines grey. `--report file.json` redraws a
   saved report.

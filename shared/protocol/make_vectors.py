@@ -277,6 +277,11 @@ def lod_update(entries):
     return out + b"".join(struct.pack("<iiiI", *e) for e in entries)
 
 
+def lod_fine(entries):
+    out = struct.pack("<BH", T["LodFineUpdate"], len(entries))
+    return out + b"".join(struct.pack("<BiiiI", level, *s, rev) for level, s, rev in entries)
+
+
 def lod_request(sections):
     out = struct.pack("<BB", T["LodRequest"], len(sections))
     return out + b"".join(struct.pack("<BiiiI", level, *s, known) for level, s, known in sections)
@@ -370,6 +375,7 @@ vectors = {
     "lod_index_empty": lod_index(1, []),
     "lod_index_part": lod_index(0, [(-5, 1022, 3, 1)]),
     "lod_index_update": lod_update([(5, 1024, 6, 9)]),
+    "lod_fine_update": lod_fine([(1, (8192, 8195, 8192), 12), (7, (64, 65, 63), 3)]),
     "lod_request": lod_request([(3, (-4, 17, 8), 0), (12, (0, 0, 0), 12)]),
     "lod_data_generated": lod_head(LF["Generated"], 5, (100, 3, -2), 0),
     "lod_data_unchanged": lod_head(LF["Unchanged"], 12, (1, 0, 2), 77),
@@ -561,6 +567,8 @@ malformed = {
     "!lod_index_bad_flags": lod_index(2, []),
     "!lod_index_truncated": lod_index(1, [(1, 2, 3, 4)])[:-1],
     "!lod_update_empty": lod_update([]),
+    "!lod_fine_empty": lod_fine([]),
+    "!lod_fine_index_level": lod_fine([(8, (64, 64, 64), 1)]),
     "!lod_request_empty": lod_request([]),
     "!lod_request_too_many": lod_request([(1, (0, 0, 0), 0)] * (c["lod"]["maxRequestSections"] + 1)),
     "!lod_request_level_zero": lod_request([(0, (0, 0, 0), 0)]),

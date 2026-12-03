@@ -2395,7 +2395,10 @@ impl<S: Scene> Game<S> {
                     });
                 }
             }
-            Message::LodIndex(_) | Message::LodIndexUpdate(_) | Message::LodData(_) => {
+            Message::LodIndex(_)
+            | Message::LodIndexUpdate(_)
+            | Message::LodFineUpdate(_)
+            | Message::LodData(_) => {
                 if let Some(lod) = &mut self.lod {
                     lod.on_message(&m, byte_len, now_ms);
                     // the far water's lag (owner, 2026-12-02): told out of date → new content
