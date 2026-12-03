@@ -123,3 +123,4 @@ brief names; open a PR only when asked.
 | chasing an e2e failure                                      | `docs/RISKS.md` §3, "Running the browser in a sandbox" |
 | testing in the browser or benchmarking                      | `docs/DEV_TOOLS.md` (the `bench` skill)               |
 | looking for a design doc                                    | "Key documents"                                       |
+| unsure which docs your change affects | "keep all documentation up to date", `docs/DOCS.md` |
