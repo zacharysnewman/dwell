@@ -701,6 +701,15 @@ built ("Don't implement yet"): within 10 m in creative, a panel floats at each s
 its output, m³/s), aimed at and Used like a helm; each press doubles or halves the rate (0 to a cap, step and cap in
 data); sinks gain a drain rate (starting at "everything", as now); changes last the session (the scene's rates return
 when the world reopens); a creative-only ability in shared/modes/modes.json.
+Owner: "Go". Built (2026-12-03): `shared/fluids/flow.json` `springReachM` (10), `springMinM3s` (0.0625), `springMaxM3s`
+(256); the `springs` ability (creative); `water.springs` capability with `Springs` (S→C, the scene springs and sinks in
+order) and `SpringAdjust` (C→S, an index, up or down); the server (`server/springs.rs`) doubles or halves within reach
+and gives the water the new list; a sink drains at a rate when negative (`water.rs` `pour`); the client
+(`springs.rs`) aims the arrows (a ray within 0.3 m of an arrow's centre) and Use sends the adjust; the HUD
+(`ui/springPanels.ts`) draws ▲, the rate, ▼ over each within reach. Tests: `springs.rs` (server: a creative player in
+reach doubles and halves, out of reach and adventure refused), `a_sink_turned_down_drains_at_its_rate`,
+`a_press_doubles_or_halves_between_off_and_the_cap`, `a_panel_shows_within_reach_and_its_arrows_are_aimed_at`,
+`springPanels.test.ts`. Waiting on the owner's look (the aqueduct playground).
 Client's share measured (2026-12-02, dam flood bench, new telemetry `lod.refetch.l1`–`l8`: a section told it may be out
 of date → its new content arriving): p50 30–330 ms a level, p95 0.15–2 s (levels 1–2 the slowest, ~2 s). Clients hear
 only of level-8 sections (the index level), rewritten every 2–6 s in the flood, then walk down a level at a time (a

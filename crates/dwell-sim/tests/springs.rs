@@ -39,7 +39,7 @@ fn springs_sent(f: &mut Fixture) -> Option<Vec<SpringEntry>> {
             Message::Springs(l) => Some(l),
             _ => None,
         })
-        .last()
+        .next_back()
 }
 
 // face-a-only: the aqueduct scene is on face A.
@@ -47,10 +47,17 @@ fn springs_sent(f: &mut Fixture) -> Option<Vec<SpringEntry>> {
 fn a_creative_player_by_a_spring_doubles_it_and_everyone_hears() {
     let (mut f, player) = aqueduct("creative");
     let list = springs_sent(&mut f).expect("the list, once the scene is built");
-    assert_eq!(list.len(), 3, "the aqueduct's spring and two sinks: {list:?}");
+    assert_eq!(
+        list.len(),
+        3,
+        "the aqueduct's spring and two sinks: {list:?}"
+    );
     let spring = list.iter().position(|s| !s.sink).expect("a spring");
     assert_eq!(list[spring].rate, 10.0);
-    assert!(list.iter().filter(|s| s.sink).all(|s| s.rate.is_nan()), "sinks drain everything");
+    assert!(
+        list.iter().filter(|s| s.sink).all(|s| s.rate.is_nan()),
+        "sinks drain everything"
+    );
     // far from it: refused
     f.send(1, Message::SpringAdjust(spring as u16, true));
     f.server.step();
@@ -65,7 +72,10 @@ fn a_creative_player_by_a_spring_doubles_it_and_everyone_hears() {
     f.send(1, Message::SpringAdjust(spring as u16, false));
     f.send(1, Message::SpringAdjust(spring as u16, false));
     f.server.step();
-    assert_eq!(springs_sent(&mut f).expect("halved twice")[spring].rate, 5.0);
+    assert_eq!(
+        springs_sent(&mut f).expect("halved twice")[spring].rate,
+        5.0
+    );
 }
 
 // face-a-only: as above.
@@ -78,5 +88,8 @@ fn an_adventure_player_cannot_turn_a_spring() {
     f.move_to(player, at[0] + 3.0, at[1], at[2]);
     f.send(1, Message::SpringAdjust(spring as u16, true));
     f.server.step();
-    assert!(springs_sent(&mut f).is_none(), "the mode has no `springs`: unchanged");
+    assert!(
+        springs_sent(&mut f).is_none(),
+        "the mode has no `springs`: unchanged"
+    );
 }

@@ -3874,6 +3874,12 @@ flow's whole speed, no faster than critical, a column never sending more than it
 face A's mirror). Replaces Phase 52's basins, outlets and pool graph (ADR 0053, 0055–0059), removed
 in 0.48.2.
 
+**Springs and sinks adjusted in creative** **[built, 2026-12-03]**: a scene's springs and sinks (`water.rs` `Source`; a
+sink's negative rate drains at that rate, None everything) go to clients with the `water.springs` capability
+(`Springs`, in order); within `FLOW.spring_reach_m` a creative player (the `springs` ability) aims at a panel's arrow
+and Uses it (`SpringAdjust`): the server (`server/springs.rs`) doubles or halves the rate between `springMinM3s` and
+`springMaxM3s` and gives the water the new list, for the session (the scene's rates return when the world reopens).
+
 **Built (G2a, `dwell-sim` `water.rs`, 0.48.2):**
 - **The world as generated rests and costs nothing.** A loaded chunk's water joins the grid **held**
   at the level found in its blocks (`Water::scan`): a held column keeps its level, trading whatever

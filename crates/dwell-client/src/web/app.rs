@@ -658,6 +658,7 @@ impl Client {
                 game.set_vitals_rules(session.vitals_rules());
                 game.set_instant_breaks(session.instant_breaks());
                 game.set_structures(session.structures());
+                game.set_springs_allowed(session.allows(dwell_protocol::modes::Ability::Springs));
                 // Everything the server's capabilities switch on (one list for the join and a
                 // mode change: BUGS.md #244, hold E was set only here, never at the join).
                 game.set_server_capabilities(&|c| session.capability(c));
@@ -3630,6 +3631,33 @@ impl Client {
     /// A marker's spot in the view (docs/MAP_MARKERS.md): its face (0 A, 1 B) and face-local point
     /// → [x, y (−1..1 across the view, +y up), depth along the view (≤ 0 behind), distance from the
     /// eye (m)].
+    /// The springs' panels within reach (`springs.rs`; owner 2026-12-03), JSON for the HUD:
+    /// each `{index, sink, rate (null: a sink draining everything), aimed ("up", "down" or null),
+    /// up, number, down}`, the three points on screen as `[ndcX, ndcY, depth]`.
+    #[wasm_bindgen(js_name = springPanels)]
+    pub fn spring_panels(&self) -> String {
+        let s = self.inner.borrow();
+        let Some(g) = s.game.as_ref() else {
+            return "[]".into();
+        };
+        let r = s.renderer.borrow();
+        let list: Vec<serde_json::Value> = g
+            .spring_panels()
+            .iter()
+            .map(|p| {
+                serde_json::json!({
+                    "index": p.index,
+                    "sink": p.sink,
+                    "rate": (!p.rate.is_nan()).then_some(p.rate),
+                    "aimed": p.aimed.map(|up| if up { "up" } else { "down" }),
+                    "up": r.project(p.up),
+                    "number": r.project(p.number),
+                    "down": r.project(p.down),
+                })
+            })
+            .collect();
+        serde_json::Value::Array(list).to_string()
+    }
     #[wasm_bindgen(js_name = markerScreen)]
     pub fn marker_screen(&self, face: u8, x: f64, y: f64, z: f64) -> Vec<f64> {
         let s = self.inner.borrow();
@@ -4401,6 +4429,7 @@ impl Inner {
             game.set_vitals_rules(s.vitals_rules());
             game.set_instant_breaks(s.instant_breaks());
             game.set_structures(s.structures());
+            game.set_springs_allowed(s.allows(dwell_protocol::modes::Ability::Springs));
             // Everything the server's capabilities switch on (the same list as a mode change's:
             // BUGS.md #244, hold E was never set at the join).
             game.set_server_capabilities(&|c| s.capability(c));

@@ -4865,6 +4865,14 @@ body.theater-take > #theater-touch {
   color: #ff8a78;
 }
 
+/* The springs' panels (ui/springPanels.ts; owner 2026-12-03): arrows and the rate over a spring. */
+#spring-panels { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+.spring-panel > div { position: absolute; left: 0; top: 0; margin: -14px 0 0 -40px; width: 80px; text-align: center; color: #f2efe6; font: 600 13px/28px system-ui, sans-serif; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); }
+.spring-arrow { font-size: 20px; opacity: 0.8; }
+.spring-arrow.aimed { color: #ffd24a; opacity: 1; transform-origin: center; }
+.spring-rate { background: rgba(20, 22, 28, 0.62); border-radius: 6px; }
+.spring-panel.sink .spring-rate { color: #9fd3ff; }
+
 /* The Character painter (ui/characterPainter.ts, docs/CHARACTERS.md §9.4). */
 .character-painter { position: fixed; inset: 0; pointer-events: none; z-index: 30; font: 13px system-ui, sans-serif; color: #f0f8f8; }
 .character-painter[hidden] { display: none; }
