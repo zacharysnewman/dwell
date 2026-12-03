@@ -476,6 +476,10 @@ Measured (2026-12-02, native, the 64-block dam, ~60 m deep): nothing moves for 0
 3–5 m, flat; 5 s in, water crosses the dam's line on one side only, most of the old dam columns dry in the water grid
 though the world's dam is gone. Next: why the grid opens only part of the breach (the scene's removal event?), then the
 profile against the dam-break solution.
+Owner (2026-12-02), clarifying: "I meant that in real life there would be inertia delay before dropping, and the curved
+wave. And I want it to be more realistic." The target: a removed wall's water accelerates from rest (a short, visible
+start, not instant), its face drops and slumps into the curved dam-break profile (the column at the gap falling toward 4/9
+of its depth, a negative wave running back, the front running forward), measured against the analytic dam-break solution.
 Owner (2026-12-02): "And finally I'm also seeing a bunch of dark lines on the water that I think are lighting/shadow updates
 gone wrong somehow." (BUGS.md #253) "And also, we started getting z fighting on walls where water touches walls. New bug."
 (BUGS.md #254) "Also set air friction to 0. Air drag I think it's called."

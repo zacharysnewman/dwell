@@ -1,0 +1,5 @@
+{
+  "changes": [
+    "Fixed: water no longer flickers against walls it touches."
+  ]
+}

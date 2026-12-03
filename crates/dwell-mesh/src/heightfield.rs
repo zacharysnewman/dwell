@@ -568,11 +568,29 @@ pub const DRAW_VERTICES: usize = GRID_VERTICES + SKIRT_VERTICES;
 /// joins this one (within `join_m`, the shared corners draw the step) or none shows. Down to the
 /// neighbour's lower water, else to the column's own floor (a bank in front hides the rest).
 pub fn skirt_bottom(level: f32, floor: f32, beside: f32, join_m: f32) -> Option<f32> {
+    skirt_bottom_grounded(level, floor, beside, f32::MIN, join_m)
+}
+
+/// A column floor (m) at or past this is no known ground (`UNKNOWN_GROUND_CELL`'s, a marker's).
+pub const KNOWN_GROUND_M: f32 = 1000.0;
+
+/// [`skirt_bottom`] beside a dry neighbour whose ground's top is `beside_ground` (its
+/// [`column_floor`]; past [`KNOWN_GROUND_M`]: unknown): the skirt stops there, so none stands in
+/// front of a bank or a wall over the water (BUGS.md #254: it lay in the wall's face and z-fought).
+pub fn skirt_bottom_grounded(
+    level: f32,
+    floor: f32,
+    beside: f32,
+    beside_ground: f32,
+    join_m: f32,
+) -> Option<f32> {
     if !wet(level) || (wet(beside) && level - beside <= join_m) {
         return None;
     }
     let bottom = if wet(beside) {
         beside.max(floor)
+    } else if beside_ground < KNOWN_GROUND_M {
+        floor.max(beside_ground)
     } else {
         floor
     };
@@ -599,10 +617,11 @@ pub fn skirt_vertex(
         return None;
     }
     let [dx, dz] = SIDES[side];
-    let bottom = skirt_bottom(
+    let bottom = skirt_bottom_grounded(
         levels[own],
         floors[own],
         levels[texel(cx + dx, cz + dz)],
+        floors[texel(cx + dx, cz + dz)],
         join_m,
     )?;
     let [a, b] = skirt_edge(side);

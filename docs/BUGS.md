@@ -6,13 +6,6 @@ pins it.
 
 ## Open
 
-### 254. Z-fighting on walls where water touches them (owner, 2026-12-02)
-
-"And also, we started getting z fighting on walls where water touches walls. New bug." New since a recent build: the
-water's side against a wall flickers with the wall. Not reproduced yet; suspects: a water side face drawn in the wall's
-plane (the skirts or the meshed water's sides after the stacked-tile and patch changes). Owner should see: water against
-a wall with no flicker.
-
 ### 253. Dark lines on the water (owner, 2026-12-02)
 
 "And finally I'm also seeing a bunch of dark lines on the water that I think are lighting/shadow updates gone wrong
@@ -1540,6 +1533,19 @@ the first ladder went there (it now waits for the cell).
 
 
 ## Fixed
+
+### 254. Z-fighting on walls where water touches them (owner, 2026-12-02)
+
+"And also, we started getting z fighting on walls where water touches walls. New bug." New since a recent build: the
+water's side against a wall flickers with the wall. Not reproduced yet; suspects: a water side face drawn in the wall's
+plane (the skirts or the meshed water's sides after the stacked-tile and patch changes). Owner should see: water against
+a wall with no flicker.
+
+Found 2026-12-02: the smooth meshed water (on in every tier) drew each top column's edge toward a dry neighbour as a wall
+down to the water's floor, whatever the neighbour was, so beside stone standing over the water it lay in the stone's own
+face; the heightfield's skirts the same. Fixed: the wall and the skirt go down to the top of the neighbour's ground
+only (`smooth_surface`; `heightfield::skirt_bottom_grounded`, the WGSL `hf_skirt`), none in front of a wall over the
+water. Test: `water_draws_no_face_in_a_wall_standing_over_it_on_both_faces` (red: 56 triangles in the wall's plane).
 
 ### 252. Region Replace over a big selection leaves the top of the dam (owner, 2026-12-02)
 
