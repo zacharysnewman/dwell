@@ -248,9 +248,13 @@ export const AREAS: Record<string, Area> = {
     vitest: ['src/audio/'],
   },
   tools: {
-    notes: 'release, site, launcher and bench scripts (no crates or generators)',
-    generators: [],
-    nodeTests: [],
+    notes: 'release, site, launcher and bench scripts; the docs checks and generated docs pages',
+    generators: ['shared/budgets/gen.mjs', 'tools/docs/datafiles.mjs'],
+    nodeTests: ['shared/budgets/gen.test.mjs', 'tools/docs/docs.test.mjs'],
+    extra: [
+      { argv: ['node', 'tools/docs/links.mjs'] },
+      { argv: ['node', 'tools/docs/projectmap.mjs'] },
+    ],
     crates: [],
     vitest: [
       'scripts/',

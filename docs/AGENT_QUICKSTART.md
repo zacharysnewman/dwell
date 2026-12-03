@@ -4,6 +4,14 @@ One page for a typical task, read **instead of** all of `CLAUDE.md`. Each rule i
 pointer; open the full `CLAUDE.md` section (or the doc it names) only when your change is in that
 rule's territory — the table at the end says when.
 
+## Find your way
+
+- **`PROJECT_MAP.jsonl`** at the root: one line per folder or file that matters, with what it is and its doc.
+  `grep -i water PROJECT_MAP.jsonl` finds every place water lives.
+- **`crates/<crate>/README.md`**: a crate's job, its rules, threads, entry points and connections.
+- **[DOCS.md](DOCS.md)**: which doc holds what; [FLOWS.md](FLOWS.md) for runtime order, [GLOSSARY.md](GLOSSARY.md)
+  for terms, [BUDGETS.md](BUDGETS.md) for time budgets, [RISKS.md](RISKS.md) for known debt and CI failures.
+
 ## Build rules
 
 - **One warm target dir.** On the owner's Mac every agent and worktree shares
@@ -35,7 +43,7 @@ crates, and its Vitest files. CI still runs everything; locally run only the are
 | `sim`      | server, physics, controller (+ the face-B mirror suite), creatures, storage                    |
 | `ui`       | the HUD, menus, settings, input; `shared/ui`, `play`, `input`, …; `dwell-game`; `src/ui`       |
 | `audio`    | sounds and music; `dwell-game`; `src/audio`                                                     |
-| `tools`    | release, site, launcher and bench scripts (`client/scripts`, `client/launcher`)                |
+| `tools`    | release, site, launcher and bench scripts; the docs checks (`tools/docs`, budgets)             |
 | `all`      | every area, workspace-wide                                                                     |
 
 `--dry-run` prints the commands; `node --experimental-strip-types scripts/check.ts --list` the
@@ -82,6 +90,12 @@ Local machine only (cloud sessions have no GPU, [CLOUD_SESSIONS.md](CLOUD_SESSIO
   `docs/WORK_QUEUE.md` (and `docs/BUGS.md` for a reported bug) and the release note;
   `docs/ARCHITECTURE.md` and ADRs only when the architecture actually changes;
   `docs/IMPLEMENTATION_PLAN.md` only for phase work (CLAUDE.md "lighter paperwork").
+- **Docs stay current:** every change updates, in the same change, each doc it makes wrong (map line, crate
+  README, flows, budgets, data `$comment`, design doc, glossary, risks, logs); generated pages are regenerated,
+  never edited (CLAUDE.md "keep all documentation up to date").
+- **Docs CI** (`docs.yml`, every push): links resolve, `PROJECT_MAP.jsonl` covers new folders and docs, generated
+  pages are fresh, and architecture paths come with `ARCHITECTURE.md`/an ADR or `Architecture: unchanged — <why>`
+  ([DOCS.md](DOCS.md) §3; locally `npm run check:tools`).
 - **New dependency in a build:** `python3 shared/licenses/gen.py` (CLAUDE.md "Licence notices").
 
 ## Commits and PRs
@@ -106,6 +120,7 @@ brief names; open a PR only when asked.
 | changing a save format, protocol, worldgen or a store       | "versions and releases", `docs/RELEASES.md`           |
 | changing workflows or release scripts                       | "versions and releases"                               |
 | working on a phase of the plan                              | "track implementation progress", "progress table"     |
-| chasing an e2e failure                                      | "Known CI failures", "Running the browser in a sandbox" |
+| chasing an e2e failure                                      | `docs/RISKS.md` §3, "Running the browser in a sandbox" |
 | testing in the browser or benchmarking                      | `docs/DEV_TOOLS.md` (the `bench` skill)               |
 | looking for a design doc                                    | "Key documents"                                       |
+| unsure which docs your change affects | "keep all documentation up to date", `docs/DOCS.md` |

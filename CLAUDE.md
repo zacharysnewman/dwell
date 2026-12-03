@@ -15,6 +15,18 @@ and friend worlds), with a small master server for discovery; there are no offic
 
 ## Key documents
 
+Start with `PROJECT_MAP.jsonl` (one line per folder or file that matters; `grep -i <topic> PROJECT_MAP.jsonl`) and
+[`docs/DOCS.md`](docs/DOCS.md) (which doc holds what, and what CI checks). Each crate's `README.md` gives its job, rules,
+threads and entry points.
+
+- `docs/DOCS.md` — how the docs work: the kinds of doc, where a fact goes, the docs CI checks, the project map.
+- `docs/FLOWS.md` — sequence diagrams of the main runtime flows (join, tick, edit, felling, save/load, face crossing, defeat).
+- `docs/BUDGETS.md` — generated: every frame and tick budget per target device (from `shared/budgets/budgets.json`).
+- `docs/DATA_FILES.md` — generated: every `shared/*` data file, its generator and the code that reads it.
+- `docs/GLOSSARY.md` — Dwell's vocabulary (face, midplane, cell, chunk, section, body, line, …).
+- `docs/RISKS.md` — risks and tech debt: prototype systems, documentation debt, the known CI failures.
+- `docs/templates/DESIGN_DOC.md` — the template for a new design doc (the owner's intent, then data, engine, flow, budgets, tests).
+- `docs/archive/` — finished phases, fixed bugs and done queue items moved out of the working logs.
 - `docs/ARCHITECTURE.md` — the authoritative description of the game architecture.
 - `docs/PLAYER_CONTROLLER.md` — detailed spec of the physics player controller (architecture sub-spec).
 - `docs/IMPLEMENTATION_PLAN.md` — the phased build plan and each phase's exit criteria.
@@ -144,7 +156,7 @@ questions (with the question tool when available), for example:
 - What must stay fixed in code, and what must be data?
 - Is it per build, per world, or per player?
 
-Record the answers in the feature's design doc or ADR. If the owner prefers a hardcoded shortcut for
+Record the answers in the feature's design doc (start from `docs/templates/DESIGN_DOC.md`) or ADR. If the owner prefers a hardcoded shortcut for
 a prototype, record that as a deviation with the reason. Bug fixes and tuning of an existing system
 don't need this step; a fix in hardcoded code that the baseline rework will replace doesn't need to
 make it extendable first.
@@ -168,7 +180,37 @@ merges. When a later request shows an earlier one fell short, the item says so a
 Owner, 2026-11-11. Small changes — bug fixes, tuning, tests, docs — update only `docs/WORK_QUEUE.md`
 (and `docs/BUGS.md` for a reported bug) and the release note. `docs/ARCHITECTURE.md` and ADRs change
 only when the architecture actually changes; `docs/IMPLEMENTATION_PLAN.md` and its Progress table only
-for phase work. The ARCHITECTURE.md and progress sections below apply in full to those cases.
+for phase work. The ARCHITECTURE.md and progress sections below apply in full to those cases. Lighter
+paperwork is not stale docs: a small change still keeps every doc it makes wrong current (the next section).
+
+## Requirement: keep all documentation up to date
+
+Owner, 2026-12-03: "We need to ensure the Claude Md also requires documentation to stay up to date." Every change
+updates, **in the same change**, every doc it makes wrong or incomplete; a change that leaves a doc describing
+something that is no longer true is incomplete, however small. Docs say what is true now (history goes in ADRs
+and the archive). What changes with what ([`docs/DOCS.md`](docs/DOCS.md) has the kinds of doc):
+
+| When the change… | Update |
+| --- | --- |
+| adds, moves, renames or removes a folder, crate, `shared/` folder, client module, doc or workflow | its line in `PROJECT_MAP.jsonl` (sorted by path) |
+| changes a crate's job, rules, threads, entry points or dependencies | `crates/<crate>/README.md` |
+| changes the architecture | `docs/ARCHITECTURE.md` or its sub-spec, or an ADR (next section) |
+| changes the order of a runtime flow (join, tick, edit, felling, save/load, face crossing, defeat) | its diagram in `docs/FLOWS.md` |
+| adds or changes a time, size or rate budget in code or data | `shared/budgets/budgets.json`, then `node shared/budgets/gen.mjs` |
+| adds or changes a `shared/*` data file | its `$comment` (first sentence), then `node tools/docs/datafiles.mjs` |
+| changes a feature's data, rules or behaviour | its design doc (new ones from `docs/templates/DESIGN_DOC.md`) |
+| coins or changes the meaning of a term | `docs/GLOSSARY.md` |
+| takes on or pays off debt, a prototype shortcut or a known CI failure | `docs/RISKS.md` |
+| starts, finishes or re-scopes an owner's request, bug or phase | `docs/WORK_QUEUE.md`, `docs/BUGS.md`, `docs/IMPLEMENTATION_PLAN.md`; confirmed-done items move to `docs/archive/` |
+| changes how agents build, check or work | `docs/AGENT_QUICKSTART.md` and this file |
+
+- **Never edit generated pages** (`docs/BUDGETS.md`, `docs/DATA_FILES.md`): change their source and regenerate.
+- **Links:** moving or renaming a heading or file fixes every link to it (the link check finds them).
+- **Found stale?** A doc you find wrong while working is fixed in that change, or recorded in `docs/RISKS.md` §2
+  if the fix is large; never left silently.
+- **The check:** `.github/workflows/docs.yml` runs on every push and PR (links, the project map, the crate READMEs'
+  connections, the generated pages, the architecture check); run `npm run check:tools` in `client/` before pushing.
+  CI cannot see a doc whose prose went wrong: that part is on the author and the reviewer.
 
 ## Requirement: keep ARCHITECTURE.md up to date
 
@@ -191,7 +233,12 @@ When doing so:
 - If a decision in "Open Decisions" is resolved, add an ADR and update the table.
 - If a change makes the implementation plan inaccurate, update `docs/IMPLEMENTATION_PLAN.md` too.
 
-A change that alters architecture without updating `docs/ARCHITECTURE.md` is incomplete.
+A change that alters architecture without updating `docs/ARCHITECTURE.md` is incomplete. CI checks it
+(`.github/workflows/docs.yml`, `tools/docs/arch-paths.json`): a PR that changes an architecture path changes
+`ARCHITECTURE.md`, an ADR or a sub-spec, or says `Architecture: unchanged — <why>` in its body or a commit
+message. `ARCHITECTURE.md` describes what is built now: headings carry only `[built]`, `[in progress]` or
+`[planned]` (outstanding work in a `> Status:` line under them), and history goes in the ADR, not the prose.
+New folders, crates, `shared/` folders and docs need a line in `PROJECT_MAP.jsonl` (CI checks that too).
 
 ## Requirement: track implementation progress
 
@@ -330,73 +377,9 @@ faster.
 
 ## Known CI failures (e2e, not caused by feature work)
 
-Since 0.76 (owner, 2026-11-23) the e2e tests below that fail only under CI's software renderer end their titles in
-`@gpu`: CI leaves them out (`grepInvert` in `client/playwright.config.ts`), a local run on the GPU runs them. Run the
-tagged ones locally before a merge that touches their area, and tag (or untag) a test here and in its title together.
-`play.spec`'s "local mode streams terrain" joined them (it passes on a GPU, 2026-11-24); `characters.spec`'s "another
-client sees your body walk…" was a real timing bug (its arms check waited 5 s; fixed), not a CI-only one.
-
-Check these before chasing an e2e failure:
-
-- `e2e/touch.spec.ts` "touch controls: stick, look, and jump": the jump peak has read short of the
-  0.5 m bar on CI, three causes so far. (1) Before 0.15.3 the client caught up at most 250 ms a
-  frame; at CI's 440–810 ms frames it dropped time and the starved server flew and landed the held
-  jump (0.1123 m, one tick; fixed by `MAX_TICKS_PER_FRAME` 60, `game_local.rs`
-  `a_device_at_under_two_frames_a_second_…`). (2) The test read the drawn position, which at
-  300–800 ms frames can miss the whole ~0.7 s arc (0, 0.11 or 0.22 m in half of six CI runs); it
-  now reads the controller's tick trace (`__dwell.ticks()`). (3) On the generated terrain CI drew
-  the page at ~1 fps by the jump (0.8–1.7 s frames), so a frame past the 1 s catch-up still lost
-  it; the test now uses `?world=flat`. The failure message prints ticks/s and the frame p50/max: a
-  max over 1 s during the jump means the page is dropping time again, not a controller bug.
-- CI's software renderer draws the e2e pages at ~5 fps. That is why `play.spec.ts`'s two-client
-  test snapped (fixed 2026-10-15: a client that dropped time predicted fewer ticks than the
-  server's 60 Hz). A page that predicts far fewer than 60 ticks a second is the first thing to
-  check when prediction misbehaves only on CI.
-- Locally on a Mac, the suite's SwiftShader flags run the pages at ~3 fps, slower than CI. Then
-  the native-server and friend tests (`edit` ×2, `friend`, `join:30`, `lobby`, `play` two-client)
-  time out waiting for terrain or a join, and they pass on CI. To check those locally, run with
-  the real GPU: a copy of `playwright.config.ts` without the four SwiftShader flags.
-- Main's e2e shard 1 (`edit.spec` two-client tests, `friend.spec`) timed out from 0.11.10 to
-  0.11.19, waiting for terrain or for the walker to move. The cause was not one change: the
-  suite is frame-bound on SwiftShader, every test there ran about 2x slower, and the same commit
-  passed on one runner and failed on another (bisect PRs #105–#107). Fixed 2026-10-16: a CPU
-  adapter now draws the cheapest tier of everything (`render/mod.rs`: `samples_for`,
-  `clouds_for`, `water_for`, `stars_for`, `motion_blur_for`, and `pixel_ratio_for`, which halves
-  the drawing buffer), and shard 1 went from 8m43s failing to 3m58s passing. A new per-pixel
-  visual needs its CPU-adapter tier too. If shard 1 slows again, compare its per-test times with
-  that run before widening a timeout.
-- `e2e/characters.spec.ts` (shard 1) failed on 4 of 6 main runs from 0.22.3 to 0.22.12, at a different
-  role each time (`Expected "slide"/"idle"/"jump"`, `Received "sprint"/"crouch"/"idle"`). Not a
-  controller bug: on the suite's generated terrain A ran +X for as long as the slow page took to
-  see each role, and with the slower frames it reached the trees ~30 m out, where a trunk stopped
-  the slide and leaves 1.5 m up held it crouched (a crouched body's arms read `idle`). Fixed
-  2026-10-20: the spec runs its own flat-world server (`--generator 0`). A test that moves a player
-  far should not depend on the suite world's terrain.
-- `e2e/buildDrag.spec.ts`'s tower tests (towering and both bridging tests, which tower first; shards 1
-  and 4) fall a piece or two short (34–35 m of 36) under the software renderer (BUGS.md #30, open: the
-  tower part). The rest of the spec passes there since the held Place's pace went by the clock; they
-  pass on a real GPU; not caused by other work.
-- `e2e/play.spec.ts`'s "two clients on a native server see each other move" (shard 3) times out
-  waiting for page B's terrain on CI since 0.49.4 (BUGS.md #34, open); it passes locally on a GPU.
-- On the software renderer the page draws nothing for 3–5 s just after `terrainReady` (BUGS.md #49):
-  a spec that moves the player, times the screen or clicks the menu right after the join first awaits
-  `untilTicking` (`e2e/ticking.ts`). A new spec of that kind needs it too; a move of 0 m on CI is this.
-- The hotbar has 6 slots in both modes since 0.52.23 (`shared/inventory/inventory.json` `hotbarSlots`);
-  `e2e/edit.spec.ts` puts every item of `shared/items/items.json` on it with `d.pick` (tools place
-  nothing and are skipped), so it follows the items by itself; update its count of 6 if `hotbarSlots` changes.
-- Main's e2e failed from 0.28.x to 0.37.1 (fixed 0.37.2). Part was specs left behind by features:
-  1 m hotbar blocks (two cells), leaves falling when no log holds them, flight capped at level
-  11, new settings values. The rest were timeouts waiting for the generated terrain. The cliffs,
-  the default terrain since 0.35.0, made generation ~4x slower natively (245 chunks: 121 → 476 ms).
-  The spawn search took 6.6 s and now takes 1.2 s: it pre-checks patches on the pre-cliff ground.
-  If a terrain wait times out again, time `generator_for`/`spawn_point_for` natively against the
-  last green commit before widening the timeout.
-
-- `e2e/spawn.spec.ts`'s reopen test and `e2e/settings.spec.ts` (shard 4) fail on CI after a
-  `page.reload()` of a local world (BUGS.md #51, open); they pass on a real GPU.
-- Since 0.50.32 the e2e suite retries a failed test twice on CI (`retries` in `playwright.config.ts`):
-  the software renderer's stall after a join (BUGS.md #49) made tests fail by timing alone. A test
-  that passes on a retry is reported "flaky"; check those against #49 before chasing a bug.
+Moved to [`docs/RISKS.md`](docs/RISKS.md) §3 (2026-12-03): the `@gpu` tag CI leaves out, and each e2e test that fails
+only under CI's software renderer, with its cause. **Check that list before chasing an e2e failure**, and keep it
+current there (tag or untag a test in that list and in its title together).
 
 ## Running the browser in a sandbox
 

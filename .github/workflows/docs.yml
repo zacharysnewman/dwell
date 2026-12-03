@@ -1,0 +1,43 @@
+name: Docs
+
+# The docs checks (docs/DOCS.md), on every push and PR, docs-only ones included (ci.yml skips those):
+# the links between docs resolve, the project map covers the repo, the generated docs pages are up to
+# date, and a PR that changes the architecture's paths also changes its docs (or says why not).
+# Plain Node, no install: about 15 seconds.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs:
+    name: Docs (links, project map, generated pages, architecture check)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tests of the docs tools
+        run: node --test tools/docs/docs.test.mjs shared/budgets/gen.test.mjs
+      - name: Links between docs
+        run: node tools/docs/links.mjs
+      - name: Project map
+        run: node tools/docs/projectmap.mjs
+      - name: Generated docs pages up to date
+        run: |
+          node shared/budgets/gen.mjs
+          node tools/docs/datafiles.mjs
+          git diff --exit-code -- docs/BUDGETS.md docs/DATA_FILES.md
+      - name: Architecture docs changed with the architecture
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node tools/docs/archcheck.mjs "origin/${{ github.base_ref }}" HEAD
