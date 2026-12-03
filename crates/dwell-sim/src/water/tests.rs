@@ -1940,3 +1940,41 @@ dwell_world::both_faces!(
         );
     }
 );
+
+dwell_world::both_faces!(
+    fn a_sink_turned_down_drains_at_its_rate(f: FaceFrame) {
+        // Owner, 2026-12-03 (the springs' panel: "Creative only, springs and sinks"): a sink took
+        // every drop that reached it; turned down, it drains at most its rate (a negative `rate`),
+        // a sink left at None as before. A freed basin, a sink in a corner: over 20 s the rated
+        // one drains at most 0.5 m³/s × 20 s, the unrated one far more. Red before: no rated sink.
+        let run = |rate: Option<f64>| {
+            let mut s = Scene::new(f);
+            s.basin(0, 20, 0, 20, 4);
+            let stone = require("dwell:stone");
+            s.edit(&[(4, 0, 2)], stone);
+            s.run(1);
+            let top: Vec<_> = (0..=20)
+                .flat_map(|x| (0..=20).map(move |z| (x, 5, z)))
+                .collect();
+            s.edit(&top, M.air);
+            s.run(1);
+            s.water.set_sources(vec![Source {
+                f,
+                at: [1.0, 1.0],
+                top_m: m_of_row(BASE + 6),
+                radius: 1.0,
+                rate,
+            }]);
+            let before = s.water.sunk;
+            s.run(20);
+            s.water.sunk - before
+        };
+        let rated = run(Some(-0.5));
+        let all = run(None);
+        assert!(
+            rated > 0.0 && rated <= 0.5 * 20.0 + 1e-3,
+            "rated: {rated} m³"
+        );
+        assert!(all > rated * 2.0, "unrated {all} m³ vs rated {rated} m³");
+    }
+);

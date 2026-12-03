@@ -121,6 +121,8 @@ export const MessageType = {
   LodIndex: 19,
   LodIndexUpdate: 20,
   LodFineUpdate: 25,
+  Springs: 26,
+  SpringAdjust: 113,
   LodData: 21,
   LodRequest: 76,
   ChunkRequest: 77,
@@ -347,5 +349,5 @@ export const WorldSizes = {
 export const Capabilities = {
   maxNames: 64,
   maxNameBytes: 48,
-  names: ['structures.place', 'grid.frames', 'damage.chunks', 'creatures.npcs', 'weapons.clash', 'creatures.poses', 'npcs.swings', 'humans.defeat', 'theater.viewpoint', 'hits.at_contact', 'markers.private', 'grid.sun', 'blueprints.world', 'bodies.hold', 'bodies.paste', 'npcs.carry', 'players.looks', 'lod.fine'],
+  names: ['structures.place', 'grid.frames', 'damage.chunks', 'creatures.npcs', 'weapons.clash', 'creatures.poses', 'npcs.swings', 'humans.defeat', 'theater.viewpoint', 'hits.at_contact', 'markers.private', 'grid.sun', 'blueprints.world', 'bodies.hold', 'bodies.paste', 'npcs.carry', 'players.looks', 'lod.fine', 'water.springs'],
 } as const;

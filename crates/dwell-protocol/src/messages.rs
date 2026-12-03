@@ -267,6 +267,17 @@ pub struct LodIndexEntry {
     pub revision: u32,
 }
 
+/// One of a world's scene springs and sinks (`Springs`, the `water.springs` capability).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SpringEntry {
+    /// A sink (drains), else a spring (pours).
+    pub sink: bool,
+    /// Its point (world m): its centre at the surface it pours onto.
+    pub at: [f64; 3],
+    /// Its rate (m³/s, at least 0): a spring's pour, a sink's drain; a sink's NaN drains everything.
+    pub rate: f32,
+}
+
 /// A section under the index level the server rewrote (`LodFineUpdate`, the `lod.fine` capability).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct LodFineEntry {
@@ -560,6 +571,16 @@ pub enum Message {
     /// the index level rewritten since the last update (owner, 2026-12-02, the far water's lag),
     /// 1..`MAX_LOD_INDEX_ENTRIES`.
     LodFineUpdate(Vec<LodFineEntry>),
+    /// S→C reliable, world channel, only to a client with the `water.springs` capability: the
+    /// world's scene springs and sinks in order (`SpringAdjust` indexes them), on the join and when
+    /// one changes. u16 count then each: u8 sink, three f64 (finite), f32 rate (≥ 0, NaN a sink's
+    /// "everything").
+    Springs(Vec<SpringEntry>),
+    /// C→S reliable, control channel, only to a server with the `water.springs` capability: turn
+    /// spring or sink `u16` (its index in the last `Springs`) up (true) or down; the server doubles
+    /// or halves its rate (`FLOW.spring_*`) where the world's mode has the `springs` ability.
+    /// u16 index, u8 up (0 or 1).
+    SpringAdjust(u16, bool),
     LodRequest(Vec<LodSectionRequest>),
     LodData(LodData),
     /// Chunks beyond the view to draw at full detail, 1..`MAX_RESYNC_CHUNKS`.
@@ -1063,6 +1084,8 @@ impl Message {
             M::LodIndex(_) => MessageType::LodIndex,
             M::LodIndexUpdate(_) => MessageType::LodIndexUpdate,
             M::LodFineUpdate(_) => MessageType::LodFineUpdate,
+            M::Springs(_) => MessageType::Springs,
+            M::SpringAdjust(..) => MessageType::SpringAdjust,
             M::LodRequest(_) => MessageType::LodRequest,
             M::LodData(_) => MessageType::LodData,
             M::ChunkRequest(_) => MessageType::ChunkRequest,
@@ -1660,6 +1683,21 @@ fn write_body(w: &mut ByteWriter, m: &Message) {
             let count = e.len().min(limits::MAX_LOD_INDEX_ENTRIES);
             w.u16(count as u16);
             write_index_entries(w, &e[..count]);
+        }
+        M::Springs(list) => {
+            let count = list.len().min(usize::from(u16::MAX));
+            w.u16(count as u16);
+            for e in &list[..count] {
+                w.u8(u8::from(e.sink));
+                for &v in &e.at {
+                    w.f64(v);
+                }
+                w.f32(e.rate);
+            }
+        }
+        M::SpringAdjust(i, up) => {
+            w.u16(*i);
+            w.u8(u8::from(*up));
         }
         M::LodFineUpdate(e) => {
             let count = e.len().min(limits::MAX_LOD_INDEX_ENTRIES);
@@ -2984,6 +3022,38 @@ fn read_body(r: &mut ByteReader, t: MessageType) -> Option<Message> {
             } else {
                 Vec::new()
             })
+        }
+        T::Springs => {
+            let count = usize::from(r.u16());
+            let mut out = Vec::new();
+            for _ in 0..count {
+                if !r.ok() {
+                    break;
+                }
+                let sink = match r.u8() {
+                    0 => false,
+                    1 => true,
+                    _ => return None,
+                };
+                let at = [r.f64(), r.f64(), r.f64()];
+                let rate = r.f32();
+                r.check(
+                    at.iter().all(|v| v.is_finite()) && (rate >= 0.0 || (sink && rate.is_nan())),
+                );
+                out.push(SpringEntry { sink, at, rate });
+            }
+            M::Springs(out)
+        }
+        T::SpringAdjust => {
+            let i = r.u16();
+            M::SpringAdjust(
+                i,
+                match r.u8() {
+                    0 => false,
+                    1 => true,
+                    _ => return None,
+                },
+            )
         }
         T::LodFineUpdate => {
             let count = usize::from(r.u16());

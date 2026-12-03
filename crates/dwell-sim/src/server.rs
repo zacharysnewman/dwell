@@ -55,6 +55,7 @@ mod blueprints;
 mod body_hold;
 mod body_paste;
 mod looks;
+mod springs;
 pub use body_hold::HoldDone;
 mod ground;
 mod growth;
@@ -2150,6 +2151,10 @@ impl Server {
                 self.send_markers(id);
                 self.send_blueprints(id);
                 self.send_looks(id);
+                self.send_springs(Some(id));
+            }
+            Message::SpringAdjust(i, up) => {
+                self.spring_adjust(id, i, up);
             }
             Message::TheaterViewpoint(at) => self.theater_viewpoint(id, at),
             Message::BodyHold(body) => self.body_hold(id, body),
@@ -5959,6 +5964,7 @@ impl Server {
             .copied()
             .collect();
         self.water_link.pending.push(WaterIn::Sources(all));
+        self.send_springs(None);
         n
     }
 

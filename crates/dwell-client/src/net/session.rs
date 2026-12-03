@@ -771,6 +771,7 @@ impl Session {
                     | Message::LodIndex(_)
                     | Message::LodIndexUpdate(_)
                     | Message::LodFineUpdate(_)
+                    | Message::Springs(_)
                     | Message::LodData(_)
                     | Message::ItemDrops(_)
                     | Message::Creatures(_)

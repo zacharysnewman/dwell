@@ -684,6 +684,32 @@ top: horizontal, plus the height past its ends); every tree switches at `inM`/`o
 `EARLY_SWITCH_M`, gone). Seed 0's widest crown spreads 8 m from its trunk, inside the leaves' 10 m allowance (`CROWN_M`), so
 none is cut; `a_crown_spreads_within_the_leaves_reach` fails if a species grows wider. Tests:
 `a_tree_switches_by_the_nearest_point_of_its_trunk_whatever_its_size` (red: the giant at 55.5 m by its box's edge).
+Owner (2026-12-03): "When within 10m of a water source block can you render an interactable overlay (up/down arrows, with
+a number representing water output) that allows you to adjust water output, I'm assuming a source block has a flow or
+flow force or something like that? Don't implement yet, discuss."
+**Owner should see:** near a water source, arrows and its output number to turn it up or down (design under discussion).
+Found: no source block exists; springs are scene data only (`water.rs` `Source`: a point, radius, top, rate m³/s; not saved
+with the world), generated rivers have no source point. Asked what the overlay attaches to (a new spring block / scene
+springs as they are / both plus river inflow) → "Scene springs as they are".
+Asked whether an adjusted output sticks (saved with the world / session only / written back to the scene) → "Session
+only".
+Asked how the arrows step (doubling/halving / fixed steps / steps of the scene's rate) → "Doubling / halving".
+Asked who may adjust, and sinks too → "Creative only, springs and sinks" (a sink today empties its columns at once: it
+needs a drain rate to adjust).
+Asked how the arrows are pressed (aim and Use / keys while near / both) → "Aim and Use". Design settled (2026-12-03); not
+built ("Don't implement yet"): within 10 m in creative, a panel floats at each scene spring and sink (up/down arrows and
+its output, m³/s), aimed at and Used like a helm; each press doubles or halves the rate (0 to a cap, step and cap in
+data); sinks gain a drain rate (starting at "everything", as now); changes last the session (the scene's rates return
+when the world reopens); a creative-only ability in shared/modes/modes.json.
+Owner: "Go". Built (2026-12-03): `shared/fluids/flow.json` `springReachM` (10), `springMinM3s` (0.0625), `springMaxM3s`
+(256); the `springs` ability (creative); `water.springs` capability with `Springs` (S→C, the scene springs and sinks in
+order) and `SpringAdjust` (C→S, an index, up or down); the server (`server/springs.rs`) doubles or halves within reach
+and gives the water the new list; a sink drains at a rate when negative (`water.rs` `pour`); the client
+(`springs.rs`) aims the arrows (a ray within 0.3 m of an arrow's centre) and Use sends the adjust; the HUD
+(`ui/springPanels.ts`) draws ▲, the rate, ▼ over each within reach. Tests: `springs.rs` (server: a creative player in
+reach doubles and halves, out of reach and adventure refused), `a_sink_turned_down_drains_at_its_rate`,
+`a_press_doubles_or_halves_between_off_and_the_cap`, `a_panel_shows_within_reach_and_its_arrows_are_aimed_at`,
+`springPanels.test.ts`. Waiting on the owner's look (the aqueduct playground).
 Client's share measured (2026-12-02, dam flood bench, new telemetry `lod.refetch.l1`–`l8`: a section told it may be out
 of date → its new content arriving): p50 30–330 ms a level, p95 0.15–2 s (levels 1–2 the slowest, ~2 s). Clients hear
 only of level-8 sections (the index level), rewritten every 2–6 s in the flood, then walk down a level at a time (a

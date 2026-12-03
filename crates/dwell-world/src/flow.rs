@@ -75,6 +75,11 @@ pub struct FlowData {
     /// A swing faster than this (m/s) is dragged less, as `1 / (1 + (u / this)^2)`.
     pub slosh_speed_ms: f64,
     /// The liquids the grid moves; the first is the one it draws.
+    /// A scene's springs and sinks adjusted in creative: the panel's reach (m), the least and the
+    /// most rate (m³/s) a press doubles or halves through.
+    pub spring_reach_m: f64,
+    pub spring_min_m3s: f64,
+    pub spring_max_m3s: f64,
     pub liquids: &'static [LiquidFlow],
 }
 

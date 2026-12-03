@@ -3,6 +3,7 @@ import { buildInfo, channelOf, formatBuildInfo, recordedVersion } from './buildI
 import { SCENES, SCENE_PREFIX, worldChoice } from './ui/worldChoices';
 import { skyOptions } from './ui/sky';
 import { isGameMode } from './ui/modes';
+import { SpringPanels } from './ui/springPanels';
 import { blockDump, formatBlockDump, type BlockDump, type BlockTarget } from './debug/blockDump';
 import { theaterOp, type TheaterOp } from './debug/theater';
 import {
@@ -280,6 +281,8 @@ interface DwellDebug {
   blueprint(name: string, turn?: number): boolean;
   /** The aimed blueprint's panel text (`blueprintPanel`; "" with none aimed). */
   blueprintPanel(): string;
+  /** The springs' panels within reach, JSON (`springPanels`; ui/springPanels.ts). */
+  springPanels(): string;
   /** Material at a voxel in the client's world. */
   voxel(x: number, y: number, z: number): number;
   /** Turns creative flight on or off by pressing F, the fly key, if it isn't already (and the
@@ -1541,6 +1544,9 @@ async function start(): Promise<App | null> {
   // The aimed blueprint's have/need panel (docs/BLUEPRINTS.md §4).
   const blueprintPanel = new BlueprintPanel();
   document.body.append(blueprintPanel.element);
+  // The springs' panels over the scene springs within reach (ui/springPanels.ts).
+  const springPanels = new SpringPanels();
+  document.body.append(springPanels.element);
   settings.addStructuresPanel(structures.element, () => {
     void structures.refresh();
   });
@@ -1900,6 +1906,7 @@ async function start(): Promise<App | null> {
     ecology: () => client.ecology() as EcologyReadout | null,
     impostors: () => client.impostorStatus() as ImpostorStatus,
     treeReport: (radius) => JSON.parse(client.treeReport(radius)) as unknown,
+    springPanels: () => client.springPanels(),
     hideImpostors: (hidden) => {
       client.hideImpostors(hidden);
     },
@@ -2056,6 +2063,7 @@ async function start(): Promise<App | null> {
     playSounds(app, sounds, beds);
     showHud(app, now);
     blueprintPanel.update(app.playing && !settings.isOpen ? client.blueprintPanel() : '');
+    springPanels.update(app.playing && !settings.isOpen ? client.springPanels() : '[]');
     if (app.minimap) {
       app.minimap.shading = app.mapShading;
       app.minimap.frame(now);

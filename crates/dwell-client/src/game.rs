@@ -1086,6 +1086,8 @@ pub struct Game<S: Scene> {
     /// The world's mode breaks every block in one hit without a tool (`instantBreaks`,
     /// creative): the break prediction asks it as the server does.
     instant_breaks: bool,
+    /// The scene springs' panels (`springs.rs`; owner 2026-12-03, creative only).
+    springs: crate::springs::Springs,
     /// Defeated (the server's `DEAD`: kneeling where it fell; CHARACTERS.md §11.13), and where.
     dead: bool,
     death_feet: [f64; 3],
@@ -1427,6 +1429,7 @@ impl<S: Scene> Game<S> {
             vitals_rules: Default::default(),
             instant_breaks: dwell_protocol::modes::default_mode()
                 .allows(dwell_protocol::modes::Ability::InstantBreaks),
+            springs: Default::default(),
             dead: false,
             death_feet: [0.0; 3],
             defeated_ms: 0.0,
@@ -2640,6 +2643,7 @@ impl<S: Scene> Game<S> {
             Message::Markers(m) => self.markers_in = Some(m),
             Message::Blueprints(m) => self.blueprints.apply(m),
             Message::Looks(list) => self.looks.apply(list),
+            Message::Springs(list) => self.springs.list = list,
             Message::Swordplay(dwell_protocol::SwordplayMessage::Guards(list)) => {
                 for g in list {
                     self.remote_guards.insert(g.who, (g.vertical, g.raised));
@@ -3815,6 +3819,15 @@ impl<S: Scene> Game<S> {
         holder: dwell_game::build_drag::Holder,
         now_ms: f64,
     ) -> bool {
+        // Use on a spring's arrow turns it up or down (`springs.rs`; owner 2026-12-03).
+        if action == EditAction::Place
+            && let Some((index, up)) = self.springs.aimed
+        {
+            self.outbox
+                .borrow_mut()
+                .push(Send::Control(Message::SpringAdjust(index as u16, up)));
+            return true;
+        }
         // Break held: a tool that repeats keeps swinging until let go (WORK_QUEUE item 17).
         if action == EditAction::Break {
             self.held_use.press(holder);
@@ -4680,6 +4693,18 @@ impl<S: Scene> Game<S> {
     /// creative; owner 2026-11-11), so the break prediction matches the server's.
     pub fn set_instant_breaks(&mut self, on: bool) {
         self.instant_breaks = on;
+    }
+
+    /// Whether the world's mode lets the player turn scene springs (`springs`, creative): the
+    /// panels show only then (`springs.rs`).
+    pub fn set_springs_allowed(&mut self, on: bool) {
+        self.springs.allowed = on;
+    }
+
+    /// The springs' panels within reach of the eye, for the HUD (`springs.rs`).
+    pub fn spring_panels(&self) -> Vec<crate::springs::Panel> {
+        self.target_eye
+            .map_or_else(Vec::new, |e| self.springs.panels(e))
     }
 
     /// Whether the world's mode places saved structures (`structures`, creative only for now):
@@ -7181,6 +7206,8 @@ impl<S: Scene> Game<S> {
         self.target_eye = eye;
         let dir = view_direction(input.look.yaw, input.look.pitch, face);
         self.view_dir = dir;
+        // the springs' arrow under the crosshair (`springs.rs`)
+        self.springs.aim(eye, dir.map(f64::from));
         self.ahead = eye.map(|e| dwell_game::region_tools::ahead_cell(e, dir));
         self.ground_target = eye.and_then(|e| self.ground_under_crosshair(e, dir));
         // A moving body's cell nearer than the block aimed at (docs/BUILT_BODIES.md §4).
