@@ -70,6 +70,9 @@ crate READMEs, flows, budgets, glossary, risks, design docs, generated pages, th
 docs CI named as its check; the same rule in one line in `docs/AGENT_QUICKSTART.md`.
 Built 2026-12-03: CLAUDE.md "Requirement: keep all documentation up to date" (a table of what changes with what),
 "Lighter paperwork" clarified (small changes still keep the docs they touch current), the quickstart's rule.
+Owner (2026-12-03): "If it's just docs, we don't care about CI. Push up and merge these." Merged without waiting
+for CI; the branch also adds the docs workflow, `tools/docs` scripts and `shared/budgets` (not docs-only), so it ships
+as a release.
 
 ## Water performance, step by step (owner, 2026-11-30)
 
