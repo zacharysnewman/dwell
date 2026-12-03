@@ -623,3 +623,71 @@ fn measure_the_far_waters_lag_in_a_dam_break() {
         );
     }
 }
+
+#[test]
+#[ignore = "a probe: a dammed river's pool over minutes (owner, 2026-12-03: its rise stalls)"]
+fn probe_a_dammed_rivers_rise() {
+    // face-a-only: seed 0's dam site, face A.
+    // Owner, 2026-12-03: "flooding (given a dammed river) only rises so far before stopping even
+    // though the water hasn't overtopped the dam or surrounding terrain". The bench's dam (a
+    // wall across the river at seed 0's dam site, no pit): every 30 s, the water's level along the
+    // river's line either side of the wall, and each sample's column held (H), awake (a) or
+    // asleep (.), so a stall shows where the rise stops spreading and why.
+    let mut f = Fixture::new(ServerConfig {
+        water: dwell_sim::water::host::Placement::Inline,
+        ..dam_site()
+    });
+    let w = f.join(1, &Client::new(1));
+    let _ = w;
+    for _ in 0..120 {
+        f.server.step();
+        f.take_all();
+    }
+    let stone = dwell_blocks::require("dwell:stone");
+    let (x, y, z) = (2364, 284, 7443);
+    f.send(
+        1,
+        region(
+            RegionEditOp::Fill,
+            [x - 15, y - 12, z + 4],
+            [31, 19, 1],
+            stone,
+        ),
+    );
+    let a = dwell_world::FaceFrame::A;
+    let line = |f: &Fixture| {
+        let water = f.server.water();
+        let mut levels = String::new();
+        let mut marks = String::new();
+        for dz in (-96..=96).step_by(8) {
+            let zz = z + 4 + dz;
+            levels += &match water.level_at(a, x, zz) {
+                Some(l) => format!(" {l:6.2}"),
+                None => "      -".into(),
+            };
+            marks += if water.held_at(a, x, zz) {
+                "H"
+            } else if water.awake_at(a, x, zz) {
+                "a"
+            } else {
+                "."
+            };
+        }
+        (levels, marks)
+    };
+    let mut header = String::from("dz from the wall:");
+    for dz in (-96..=96).step_by(8) {
+        header += &format!(" {dz:6}");
+    }
+    println!("{header}");
+    for s in 0..=360u32 {
+        if s % 30 == 0 {
+            let (levels, marks) = line(&f);
+            println!("t={s:>3}s{levels}  {marks}");
+        }
+        for _ in 0..60 {
+            f.server.step();
+            f.take_all();
+        }
+    }
+}

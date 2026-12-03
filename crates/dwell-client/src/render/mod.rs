@@ -3758,6 +3758,72 @@ impl Renderer {
                 .write(&self.queue, &i.fades.texels);
         }
     }
+    /// The trees within `radius` m of the eye and what of each draws (`__dwell.treeReport`; owner,
+    /// 2026-12-03, BUGS.md #255: "create tooling to test when a given tree or its billboard or both
+    /// are present at a given distance"), JSON: the far tier's `inM`, `outM`, `toM` and whether
+    /// the impostors draw, then per tree (nearest first) its foot, crown and switch distances, near
+    /// share, whether its impostor draws (impostors on, its layer baked, its share under 1, within
+    /// `toM`), whether its chunk's mesh is in (its real trunk and leaves can draw), how many of its
+    /// box's columns it owns, another tree owns or none owns, and `both`: its impostor draws while
+    /// its real leaves can (its share over 0 in its own columns, columns none owns within `inM`,
+    /// or columns another tree owns while that tree is near: `columns.otherNear`).
+    pub fn tree_report(&self, radius: f64) -> String {
+        let now = crate::telemetry::now_ms() / 1000.0;
+        let Some(far) = self.far_drawn() else {
+            return serde_json::json!({ "impostors": false, "trees": [] }).to_string();
+        };
+        let Some(i) = self.impostors.as_ref() else {
+            return serde_json::json!({ "impostors": false, "trees": [] }).to_string();
+        };
+        let (face, eye) = (self.face, self.eye);
+        let rows = i.fades.report(now, face, eye, &far, radius);
+        let trees: Vec<serde_json::Value> = rows
+            .iter()
+            .map(|r| {
+                let t = tree_fade::Tree {
+                    key: r.key,
+                    foot: r.foot,
+                    centre_y: 0.0,
+                    columns: [0; 4],
+                    rows: [0; 2],
+                    baked: r.baked,
+                };
+                let chunk = tree_fade::ground_chunk(face, &t);
+                let meshed = self.terrain.chunks.contains_key(&chunk);
+                let within = far.to <= 0.0 || r.crown_m <= far.to;
+                let share = if r.share.is_nan() { 0.0 } else { r.share };
+                let impostor = r.baked && share < 1.0 && within;
+                let real_own = meshed && share > 0.0 && r.owned_texels > 0;
+                let real_unowned = meshed && r.unowned_texels > 0 && r.crown_m < far.in_m;
+                let real_other = meshed && r.other_near_texels > 0;
+                serde_json::json!({
+                    "foot": r.foot,
+                    "crownM": r.crown_m,
+                    "switchM": r.switch_m,
+                    "share": r.share,
+                    "impostor": impostor,
+                    "meshed": meshed,
+                    "columns": {
+                        "own": r.owned_texels,
+                        "other": r.other_texels,
+                        "otherNear": r.other_near_texels,
+                        "none": r.unowned_texels,
+                    },
+                    "real": real_own || real_unowned,
+                    "both": impostor && (real_own || real_unowned || real_other),
+                })
+            })
+            .collect();
+        serde_json::json!({
+            "impostors": true,
+            "inM": far.in_m,
+            "outM": far.out_m,
+            "toM": far.to,
+            "fadeS": far.fade_s,
+            "trees": trees,
+        })
+        .to_string()
+    }
     /// What the far trees' impostors hold now (`__dwell.impostors()`).
     pub fn impostor_status(&self) -> impostors::Status {
         let ready = self.far_drawn().is_some();

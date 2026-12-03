@@ -2873,6 +2873,12 @@ impl Client {
     pub fn set_water_look(&self, smooth: bool, edges: bool) {
         self.inner.borrow_mut().water_look = crate::jobs::WaterLook { smooth, edges };
     }
+    /// The trees within `radius` m and what of each draws, JSON (`Renderer::tree_report`;
+    /// BUGS.md #255, docs/DEV_TOOLS.md).
+    #[wasm_bindgen(js_name = treeReport)]
+    pub fn tree_report(&self, radius: f64) -> String {
+        self.inner.borrow().renderer.borrow().tree_report(radius)
+    }
     #[wasm_bindgen(js_name = setDebugVisible)]
     pub fn set_debug_visible(&self, visible: bool) {
         let mut s = self.inner.borrow_mut();
