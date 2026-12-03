@@ -2929,7 +2929,9 @@ generated cells are kept once computed (`MAX_BASES` 96, oldest out; the worker k
 computing it again is its downsample only. A chunk changed by the water's writes, which go on
 changing it while it moves, holds its section `WATER_LOD_HOLD_TICKS` (2 s) from the first such
 change before it is computed (`mark_chunk_settling`: once a hold, not every water tick; an edit
-computes it at once). A section still to compute when the world saves (dirty, held, or out at the
+computes it at once); its parents hold in turn, longer the higher (`water_hold_at`), and within
+`NEAR_WATER_M` (512 m) of a player a held section waits a quarter of its hold (`water_due`; 0.5 s at
+levels 1 and 2: the far water a player sees keeps up with the near water, owner 2026-12-02). A section still to compute when the world saves (dirty, held, or out at the
 server-jobs worker) is saved dirty and computed again on load (`LodPropagation::recomputing`), so a
 page closed before the next save loses no recompute (BUGS.md #44). Sections held or computed this
 way are those computed from scratch from the world (`water_lod.rs`).
@@ -2939,7 +2941,11 @@ test, an edit reaches the root within 19 ticks and a far client's index 8 ticks 
 
 **Streaming** (§8.3) **[built on the server, Phase 4b; client 4c]**. After `WorldgenCheck`, the server sends the **LOD index**: every modified
 section at `LOD_INDEX_LEVEL` = 8 with its revision (`LodIndex`), then changes as propagation writes
-them (`LodIndexUpdate`, coalesced to at most one per `LOD_INDEX_UPDATE_MS`). From the index (entries carry the row `j` since Phase 13: a level-8 column of the world is three
+them (`LodIndexUpdate`, coalesced to at most one per `LOD_INDEX_UPDATE_MS`). To a client with the
+`lod.fine` capability it also names the sections under the index level it rewrote, with their
+revisions (`LodFineUpdate` 0x19, coalesced alike): a held one asks again at once, not when the walk
+down from the index level reaches it a round trip a level (a flood's far water was ~4–10 s late,
+owner 2026-12-02; telemetry `lod.refetch.l1`–`l8`). From the index (entries carry the row `j` since Phase 13: a level-8 column of the world is three
 rows) the client knows exactly which sections at level ≥ 8 are modified, and that any section below an
 unindexed level-8 section is not; it generates all unmodified sections itself. For the rest it
 sends `LodRequest(L, coord, knownRevision)` and receives `LodData` — `Generated`, `Explicit`, or
@@ -4507,7 +4513,7 @@ JS object with this interface (`client/src/net/Transport.ts`) that the shell han
 | Datagrams | Unreliable | Player input (C→S), physics snapshots (S→C) |
 | Stream `control` | Reliable, bidi | Status query, handshake + identity challenge, ping/clock sync, chat, block and region edit requests, chunk resync requests, LOD requests |
 | Stream `world` | Reliable, uni S→C | Chunk data, `VoxelModification`, `PhysicsEvent`, `PlayerEvent`, entity spawn/despawn |
-| Stream `lod` **[built, Phase 4b]** | Reliable, uni S→C | `LodIndex`, `LodIndexUpdate`, `LodData` (§6.6); requests go on `control` |
+| Stream `lod` **[built, Phase 4b]** | Reliable, uni S→C | `LodIndex`, `LodIndexUpdate`, `LodFineUpdate` (`lod.fine`), `LodData` (§6.6); requests go on `control` |
 
 All world-affecting reliable messages go on **one** ordered stream so a voxel removal and the
 event/entity that depends on it can never be reordered. Bulk chunk streaming may move to

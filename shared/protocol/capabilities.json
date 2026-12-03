@@ -70,6 +70,10 @@
     {
       "name": "players.looks",
       "description": "Players' looks travel (docs/CHARACTERS.md §9.4, the Character menu): a `Looks` message both ways, C→S your look on each change, S→C every player's once after the client's `Capabilities` and each changed one after; each look its parts' colours by name and whether the hat is worn. Without it nobody's look is sent and players are drawn as the model is."
+    },
+    {
+      "name": "lod.fine",
+      "description": "The server sends `LodFineUpdate` (owner, 2026-12-02, the far water's lag): each LOD section under the index level (levels 1–7) it rewrote, with its revision, coalesced as LodIndexUpdate is, so a client asks again at once for the ones it holds instead of walking down from the index level a round trip a level (in a flood the far water was ~4–10 s late). Without it the server sends none and the client finds them as before."
     }
   ]
 }

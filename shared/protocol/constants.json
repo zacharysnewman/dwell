@@ -122,6 +122,7 @@
     "ChunkResync": 75,
     "LodIndex": 19,
     "LodIndexUpdate": 20,
+    "LodFineUpdate": 25,
     "LodData": 21,
     "LodRequest": 76,
     "ChunkRequest": 77,

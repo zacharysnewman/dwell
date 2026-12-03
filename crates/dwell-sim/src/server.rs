@@ -1351,6 +1351,10 @@ pub struct Server {
     // save (and those in saves in flight), and whether the saved cache must be dropped (rebuild).
     lod: LodPropagation,
     index_updates: BTreeMap<(i32, i32, i32), LodIndexEntry>,
+    /// Sections under the index level written since the last update (`LodFineUpdate`, to clients
+    /// with the `lod.fine` capability; owner 2026-12-02, the far water's lag).
+    fine_updates: BTreeMap<(i32, i32, i32, i32), LodFineEntry>,
+    next_fine_update_tick: u32,
     next_index_update_tick: u32,
     lod_unsaved: HashSet<LodCoord>,
     lod_in_flight: HashMap<u64, Vec<LodCoord>>,
@@ -1626,6 +1630,8 @@ impl Server {
             }
             .with_world(dwell_world::WorldBounds::of(config.world_size)),
             index_updates: BTreeMap::new(),
+            fine_updates: BTreeMap::new(),
+            next_fine_update_tick: 0,
             next_index_update_tick: 0,
             lod_unsaved: HashSet::default(),
             lod_in_flight: HashMap::default(),
@@ -6368,6 +6374,17 @@ impl Server {
         }
         for c in self.lod.take_written() {
             self.lod_unsaved.insert(c);
+            if (1..INDEX_LEVEL).contains(&c.level) {
+                let revision = self.lod.find(c).expect("written").revision;
+                self.fine_updates.insert(
+                    (c.level, c.i, c.j, c.k),
+                    LodFineEntry {
+                        level: c.level as u8,
+                        section: [c.i, c.j, c.k],
+                        revision,
+                    },
+                );
+            }
             if c.level == INDEX_LEVEL {
                 let revision = self.lod.find(c).expect("written").revision;
                 self.index_updates.insert(
@@ -6381,7 +6398,29 @@ impl Server {
                 );
             }
         }
-        // Index changes, coalesced to at most one LodIndexUpdate per LOD_INDEX_UPDATE_MS.
+        // Index changes, coalesced to at most one LodIndexUpdate per LOD_INDEX_UPDATE_MS; the
+        // sections under the index level with them (`LodFineUpdate`, `lod.fine` clients only).
+        if self.tick >= self.next_fine_update_tick && !self.fine_updates.is_empty() {
+            self.next_fine_update_tick = self.tick + INDEX_UPDATE_EVERY_TICKS;
+            let entries: Vec<LodFineEntry> = std::mem::take(&mut self.fine_updates)
+                .into_values()
+                .collect();
+            for part in entries.chunks(limits::MAX_LOD_INDEX_ENTRIES) {
+                let bytes = encode(&Message::LodFineUpdate(part.to_vec()));
+                for (&id, s) in self.sessions.iter_mut().filter(|(_, s)| {
+                    s.lod_index_sent
+                        && s.capabilities
+                            .has(dwell_protocol::capability_names::LOD_FINE)
+                }) {
+                    s.lod_stats.bytes += bytes.len() as u64;
+                    self.outbox.push(Outgoing {
+                        session: id,
+                        kind: OutKind::Reliable(Channel::Lod),
+                        bytes: bytes.clone(),
+                    });
+                }
+            }
+        }
         if !self.index_updates.is_empty() && self.tick >= self.next_index_update_tick {
             self.next_index_update_tick = self.tick + INDEX_UPDATE_EVERY_TICKS;
             let entries: Vec<LodIndexEntry> = std::mem::take(&mut self.index_updates)
