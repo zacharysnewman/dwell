@@ -19,7 +19,9 @@ const browser = await chromium.launch({ headless: false, channel: 'chrome', args
   '--enable-unsafe-webgpu', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
   '--disable-background-timer-throttling', '--no-proxy-server',
   // the game's AudioContext starts without a click, so a take records its sound
-  '--autoplay-policy=no-user-gesture-required'] });
+  '--autoplay-policy=no-user-gesture-required',
+  // MUTE=1: no sound out of the speakers (test sessions; a recording's tap still records it)
+  ...(process.env.MUTE ? ['--mute-audio'] : [])] });
 const context = await browser.newContext({ viewport: { width: W, height: H } });
 const page = await context.newPage();
 const storage = { 'dwell.music': '"off"', ...JSON.parse(process.env.RECORD_STORAGE || '{}') };

@@ -610,6 +610,10 @@ where the water was drawn (each its column's rise, read off the meshes: `render/
 level over one water step (`tickEvery` 6 server ticks, 100 ms), the shader's `rise` stream times the draw's share left.
 Corners on a chunk's edge read the neighbour's columns. Bench (dam flood): renders as before, `gpu.near.water` p95 40 ms
 (within the runs' spread). Next: the player on a floating body.
+Repro attempt (2026-12-03, harbour scene, a 5 × 5 plank raft with a helm via `d.scene('body')`, the player on its deck,
+`d.scene('use')` at the helm, KeyW held 6 s): the helm takes (third-person camera, `move` [0, 1] sent) but the raft
+doesn't sail in the page (1 cm in 6 s; `ships.rs` sails > 1 m in 4 s natively); the drawn eye (new per-frame telemetry
+`view.eye.x/y/z`) still. Asked the owner how they rode it.
 Client's share measured (2026-12-02, dam flood bench, new telemetry `lod.refetch.l1`–`l8`: a section told it may be out
 of date → its new content arriving): p50 30–330 ms a level, p95 0.15–2 s (levels 1–2 the slowest, ~2 s). Clients hear
 only of level-8 sections (the index level), rewritten every 2–6 s in the flood, then walk down a level at a time (a

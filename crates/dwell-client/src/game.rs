@@ -6376,6 +6376,11 @@ impl<S: Scene> Game<S> {
             self.scene
                 .borrow_mut()
                 .set_camera(drawn_eye, v.yaw, v.pitch, face, v.roll);
+            // the drawn eye a frame (`telemetryFrames`): its motion frame to frame shows a chop
+            // (owner, 2026-12-02: riding a floating body looked choppy)
+            crate::telemetry::add("view.eye.x", drawn_eye[0]);
+            crate::telemetry::add("view.eye.y", drawn_eye[1]);
+            crate::telemetry::add("view.eye.z", drawn_eye[2]);
             self.aim_from = (self.helm_blend >= 1.0).then_some(drawn_eye);
             self.listener = listener(eye, yaw, pitch, face);
             let ready = self.terrain_ready();
