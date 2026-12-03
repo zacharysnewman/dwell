@@ -1,0 +1,25 @@
+{
+  "$comment": "The architecture-change check (tools/docs/archcheck.mjs, docs/DOCS.md): a PR that changes a path matching `paths` also changes one of `docs`, or says why not with the `marker` line in its PR body or a commit message. A pattern ends in / for a folder; * matches one path segment.",
+  "marker": "Architecture: unchanged",
+  "paths": [
+    { "match": "shared/protocol/constants.json", "why": "the wire protocol's constants" },
+    { "match": "shared/protocol/capabilities.json", "why": "the wire protocol's capabilities" },
+    { "match": "crates/dwell-protocol/src/messages.rs", "why": "the wire messages" },
+    { "match": "crates/dwell-storage/src/", "why": "the world file format" },
+    { "match": "crates/dwell-net/src/", "why": "network transports" },
+    { "match": "crates/*/Cargo.toml", "why": "a crate's dependencies or a new crate" },
+    { "match": "Cargo.toml", "why": "the workspace's members or dependencies" },
+    { "match": "shared/version/line.json", "why": "the compatibility line" },
+    { "match": ".github/workflows/", "why": "the build and CI pipelines" },
+    { "match": "services/master/src/", "why": "the master server" },
+    { "match": "platforms/", "why": "the desktop and mobile shells" }
+  ],
+  "docs": [
+    "docs/ARCHITECTURE.md",
+    "docs/adr/",
+    "docs/PLAYER_CONTROLLER.md",
+    "docs/BIFACIAL_WORLD.md",
+    "docs/RELEASES.md",
+    "docs/FLOWS.md"
+  ]
+}

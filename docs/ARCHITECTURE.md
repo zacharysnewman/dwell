@@ -8,11 +8,17 @@
 >
 > Status legend used below: **[planned]** not yet built · **[in progress]** · **[built]**
 >
-> **The build is one Rust workspace** ([ADR 0028](./adr/0028-rust-port.md), Phase 24): the dedicated
+> **The build is one Rust workspace** ([ADR 0028](./adr/0028-rust-port.md)): the dedicated
 > server, the authoritative sim core, physics (Rapier) and the browser client (wgpu, WebGPU only) are
 > Rust crates in one Cargo workspace (§3); the client's DOM shell, the master server and the release
-> scripts are TypeScript. The C++ server and core, CMake, Emscripten, Jolt, SQLite, zstd, Monocypher
-> and the Three.js client were removed at the cutover (24f).
+> scripts are TypeScript.
+>
+> **How to read it.** This file says what is built and the rules it keeps, not how it got here: the
+> history is in the ADRs ([`adr/`](./adr/README.md)) and the plan ([`IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md)).
+> Each crate's README (`crates/*/README.md`) is the component view: its job, its rules, its threads, where
+> to start. Runtime flows are drawn in [`FLOWS.md`](./FLOWS.md), time budgets are in [`BUDGETS.md`](./BUDGETS.md),
+> the data files in [`DATA_FILES.md`](./DATA_FILES.md), terms in [`GLOSSARY.md`](./GLOSSARY.md), risks and
+> tech debt in [`RISKS.md`](./RISKS.md), and every folder in [`PROJECT_MAP.jsonl`](../PROJECT_MAP.jsonl).
 
 ---
 
@@ -36,6 +42,76 @@ small- and large-scale dynamic physics (collapsing structures, explosions, debri
 | Terrain | Seeded deterministic procedural generation, the same Rust crate (`dwell-worldgen`) on server and client (§6.3) |
 | Whole-world view | **[built, Phase 4]** 3D level-of-detail octree around the camera, generated on the client from the seed; only modified sections are sent (§6.6, ADR 0012) |
 | First deployment target | **GitHub Pages** at `https://dropkickarcade.com/dwell/` (ADR 0005) |
+
+### 1.1 System context
+
+Who and what Dwell talks to (the C4 model's context level). There are no official game servers:
+players host them.
+
+```mermaid
+flowchart LR
+  player([Player<br/>browser, desktop or phone])
+  host([Host player<br/>friend world in their page])
+  op([Server operator<br/>runs dwell-server])
+  subgraph dwell[Dwell]
+    game[Game client<br/>launcher + builds]
+    ded[Dedicated server]
+    master[Master server<br/>discovery, join codes, signaling]
+  end
+  pages[(GitHub Pages<br/>+ GitHub Releases)]
+  turn[(Cloudflare TURN)]
+  player -->|plays in| game
+  host -->|hosts from| game
+  op -->|runs| ded
+  game -->|loads builds from| pages
+  game -->|lists servers, codes, signaling| master
+  ded -->|registers, heartbeats| master
+  game <-->|WebTransport / WebRTC| ded
+  game <-->|WebRTC data channels<br/>friend worlds| game
+  game -.->|relayed when direct fails| turn
+```
+
+### 1.2 Containers
+
+What runs separately (the C4 container level). The crates inside each are in §3 and their READMEs.
+
+```mermaid
+flowchart TB
+  subgraph page[Browser page: GitHub Pages /dwell/]
+    launcher[Launcher<br/>client/launcher: picks a build]
+    shell[TS shell<br/>client/src: DOM UI, audio, input]
+    wasm[dwell-client WASM<br/>game loop, prediction, renderer wgpu/WebGPU]
+    jobs[Job workers<br/>generation and meshing: dwell-worldgen, dwell-mesh]
+    local[Local-mode worker<br/>dwell-sim in WASM: local and friend worlds]
+    sjobs[Server-jobs worker<br/>chunk and LOD generation for local mode]
+    water[Water worker<br/>the water grid off the tick]
+    opfs[(World files in OPFS<br/>dwell-storage, redb)]
+    launcher --> shell
+    shell <--> wasm
+    wasm <--> jobs
+    wasm <-->|loopback| local
+    local <--> sjobs
+    local <--> water
+    local --> opfs
+  end
+  subgraph native[Dedicated server: a player's machine]
+    server[dwell-server<br/>dwell-sim + dwell-net]
+    file[(World file<br/>redb)]
+    server --> file
+  end
+  subgraph cf[Cloudflare]
+    worker[Master server<br/>Worker + Durable Objects]
+    turn[(TURN)]
+  end
+  shells[Electron / Capacitor shells<br/>wrap the same page]
+  wasm <-->|WebTransport or WebRTC| server
+  local <-->|WebRTC: guests of a friend world| wasm
+  shell -->|HTTPS| worker
+  server -->|HTTPS heartbeat| worker
+  shells -.-> page
+```
+
+### 1.3 Inside the server and the client
 
 ```
                     ┌───────────────────────────────────────────────┐
@@ -71,7 +147,7 @@ small- and large-scale dynamic physics (collapsing structures, explosions, debri
 
 ## 2. Deployment Topology
 
-### 2.1 GitHub Pages (first target) **[built]** (items 1–4)
+### 2.1 GitHub Pages (first target) **[built]**
 
 GitHub Pages only serves static files. Consequences that shape the architecture:
 
@@ -742,7 +818,7 @@ default, as the browser's one server-jobs worker).
 Workers share no memory: every job and result is one transferred `ArrayBuffer` (`jobs/codec.rs`), and
 each worker keeps two jobs (one running, one waiting). Pool sizes are capped, lower on mobile.
 
-### 5.2 Sound effects **[in progress, Phase 28]**
+### 5.2 Sound effects **[in progress]**
 
 ([ADR 0032](./adr/0032-audio.md), [ADR 0076](./adr/0076-recorded-sound-samples.md), [ADR 0077](./adr/0077-ambience-beds.md), [`AUDIO.md`](./AUDIO.md).) Every sound has a **procedural**
 form, synthesised at play time in plain Web Audio (no library); since 0.52.15 most also have
@@ -832,7 +908,9 @@ suite and the bench). The file is served once per site at `/dwell/media/<name>-<
 than in each version directory: release builds load it from the site root (`__MEDIA_BASE__`,
 `client/scripts/media.ts`), and the Pages workflow moves each build's copy there (`site.ts media`).
 
-### 5.3 Characters and creatures **[in progress; Phase 40: the design, data and prototype built; players in the game built (C1, C2's held item and swings); looks at join and creatures planned. Phase 54: other players and your shadow drawn as skinned models, held items in the skinned hand (S1, S2), wandering animals (S3, ADR 0073); your first-person arms and your own body in first person from the Peasant (0.54)]**
+### 5.3 Characters and creatures **[in progress]**
+
+> Status: Built: players in the game (held items and swings), other players and your shadow as skinned models with held items in the skinned hand, wandering animals (ADR 0073), your first-person arms and body. Planned: looks sent at join.
 
 **Damage heals [built, 2026-11-15; BLOCK_DAMAGE.md §9a]:** the server (`server/healing.rs`) heals each damaged
 cell a hit every `fullS / need` from `delayS` after its last hit, on its ticks whether its chunk is loaded or not,
@@ -1036,7 +1114,9 @@ kneels by its clip, CHARACTERS.md §11.13; the lying body is gone).
   triangles and 4 draws each, within the noise of `gpu.frame` (12.4–13.1 ms with 0–32 bodies on a
   busy machine); 41 KB of instance uniforms a frame at 32.
 
-### 5.4 The far ecology **[in progress: the data-level core, the server's tick and save, and individuals near players built; not yet drawn far away or in local worlds]**
+### 5.4 The far ecology **[in progress]**
+
+> Status: The data-level core, the server's tick and save, and individuals near players built; not yet drawn far away or in local worlds.
 
 ([`ECOLOGY.md`](./ECOLOGY.md), WORK_QUEUE item 11.) Away from players the deer and wolves are
 **data only**: one record per herd or pack (`dwell_ecology::Group`: face-local position, size,
@@ -1083,7 +1163,9 @@ rules that spawn the species' creatures are left out (`Creatures::reserved`).
 
 ---
 
-### 5.5 Theater mode **[built: T-1 to T-4; T-5, an MCP server, a nice-to-have]**
+### 5.5 Theater mode **[built]**
+
+> Status: An MCP server for it (T-5) is a nice-to-have, not built.
 
 Design: [`THEATER_MODE.md`](THEATER_MODE.md) (WORK_QUEUE item 41). A viewer-only camera toolset: the
 character stays put while the camera follows a **camera path** — JSON keyframes (world position, a look or a
@@ -1574,7 +1656,7 @@ strings by palette index, with the world's seed and generator version, the build
 position and view) — or shows it to copy by hand where the clipboard is refused — so a spot can be
 regenerated and examined exactly.
 **Built (Phase 3b):** streaming, the verification chunk, and the generation pools (below).
-#### The world map **[built, Phase 49]**
+#### The world map **[built]**
 [ADR 0049](./adr/0049-world-map-terrain.md), [`WORLD_GENERATION.md`](./WORLD_GENERATION.md) §4. Each
 face has a **world map** (`worldmap/`): the base noise field (`base.rs`, the old height field, now
 only an input) sampled on a 100 m grid over the disc, mountain ranges lifted by the uplift layer,
@@ -1608,7 +1690,7 @@ constants: since 2026-11-23, when a narrower list could let a cached Realistic m
 per-world settings); a seed's map digest is pinned and checked natively and under WASM. The
 prototype's viewer (`examples/hydrology`) and a terrain view (`examples/terrain_view`) remain.
 
-#### World bounds and the build volume **[built, Phase 3c; resized, Phase 16]**
+#### World bounds and the build volume **[built]**
 The baseline world ([ADR 0025](./adr/0025-baseline-world.md), superseding ADR 0011's 8,192 km disc;
 its precision decisions stand):
 - **Horizontal:** a disc of `WORLD_RADIUS` = 50 000 m (50 km) centred on the origin: a column
@@ -1723,7 +1805,7 @@ structural integrity (§7.1) is the core zone of `CORE_ANCHOR_LAYERS` (8) either
 midplane, by position (Phase 20); checked against the 10-layer core in Phase 16, it lies within it
 (a compile-time assertion), so anchoring never reaches above the never-carved stone.
 
-#### Bifacial world **[built, Phase 13]**
+#### Bifacial world **[built]**
 ([ADR 0023](./adr/0023-bifacial-world.md); design in [`BIFACIAL_WORLD.md`](./BIFACIAL_WORLD.md).)
 The disc has a second inhabited face on its underside; **down is always toward the midplane**, so a
 player on face B stands upside down in the world.
@@ -1846,7 +1928,9 @@ player on face B stands upside down in the world.
   are world directions, so they stay put while the view turns. The meshers' baked face shading (warm tops, cool sides) does not
   follow the sun: moving the sun and moon separately is phase 2 (`FUTURE.md`).
 
-#### Interim island layout **[built, Phase 15; replaced by the terrain definition's layout in Phase 17]**
+#### Interim island layout **[built]**
+
+> Status: Replaced as the world's layout by the terrain definition's (Phase 17); `island.rs` remains for what still reads it.
 
 `dwell-worldgen` `island.rs`: the signed distance to the coast (m, > 0 on land) of one island at the
 origin — `radius − |p + warp(p)| + detail(p)`, where the radius is `world.islandRadius` (25 km, data) plus a smooth 20 km-wavelength
@@ -1861,7 +1945,9 @@ dwell-worldgen --example island`: extents over seeds and a whole-island height m
 Phase 16's resize). The level of detail keeps the coast detail's octaves its cell
 resolves.
 
-#### Structure files **[in progress, Phase 27: the format and loader built (S1)]**
+#### Structure files **[in progress]**
+
+> Status: The format and loader are built; worldgen placement and the rest of Phase 27 are not.
 
 Hand-built voxel geometry as data ([ADR 0031](./adr/0031-data-driven-structures.md),
 [`STRUCTURES.md`](./STRUCTURES.md) §3). The source of truth is one JSON file per structure in
@@ -1955,7 +2041,7 @@ that subtree (or tombstones the tree); the cut-off part is a Phase 20 body (§7.
 wait for structure placement in worldgen (Open Decision #24).
 
 
-#### Generator pipeline **[built, Phase 15: generator version 12; decorations, Phase 33: 13; Phase 16: 14; the larger relief: 15; the steep hills: 16; structure placements: 17]**
+#### Generator pipeline **[built]**
 Executed per chunk. Every stage reads only noise of world coordinates, never another chunk's data,
 so chunks can be generated in any order and in parallel. The 2D fields are sampled on a 4-column
 lattice and interpolated bilinearly; the chunk path and the point queries (`column_at`, `solid_at`,
@@ -2539,7 +2625,9 @@ Server (native), local mode (WASM), and client (WASM) must produce **bit-identic
   `respawn-preload-off` configuration); the bench's `respawn-far` scenario and `die` step time
   respawn → playing.
 
-### 6.4 World Persistence **[built, Phase 3e; LOD cache Phase 4b; block states Phase 8; redb, Phase 24]** (bodies, backups, export UI: later)
+### 6.4 World Persistence **[built]**
+
+> Status: Bodies, backups and the export UI: later.
 
 Decisions: [ADR 0006](./adr/0006-world-persistence-sqlite.md) (one file per world holding all of
 its data) with the storage engine replaced by [ADR 0028](./adr/0028-rust-port.md) §8. Each world
@@ -2671,7 +2759,7 @@ to world upgrades, `FUTURE.md`. `bodies` and `water` are optional tables, added 
 - **Tooling** **[planned]:** world file info and regenerate-and-diff (the C++ build's `dwell_world`
   tool) have no Rust counterpart yet (§6.3).
 
-### 6.5 Block Interaction & Inventory **[built, Phase 3d]**
+### 6.5 Block Interaction & Inventory **[built]**
 
 Players break and place blocks. Server-authoritative like every voxel change
 (`dwell-world` `edit.rs`, `dwell-game` `block_interaction.rs`):
@@ -2824,7 +2912,9 @@ Players break and place blocks. Server-authoritative like every voxel change
   one); the shape key and the placement preview of Phase 9b went with the placed shapes (Phase 15).
   Collected, finite inventories are out of scope for now.
 
-### 6.6 Level of Detail: the Whole-World View **[built, Phase 4]** (frame-rate check on real hardware outstanding)
+### 6.6 Level of Detail: the Whole-World View **[built]**
+
+> Status: The frame-rate check on real hardware is outstanding.
 
 Decision: [ADR 0012](./adr/0012-lod-octree.md) (concepts from the Distant Horizons mod, adapted
 to 3D). Everything that should be visible from the camera — on a mountain, in the air, or flying
@@ -3766,7 +3856,9 @@ flies high above the disc and the whole disc is drawn by the time it arrives.
 
 **Far trees as impostors [built, 2026-11-12]** (WORK_QUEUE item 31, [`proposals/TREE_IMPOSTORS.md`](./proposals/TREE_IMPOSTORS.md) I-3; client `render/impostors.rs`). Every far tree is one camera-facing quad from an atlas baked from the real tree (`dwell_worldgen::impostor`: per species 3 stages × 4 seed variants, 25 views (6 azimuths × 0°, 20°, 40°, 60° and the top; BUGS.md #154), albedo + normal + depth). The atlas is a `texture_2d_array` (one layer a baked tree; texels a view by tier: desktop 64, phone 32, CPU adapter 16), baked by the job workers (`Job::ImpostorBake`) at first use and uploaded a layer at a time; the trees come from `TerrainGenerator::far_trees` by 64 m tile (`Job::FarTrees`), kept within the tier's reach of the eye on its face (`toM`, else 1024 m) and drawn nearest tile first in one instanced draw (20 bytes an instance: world foot through `FaceFrame::point`, layer, quarter turns, the tree's leaf tint, and **[built, 2026-11-25]** in the tint's fourth byte its scale, the real tree's height over its baked tree's, `Config::scale_of`, so a giant's or a sapling's billboard is its own size) in each scene pass with the opaque draws (bind group 3, bindings 20–23). `imp_fs` draws each tree's nearest baked view (`Config::nearest`, its WGSL twin `imp_nearest`; one view for every pixel of a tree, BUGS.md #157: a per-pixel dither between views stippled a still camera's trees), samples it at the quad point in the quad's own frame (**[built, 2026-11-25; BUGS.md #246]** projected into the view's plane before, so a tree seen from above leaned by the eye's azimuth off the view; the top view still projects; `impostors::quad_uv` its CPU twin), lights the texel with the scene's sun, ambient, fog and received shadows (`scene_out`) at its baked depth's position, a leaf texel with `impostors.json` `leafShade`'s ambient share and albedo scale (it has no baked sky light or occlusion; BUGS.md #106) (the quad itself writes the depth buffer, standing at its bounding sphere's near side scaled toward the eye so it covers the same pixels, `near_side`: at the centre the near tree's still-drawn trunk and branches showed in front of the crown, BUGS.md #106; a `frag_depth` offset disabled early depth and cost more than it fixed), and keeps exactly the pixels (or samples) the near leaves give up. **The hand-over is per tree and in time (BUGS.md #154, client `render/tree_fade.rs`):** each tree is its real leaves or its impostor, switched by its crown's distance with hysteresis (`far.tiers` `inM`/`outM`) and cross-faded over `fadeS` seconds at each switch, never a steady blend by distance; the states live in a byte map of the near share about the eye (one texel a metre, `window()` square, recentred in 8 m steps, frame group binding 21, the frame uniform's `far_trees` the eye's offset in it and the leaves' reach `outM` + 10 m), each texel the share of the tree owning its column by the chunk meshers' rule (**[built, 2026-11-25; BUGS.md #197]** `tree_tint::column_rank`, the nearest anchor across, over each tree's box as the generator lists it for the meshers, `FarTree::columns`/`rows`; by the baked impostor's radius before, so a real crown wider than its baked variant's had leaves no tree owned), which the near leaves read at their fragment (`tree_near_share`) and the impostor at its tree's foot (`imp_vs`), so a tree's leaves and its impostor fade as one; leaves past the reach are dropped whole in the vertex stage, so a tree whose box reaches farther than 10 m from its crown's centre switches by its box's farthest point less 10 m, but at most `EARLY_SWITCH_M` (16 m) sooner than its crown's distance (`tree_fade::switch_distance`; owner 2026-11-25: a giant is its real self within 38 m, its top past the reach dropped while it is). **[built, 2026-11-25; BUGS.md #197]** **Leaves and logs follow the trees that grew them** (owner: "Leaves follow their own tree"): a chunk's mesh job also takes the world's growth day (`Job::MeshChunk::day`) and asks the generator which listed trees' current stages put a block at each of its cells (`TerrainGenerator::tree_claims`: each species tree placed at its due stage and the stages either side, the server's clock being a little off the client's, as the growers place them, `growth::stage_cells`; `tree_tint::Claims`; a cell no tree claims, a player's, is no tree's and draws always); the mesher orders a chunk's tree logs (opaque tail, `MeshArrays::tree_log_runs`) and tree leaf faces (cutout tail, `tree_leaf_runs`) into runs by the set of trees that grew them, and packs each leaf face's fade tree (the nearest of its set) in its `plants` fade start (`dwell_mesh::pack_tree_owner`). The renderer draws a run while every tree of its set has a share over 0 at its anchor (`impostors::tree_set_drawn`; `Part::FacingTrees`, `CutoutTrees`, `CutoutCardsTrees`), and a leaf fragment fades by its fade tree's texel (`tree_owner_at`, `tree_owner_share`), so a giant's crown reaching across its neighbours' trunks switches with the giant; a chunk of trunk alone lists its trees too (`has_tree_cells`). Before, a chunk drew all its listed trees' logs by its own distance (trunks under trees already their impostors, 54–90 m), and a leaf followed the nearest trunk; the test `render/tree_once.rs` checks every species, stage, seed variant and distance, coming and going, on both faces: each tree drawn once, its real cells or its impostor. A tree's leaf cards switch the same way, in time (BUGS.md #157): on once its crown is nearer than leaves.json `cards.fadeStartM`, off past the middle of `fadeStartM`–`fadeEndM`, each switch over `fadeS`, in the map's second plane (`tree_cards_share`; cards are dropped whole past that + 10 m); with no map (`?impostors=0`, the tier `off`) they fade by distance as before. They cast no shadows (I-5). The Far trees setting picks the tier (`on`: impostor past 58 m, the real tree again inside 54 m, a 0.3 s fade; `off`: none). **Felled trees** are left out (2026-11-13): each listed tree carries its stem (the bottom cell of the trunk column nearest its anchor and the solid cells straight up from it, at most 16, `Planter::stem`), and the game draws a tile short of the trees whose stem it holds with air in it (`impostors::standing_trees`, `impostor::stem_seen`; a cut takes the trunk above it away as a piece), remembering them once their chunks unload; a tile is filtered again when a chunk of it arrives or changes. Trees whose stem the client holds nothing of are the generator's. **Baked occlusion and mips (opt-in data, off until the owner approves the look):** `impostors.json` `ao` (strength × the share of the tree's cells within `radiusM` of a texel's hit, carried in the albedo's alpha as 128–255 so coverage stays alpha ≥ ½) and `mips` (each view's square halved alone, a texel covered when half its base texels are, the commonest covered colour kept so leaf texels stay the palette's leaf; `imp_fs` takes the level from the pixel's footprint in a view's texels). A phone bakes the 32 px atlas (`impostors::tier_for`, a quarter of the desktop's bytes).
 
-### 6.7 Water **[in progress, Phase 53: the runtime grid built (G2a, 0.48.2), currents (G3a, G3b), off the tick thread (G5); generation fill (G1), pools (G2b), the rest of the data (G4) planned]**
+### 6.7 Water **[in progress]**
+
+> Status: Built: the runtime grid, currents, the grid off the tick thread. Planned: the generation fill (G1), pools (G2b), the rest of the data (G4).
 
 [ADR 0060](./adr/0060-water-surface-grid.md), [`WATER_SURFACE_GRID.md`](./WATER_SURFACE_GRID.md). Water is
 a **surface grid**: a depth on each 1 m column of ground, moving to its four neighbours across their
@@ -4065,7 +4157,9 @@ prototype's 4 km² window: an hour on one core); later, water as its own layer o
 the surface meshed from depth; deferred by the owner, 2026-11-05: clients keep water as blocks); G4 the grid's settings as data
 (`shared/water/*.json`), pools for still water and the held sea as in the prototype.
 
-### 6.8 Lava **[in progress: the simulation core and the server built (V1), rivers that grow to the sea (V2 logic); not yet drawn]**
+### 6.8 Lava **[in progress]**
+
+> Status: The simulation core and the server built (V1), rivers that grow to the sea (V2 logic); not yet drawn.
 
 ([`proposals/VOLCANOES.md`](./proposals/VOLCANOES.md) §6, WORK_QUEUE item 8.) Lava is a **hot fluid
 on its own surface grid** (`dwell_lava::Field`), not a second liquid on the water grid (§6.7): the
@@ -4161,7 +4255,9 @@ eruptions (V3–V5).
 
 ## 7. Physics Pipeline
 
-### 7.1 Voxel Awakening & Clustering **[in progress: built for felling, 0.37.0]**
+### 7.1 Voxel Awakening & Clustering **[in progress]**
+
+> Status: Built for felling; not yet for other collapses.
 
 **Built for trees** ([`FELLING.md`](./FELLING.md), ADR 0051): the support rule is block data (`support`: ground, carrier, rider, falls — sand, 0.40.0; `dwell_world::support::detached_pieces`, budgeted by `max_cells`; loose leaves resting on something stay); **placed blocks** (owner, 2026-11-25; FELLING.md §9) keep a distance to natural ground (`dwell_world::anchoring`: fewest face steps through placed blocks to a cell as generated or a block with its own support role; placing lowers it, a removal re-checks only the blocks whose distance ran through it), and each group a change cuts off falls as one piece of carriers (`Felling::detach_groups`, after the trees' and sand's; `ServerConfig::placed_blocks_fall`, off only in hand-built empty test worlds); distances are not saved, an unknown one worked out when a change first reaches it; after a tick's edits the server (`dwell-sim` `felling.rs`) detaches what lost its support in one `Collapse` modification and makes each piece one Rapier body (`Physics::add_piece`: its cells merged into boxes, runs of alike cells — the same size, mass and collision — joined greedily along x, z, then y (`merged_boxes`: the same mass, centre of mass and surface; a 1.5 m sand column one box, not three), each box drawn in `PIECE_SKIN` (1.5 cm) a face so pieces packed side by side and against walls don't touch until they move together (0.49.29: boxes the cells' size touched exactly, and the solver held a cut's packed sand by its walls' friction for the 30 s `maxSeconds`; 0.76: 1 cm sat on Parry's 1 cm voxel-contact margin, and a piece in a one-cell pit was thrown up or not by where the pit lay, BUGS.md #234), a settle that bakes cells a moving piece lies in settling that piece in the same pass (0.76, BUGS.md #234), the cells' centres kept for the water (`collider_centres`); `Collide::All` for carriers (sand `Collide::World`: it passes players, hurting them by the hit check, and slides off beside one when it lands where they stand), `Collide::None` for riders of a trunk (mass only), `Collide::World` for leaves falling on their own (terrain and pieces, not players: they land); tipped away from the nearest player), its terrain collision loaded round every piece (`Players::set_terrain_boxes`: the piece's own bounds plus two ticks' travel, at most `terrainChunksPerTick` new chunks a tick nearest first, `TerrainCollision::ensure_boxes_within`, 0.40.5); a hard hit hurts a player (`Felling::hits`, `Crush`), and a piece slower than `holdSpeed` is held from players' contacts (a dominance group) and moved by the controller's push instead (`Players::step_push`: a person's push, `max_push_force` 3,050 N at a standstill falling to nothing at the player's speed, less the body's friction on the ground, so a 1 m log slides at ~0.5 m/s, 0.41.6; a player standing on a held body presses it down by their weight and landing, 0.41.6; `maxPushForce`, 0.41.5), which the prediction applies to its stand-ins (carried on to the predicted present from the input their snapshot acknowledged) and the client draws near pieces at that present (BUILT_BODIES.md §6); tunables in `shared/physics/felling.json`; pieces go out as `EntitySpawn` and in snapshots — each player's snapshot carrying the pieces of the highest priority, which grows every snapshot a piece is left out (more for a near or fast one), pieces at rest sent once (`felling::PieceBook`, 0.40.13; nearest first had left all past ~28 unsent) — and clients draw them interpolated `INTERP_DELAY_MS` behind the server's clock, each pose timed by the server tick it was taken at (0.50.59: timed by the frame that read its snapshot, a moving piece was drawn at 0.75–1.5× its speed by turns, the shake of every moving piece; the clock is the least-delayed snapshot's offset within the last second, slewed at 3 %, `dwell_game::server_clock::ServerClock`, shared with the remote players), past the newest snapshot going on at its velocity and spin for up to 250 ms (`dwell-client` `pieces.rs`, a quaternion per draw in the renderer); a near piece drawn at its stand-in is drawn between the stand-in's last two prediction ticks as the player is (`tick_present`, the frame's alpha; 0.50.59) and stand them in as kinematic bodies in the prediction — only those that could touch the local
 player soon (`dwell_physics::predictor::stands_in`, 0.49.34; EXPLOSIVES.md §3). **[in progress, Phase 51]** Built bodies ([`BUILT_BODIES.md`](./BUILT_BODIES.md), ADR 0052). **[built, B1, 0.41.0]** Pieces edited while they move: a body kind as data (`shared/physics/bodies.json` → `dwell-sim` `bodies.gen.rs`: natural ones break only and settle), the client aiming at a body's cells by a ray in its frame (`pieces.rs` `raycast`, the outline turned with it), `BodyEditRequest` / `BodyEdit`, `Felling::break_cell` taking the cell (`Physics::set_piece_cells`) and splitting a body a break disconnects into bodies of its kind. **[built, B2, 0.41.1; corrected 0.41.3]** The build platform (`dwell:build_platform`, the `built` kind's `builtOn`) is a grid block; a block placed on its top starts a built body there, held (Rapier fixed) while it rests on a platform and released when none is under it (`Felling::divert`, `place_diverted`, `release_unheld`), and blocks placed touching a held body, by click or drag fill, join it; blocks placed against a built body join it (`BodyEditRequest` Place, `Felling::place_cell`); built bodies never settle; every body is sent to a player joining; bodies are saved with the world (`dwell-storage`'s `bodies` table, `SaveBatch::bodies`, rewritten each save, states by name) and restored on load. **[built, B3, 0.41.2]** Floating: each tick `Felling::float` pushes every cell of every body up (face-locally) by the liquid it displaces (`cell_in_liquid`: the share under, the liquid's block density), at its centre, and slows a body in water by `shared/physics/bodies.json`'s `water` rules: sideways as real water does, by the area under water facing the motion and the speed squared (`dragCoefficient`) and a light `drag`, its bob by `heaveDrag` (`felling::water_drag`, which the clients' stand-ins are slowed by too, **[built, 0.41.6]**); a cell's share under is measured exactly per column, so the buoyancy changes smoothly with depth (0.41.6). **[built, WORK_QUEUE item 45]** A body afloat (a cell in a liquid, lighter than it on the whole) of a kind whose `settlesAfloat` is false (natural) never settles: its still and age count from `beachSeconds` (2 s) after it was last afloat, so it drifts with the current until it beaches (BUILT_BODIES.md §6a). What follows describes the general pipeline (terrain and builds, Phases 20–21).
@@ -4267,7 +4363,9 @@ a second for 2–3 s once the world's LOD has settled — EXPLOSIVES.md §6.
   local debris world, applies the explosive impulse, and simulates locally. The server ignores
   these bodies entirely; they have no gameplay effect and may differ between clients.
 
-### 7.3 Voxel Sleeping & Re-baking **[in progress: built for felling, 0.37.0]**
+### 7.3 Voxel Sleeping & Re-baking **[in progress]**
+
+> Status: Built for felling; not yet for other collapses.
 
 **Built for falling pieces** (`felling.rs` `settle`): still for `sleep_ticks` (1 s, 0.49.29; 2 s before) — slower than `sleepLinear`/`sleepAngular`, or not gone farther than `restDrift` (0.1 m at its farthest point) since it began counting, so a piece jostled in a heap or rocked by water counts, 0.49.29 — out of time, or lost past the world's rows; the rotation snapped to the nearest of the 24 axis-aligned ones, the piece moved under half a cell onto the grid and resampled (each grid cell taking a piece cell its centre lies in, ties on a shared face counting both, and each piece cell filling at most one grid cell, the most constrained and the ground side first: a ½ m cell tipped onto its side half fills a column and lands as its lower cell, not both, 0.40.4; logs' `axis` turned), riders in taken cells destroyed, a carrier's (or sand's) taken cell lifting the piece up to two rows, players' cells taken for a block that blocks a body (not leaves); a leaves-only piece lands as leaves; one `Rebake` modification and `EntityDespawn`, then the support rule over what it placed (three unanchored settles and it stays). The pieces due settle together every `settleEveryTicks` (6) ticks: one modification and one terrain-collision rebuild a chunk for all of them (0.49.29). **Cost on the tick** (0.49.29, `dwell-sim` `tests/collapse.rs`, native release; `Server::tick_phases` names where a tick's time goes): seed 0's dam site, a cut under the river bank dropping 177 sand columns, went from 30 s of bodies at 4.5–6 ms a tick (physics 4 of it; 239,779 body-ticks, 4.35 M contact-pair-ticks) to 5 s at ≤ 1.4 ms (25,638; 64,800); a 4 m ball of 513 pieces flung at 8 m/s (dynamite's shape) is blocks again in ~11 s, its worst second's mean 1.8 ms. The terrain collision rebuilds only a changed chunk and the shaped chunks round it (§5's `TerrainCollision::sync`; it rebuilt all 27). Left on the tick: the physics step itself (Rapier, ~3–5 µs a moving piece natively, solver ~⅔ and narrow phase ~⅓ in a heap), a new terrain-collision chunk under flung pieces (~2–5 ms natively each, Parry's `set_voxel` per cell; at most `terrainChunksPerTick`), and the dig's own edit tick. **[built, 0.40.3]** Clients draw the settle as a glide ([`FELLING.md`](./FELLING.md) §4.1; `dwell-client` `settle_glide.rs`): visual only, nothing on the wire. The cells a `Rebake` wrote within a falling piece's reach (`Pieces::near_cell`: its farthest cell and 4 m from where it was last sent; the water's writes are `Rebake`s too, and never hidden, 0.44.5) are left out of the terrain meshes (`ChunkStreamer::hide_cells`; the world, and so collision, holds them at once). At the despawn each cell's path comes from the server's own rule (`felling::resample` at the snapped rotation) matched to the written cells, a lift or a slid-off cell included, and the blocks glide from the piece's drawn pose into place with a small bounce. Then the terrain draws them again.
 
@@ -5095,7 +5193,7 @@ S→C BodyEdit 0x18        u32 body, u16 count (≤ 4096), repeat: i16×3 cell, 
 
 ---
 
-## 9. Players: Physics-Based Characters **[built]** (Tier 1 interactions: Phase 20)
+## 9. Players: Physics-Based Characters **[built]**
 
 Full specification: **[`PLAYER_CONTROLLER.md`](./PLAYER_CONTROLLER.md)** — a port of the
 [Physics Player Controller](https://github.com/zacharysnewman/physics-player-controller)
@@ -5226,7 +5324,7 @@ Remote players are interpolated like Tier 1 bodies (in the ground body's frame w
 `groundEntityId` ≠ 0), exist in the client's physics worlds as kinematic capsules, and are
 animated from `State` and flags in snapshots.
 
-### 9.6 Health, death & respawn **[built: impact damage, death, respawn]**
+### 9.6 Health, death & respawn **[built]**
 - Health (`MAX_HEALTH` 100) is server-authoritative; damage sources are impacts (built, owner
   2026-10-21; 2026-11-06: the controller's `IMPACTED` hit, the body's pre-contact downward speed ×
   the surface's cos θ, `max(0, −v.y) · n.y` (`damage.impact_measure`), so a steep ramp softens a
@@ -5341,7 +5439,9 @@ with the host's protocol version, and its players (the host and connected guests
 room. **[built, Phase 6]** The room also holds the host's app version, which a guest's code lookup
 returns and the share link carries as `&v=` (§10.5).
 
-### 10.3 Master server **[built]** (5b: Worker, Durable Object classes, signing, rate limits, CI and deploy; 5c: rooms, signaling, TURN credentials; 5d: dedicated servers, codes, addresses, on your network; 5e: the lobby list and join receipts. Accounts: later)
+### 10.3 Master server **[built]**
+
+> Status: Accounts: later.
 A small HTTPS JSON service (`services/master`) on **Cloudflare Workers** with **Durable Objects**
 (SQLite storage, Workers Free plan; [ADR 0013](./adr/0013-master-server-on-cloudflare.md)); no
 game traffic passes through it. Hostname: the account's `workers.dev` subdomain
@@ -5458,7 +5558,7 @@ Direct invite links (`?join=host:port&cert=<sha256>`) work without the master se
   the master's published keys. Servers choose **offline mode** (any key) or **online mode**
   (attested keys only). Enables friends lists, cross-device identity, recovery.
 
-### 10.5 Versioning **[built, Phase 6]**
+### 10.5 Versioning **[built]**
 - The handshake rejects incompatible `protocolVersion`s with a clear reason **[built, Phase 6]**
   naming the server's app version ("Server runs Dwell 0.1.0 (protocol 10), client runs protocol 9");
   no wire change, the `Reject` message text carries it.

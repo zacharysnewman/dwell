@@ -510,7 +510,7 @@ and 1,059 m³/s. What the review found, and where each stands:
 
 
 Water behaves differently today depending on whether it was there when the world was generated
-(ADR 0055, [`WATER_FLOW.md`](../WATER_FLOW.md) §2.2). The terrain lays a river's surface in ½ m
+(ADR 0055, [`WATER_FLOW.md`](WATER_FLOW.md) §2.2). The terrain lays a river's surface in ½ m
 terraces at the world map's levels, without asking whether each step's lip carries the river's
 discharge. Under the water engine's one opening law (ADR 0056) it usually doesn't. Seed 1's sweep
 river carries 7.7 m³/s, and its lip passes about 3 m³/s at a full row's head. So the engine treats
