@@ -710,6 +710,30 @@ and gives the water the new list; a sink drains at a rate when negative (`water.
 reach doubles and halves, out of reach and adventure refused), `a_sink_turned_down_drains_at_its_rate`,
 `a_press_doubles_or_halves_between_off_and_the_cap`, `a_panel_shows_within_reach_and_its_arrows_are_aimed_at`,
 `springPanels.test.ts`. Waiting on the owner's look (the aqueduct playground).
+Owner (2026-12-03), after the tree fixes (#1194, #1195): "I'm not sure what's up with the tree fixes, but there's some
+disconnect. The tree is still not being treated as a single unit, I'm seeing big trees loading and unloading in sections
+and I'm seeing leaves handled separately, unloading at a specific distance? I feel like we've been miscommunicating about
+how this LOD, billboard, and real tree system works. So don't just try to fix it blindly, talk to me about the overall
+design and flow from no tree rendered far far away through the flow up to a high detailed tree fully rendered up close.
+Note this, but don't work on it. Stop here."
+Next (when the owner picks it up): walk through the whole chain before any fix: nothing far away, the far trees'
+billboards (impostors: tiles, tiers, `toM`), the LOD sections' tree cells, the chunks' real trees (meshed per chunk, so a
+big tree spans chunks that stream and mesh separately), the per-tree hand-over (`tree_fade`: states, fade, leaves' reach
+`CROWN_M`, cards' range, the leaves dropped past the reach), and where each can show a tree in parts.
+**Owner should see:** a clear account of each stage and its switch distances, agreed before any change; then each tree
+drawn whole as one unit at every stage.
+Owner (2026-12-03), told only the aqueduct playground's scene has springs: "That's a problem. I thought springs were at
+the heads of rivers?" They aren't: a generated river has no spring; its flow comes from the rest layer (each column's
+water as generated, with the map's river flow carried), an implicit spring at every column (WATER_SURFACE_GRID.md; G1's
+steady fill from the map's river sources is the planned replacement). Asked how to go on.
+Asked (real head springs, G1 / a head valve over today's supply / scene springs only) → "What do we have now at river
+heads?" Answered: the world map's rain gathers downhill; a river is drawn where the gathered flow passes the threshold,
+from a headwater 1 m wide and 0.4 m deep (shared/worldgen/hydrology.json `headwaters`); nothing marks the head, and every
+column of the river is fed by the rest layer at the map's flow there, growing downstream as tributaries join.
+Owner (2026-12-03): "Yeah real head springs can you do that in a really small change? Because we only have a few tokens
+left." Answered: not safely small: real head springs (G1) replace the rest layer's per-column supply, which every river,
+lake and dam behaviour and their tests rest on. Decision recorded: build G1 (real springs at river heads, the panel on
+them) next session, design questions first.
 Client's share measured (2026-12-02, dam flood bench, new telemetry `lod.refetch.l1`–`l8`: a section told it may be out
 of date → its new content arriving): p50 30–330 ms a level, p95 0.15–2 s (levels 1–2 the slowest, ~2 s). Clients hear
 only of level-8 sections (the index level), rewritten every 2–6 s in the flood, then walk down a level at a time (a

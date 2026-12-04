@@ -87,6 +87,8 @@ threads and entry points.
 - `docs/WATER_FLOW.md` — design for Phase 52 (ADR 0053), replaced in 0.48.2 by Phase 53's grid: water flow as basins with one level joined by
   outlets (weir law, block leaks), rivers as chains of pools fed by the world map's runoff; damming,
   draining, diverting; currents on bodies and swimmers; near players, fast-forwarded elsewhere.
+- `docs/WATER_FLOWS_OVERVIEW.md` — water from rain to running rivers: the map's hydrology (rain, runoff, headwaters,
+  river geometry), the runtime grid (held, freed, the rest layer's per-column supply, sleep, springs), clients, G1's plan.
 - `docs/WATER_SURFACE_GRID.md` — design for Phase 53 (ADR 0060): water as a simulated surface grid in its own
   layer (sleeping chunks, pools, a held sea), generated water filled by it at world creation; replaces
   Phase 52's basins and pool graph when built.
