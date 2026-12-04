@@ -21,6 +21,34 @@ Data: `shared/worldgen/hydrology.json`, per world map.
 5. **Carving.** The terrain generator cuts each channel and lake and fills it with water cells (½ m cells,
    part-filled in eighths). **Nothing marks a river's head:** it is only where the drawn river begins.
 
+### Banks, valleys and levees (the terrain round the water)
+
+Data: `shared/worldgen/terrain.json` `rivers` and `lakes`, and each biome's `banks`. The terrain is shaped round
+the map's water so the water always has sides:
+
+- **The channel.** Each river follows the map's polyline, smoothed (`smooth` passes) and meandered (a warp of about
+  ±`meander` 5 m at `meanderWavelength` 96 m). A column takes its nearest river by the channel's edge; inside the
+  channel the bed lies the map's depth below the water at the centre, at least `minDepth` (1 m).
+- **The banks and valley.** Beyond the channel the ground is cut down to a valley that rises from `bank` (0.5 m) over
+  the water, as steeply as the biome's `banks.riverSlope`, out to `reach` (30 m) plus `reachPerWidth` (2) × the
+  river's width, where it meets the land.
+- **Levees.** Where the land is lower than the river's water, the banks are raised to `bank` m over it and fall away
+  `leveeFall` (0.15 m per m) to the land: a broad bank, not a ridge, so the river never stands open beside lower
+  ground. None where the river is at sea level.
+- **Joins.** A tributary reaches the other river's level `joinMargin` (3 m) plus its own half-width outside the
+  other's channel, falling to it at most `joinSlope` (0.25 m per m): a short gorge where it hangs above.
+- **Steps and chutes.** Where a river's surface steps down a row, the water falls a row from one pool to the next,
+  each bed at its own depth (no lips). Where steps come closer than a row every 2.5 m the reach is a chute: a dry bed a
+  row under its surface with a stream down its middle sized by the flow (the weir law).
+- **Lakes.** Flat at their level inside their map cells (a shore warped ±`shoreNoise` 15 m at `shoreWavelength`
+  160 m); round each the ground stands at least the biome's `banks.lake` m over the water for `levee` (40 m), falling
+  `banks.lakeSlope` m per m from 2 m out, so lake water never stands open beside lower ground either.
+- **Far away.** The LOD widens a river to at least `lodMinShare` of its cell (`lodWidth` × the cell, cells up to
+  `lodMaxCell` 128 m), so rivers still show from afar.
+
+These banks are why the grid can hold generated water still: every drawn river and lake sits in ground that holds it
+at its level, so it is at rest until an edit (a dam, a cut, a pit) frees it.
+
 ## 2. Runtime: the water grid (server)
 
 Code: `crates/dwell-sim/src/water.rs` (+ `water/host.rs`, its own thread); data: `shared/fluids/flow.json`.
