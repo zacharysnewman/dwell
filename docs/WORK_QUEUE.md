@@ -793,6 +793,19 @@ highest peaks at 10 km; the world's vertical limits raised to ~10.5 km a face (a
 Asked what happens to the orbiting moon grid and the planet (both off / keep the orbiting moon / the planet as a far
 body) → "Switch both off, and may have the planet as a broken "moon" (conceptually a planet)." Both switched off, kept
 in data and code; a broken planet in the sky as a "moon" is a possible future.
+Built (2026-12-07, 0.77.0, a new compatibility line): generator version 200 (`GENERATOR_MOON`): the home disc at the
+world's 50 km radius from `shared/worldgen/moonworld.json` (the moon's cratered rules scaled 4x across, a 2.5 km datum,
+ridges to 7 km, maria 1.5 km deep, craters to 12 km across; `minM` 500, the new `maxM` 10000): its chunks, spawn and
+distant terrain (grid_lod's sections); no world maps, so no hydrology or biomes to build. The client's `moon` type is the
+default and first in the New world form; `terrain` (the planet) opens its worlds and `?world=terrain` links but isn't
+offered. Docs: ARCHITECTURE.md's goal note (terraforming, every system from zero) and the moon world; FUTURE.md's list.
+Tests: `dwell-worldgen` `moon_world.rs` (heights in 500 m–10 km with highs over 5 km and lows under 2 km, both faces;
+version 200's chunks; spawn and distance), `dwell-sim` `moon_world.rs` (a player joins and stands on its ground).
+Left (next): the orbiting moon grid and the planet switched off in grids.json (the grid list's order is an id on the
+wire and in the moon tests: needs its own change); the URL default (`?world=` without one) still the planet for the
+bench and e2e; gravity and air as the planet's (the owner named neither).
+**Owner should see:** a new world from the menu opens on the moon, much faster than the planet did.
+
 **Owner should see:** a new world opens on the moon (both faces), its terrain up to 10 km high over a moon as big as the
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming
 goal and that every simulation system grows from zero.

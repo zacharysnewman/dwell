@@ -1,6 +1,7 @@
 {
   "$comment": "What changed in each build (docs/RELEASES.md §3): a few short lines per version, newest first, shown on the launcher's version page and in the main menu's Versions page. Every release needs its entry: a client test fails when client/package.json's version has none, and the release script refuses to publish without one. Earlier entries were drafted from the merged pull requests' titles (2026-10-28).",
   "versions": [
+    {"version": "0.77.0", "changes": ["A new compatibility line: the moon is the world. New worlds are a moon as big as the planet was, with mountains up to 10 km high over 500 m of rock and craters up to 12 km across.", "Moon worlds generate much faster: the planet's maps aren't built.", "The planet's worlds still open, but new ones can't be made; the moon is the default.", "The goal ahead: terraforming the moon, its water, air, rain and life built up from nothing."]},
     {
       "version": "0.76.86",
       "changes": [
