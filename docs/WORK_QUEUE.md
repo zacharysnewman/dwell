@@ -821,6 +821,14 @@ Checked (2026-12-08): the moon's spawn is on its generated ground for 5 seeds (f
 cell, VoxelWorld from `generator_for(200)`), and in the browser the player stood and walked downhill. The "inside the
 ground" look is likely the drawing (#257): coarse distant sections standing over the real surface near the player.
 Asked the owner whether to still add a drop from above as a safeguard.
+Owner (2026-12-08): "We should have tests that prove you're not inside the ground when you spawn, fast failure. Like it
+should be a simple chunk test, if all blocks are solid."
+**Owner should see:** a test that generates only the spawn's chunk and fails at once if the player's body is in solid blocks.
+Built (2026-12-08): `dwell-worldgen` `tests/spawn_clear.rs` (0.05 s): for the moon (5 seeds, and the 2x size), the
+flat world and the sandbox it generates only the chunks at the spawn and fails if the spawn's chunk is all solid, a cell
+of the 2 m body is solid, or nothing solid is within a metre under the feet. Checked red: the moon's spawn sunk 3 m
+fails with "the body's cell [0, 18994, 0] is dwell:moon_dust (inside the ground)". The planet is left out (its spawn
+needs the world map, minutes in a debug build).
 
 **Owner should see:** a new world opens on the moon (both faces), its terrain up to 10 km high over a moon as big as the
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming
