@@ -829,6 +829,9 @@ flat world and the sandbox it generates only the chunks at the spawn and fails i
 of the 2 m body is solid, or nothing solid is within a metre under the feet. Checked red: the moon's spawn sunk 3 m
 fails with "the body's cell [0, 18994, 0] is dwell:moon_dust (inside the ground)". The planet is left out (its spawn
 needs the world map, minutes in a debug build).
+Owner (2026-12-08): "Yes just 257 no drop." (No drop from above; fix #257.) "When changing the max height, did the
+generation change in terms of noise? It doesn't look like there's moon-like craters, etc? Is that because we expanded
+outward instead of inward (below sea level) too?"
 
 **Owner should see:** a new world opens on the moon (both faces), its terrain up to 10 km high over a moon as big as the
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming

@@ -75,3 +75,18 @@ fn the_moon_world_spawns_on_its_ground_and_draws_its_distance() {
     let b = bounds(c.level, c.i, c.k);
     assert!(b.any_inside, "the section is on the disc");
 }
+
+dwell_world::both_faces!(
+    /// The world's air test (what the server and clients skip generating) holds the moon's ground:
+    /// the chunk at a column's top is not air, one 200 m over it is (BUGS.md #257: the flat world's
+    /// test called every chunk over the flat ground air, so the moon's hills were never generated).
+    fn the_moon_worlds_air_test_holds_its_ground(f: FaceFrame) {
+        let m = CrateredTerrain::moon_world(7, RADIUS_M);
+        let air = dwell_worldgen::air_test_for(GENERATOR_MOON, 7);
+        let (x, z) = (100, 100);
+        let top = m.top_row(f.face, x, z).expect("on the disc") as i32;
+        let at = |row: i32| dwell_world::chunk_of(x as i32, f.row(row), z as i32);
+        assert!(!air(at(top)), "the top's chunk {:?} (row {top})", at(top));
+        assert!(air(at(top + 400)), "200 m over the top");
+    }
+);

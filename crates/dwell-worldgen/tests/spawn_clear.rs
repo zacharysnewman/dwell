@@ -52,8 +52,21 @@ fn assert_spawn_clear(version: u32, seed: u64, size: WorldSize) {
     }
     // Standing on something: a solid cell within a metre under the feet.
     let floor = (1..=(1.0 / dwell_world::CELL_H) as i32 + 1)
-        .any(|d| solid(cell(&g, &mut cache, [x, feet - d, z])));
-    assert!(floor, "{ctx}: nothing solid under the feet");
+        .find(|&d| solid(cell(&g, &mut cache, [x, feet - d, z])));
+    let Some(d) = floor else {
+        panic!("{ctx}: nothing solid under the feet");
+    };
+    // The world's air test (what the server and clients skip generating) must not call the chunks
+    // round the feet empty: one that does is never generated, so the player falls through it and
+    // only the distant terrain is drawn (BUGS.md #257).
+    let air = dwell_worldgen::air_test_for_sized(version, seed, size);
+    for y in [feet - d, feet] {
+        let c = dwell_world::chunk_of(x, y, z);
+        assert!(
+            !air(c) || !cache[&c].voxels().iter().any(|&v| solid(v)),
+            "{ctx}: the air test calls chunk {c:?} (row {y}) all air, but it holds the ground"
+        );
+    }
 }
 
 const SEEDS: [u64; 5] = [0, 1, 7, 42, 0xdead_beef];
