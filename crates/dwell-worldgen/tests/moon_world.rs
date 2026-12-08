@@ -57,3 +57,21 @@ fn generator_version_200_builds_the_moon_worlds_chunks() {
         GENERATOR_MOON
     );
 }
+
+// face-a-only: the spawn is face A's.
+#[test]
+fn the_moon_world_spawns_on_its_ground_and_draws_its_distance() {
+    let at = dwell_worldgen::spawn_point_for(GENERATOR_MOON, 7);
+    let m = CrateredTerrain::moon_world(7, RADIUS_M);
+    let ground = m.height(Face::A, at[0], at[2]);
+    assert!(
+        at[1] >= 500.0 && (at[1] - ground).abs() < 2.0,
+        "{at:?} over {ground}"
+    );
+    // the distant terrain: a coarse section round the spawn holds the moon's ground
+    let bounds = dwell_worldgen::lod_bounds_for(GENERATOR_MOON, 7);
+    let chunk = dwell_world::chunk_of_pos(at);
+    let c = dwell_world::lod::ancestor(dwell_world::lod::lod_of_chunk(chunk), 5);
+    let b = bounds(c.level, c.i, c.k);
+    assert!(b.any_inside, "the section is on the disc");
+}

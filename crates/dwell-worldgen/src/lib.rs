@@ -319,6 +319,11 @@ pub fn spawn_point_for_sized(version: u32, world_seed: u64, size: WorldSize) -> 
     if let Some(terrain) = BifacialTerrain::for_generator_sized(version, world_seed, size) {
         return terrain.spawn_point();
     }
+    // The moon world: its spawn on face A's ground (the cratered rules' own search).
+    if version == dwell_world::GENERATOR_MOON {
+        return grids::CrateredTerrain::moon_world(world_seed, size.world_radius_m() as f64)
+            .spawn_point(dwell_world::Face::A);
+    }
     // The flat world's (or the sandbox's) surface: the top of its top layer (row FLAT_TOP_Y − 1),
     // as its shape gives it, so the spawn is on the ground, not inside it.
     let mut flat = dwell_world::VoxelWorld::new(
@@ -365,6 +370,17 @@ pub fn lod_generator_for_sized(version: u32, world_seed: u64, size: WorldSize) -
         let layers = sandbox_layers();
         return Arc::new(move |c, cells| lod::generate_flat_lod_of(&layers, c, cells));
     }
+    // The moon world's distant terrain: the grids' LOD over its cratered columns (grid_lod.rs).
+    if version == dwell_world::GENERATOR_MOON {
+        let moon = Arc::new(grids::CrateredTerrain::moon_world(
+            world_seed,
+            size.world_radius_m() as f64,
+        ));
+        let world = dwell_world::WorldBounds::of(size);
+        return Arc::new(move |c, cells| {
+            grid_lod::generate_grid_lod(&*moon, &world, c, cells, None, None)
+        });
+    }
     Arc::new(lod::generate_flat_lod)
 }
 
@@ -377,6 +393,13 @@ pub fn lod_bounds_for_sized(version: u32, world_seed: u64, size: WorldSize) -> L
     if let Some(terrain) = BifacialTerrain::for_generator_sized(version, world_seed, size) {
         let terrain = Arc::new(terrain);
         return Arc::new(move |level, i, k| terrain.lod_bounds_at(level, i, k));
+    }
+    if version == dwell_world::GENERATOR_MOON {
+        let moon = Arc::new(grids::CrateredTerrain::moon_world(
+            world_seed,
+            size.world_radius_m() as f64,
+        ));
+        return Arc::new(move |level, i, k| grid_lod::grid_lod_bounds(&*moon, level, i, k));
     }
     Arc::new(lod::flat_lod_bounds)
 }
