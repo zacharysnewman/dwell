@@ -808,6 +808,8 @@ bench and e2e; gravity and air as the planet's (the owner named neither).
 Owner (2026-12-07): "Then tell me your plan to make these changes. The broken moon is future concept if that wasn't
 clear. Wait to run any smoke tests until the end of the functional list, we're running a local AI test on this device
 right now which is pretty ram heavy." (The suites started were stopped; the broken moon is in FUTURE.md only.)
+Owner (2026-12-07, after the plan): "Go ahead and do smoke tests." (Run on the branch as built: the suites, then a
+browser check of a new moon world; steps 1–3 of the plan wait for the owner's go.)
 
 **Owner should see:** a new world opens on the moon (both faces), its terrain up to 10 km high over a moon as big as the
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming
