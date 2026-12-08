@@ -994,9 +994,9 @@ pub struct Game<S: Scene> {
     world_seed: u64,
     /// The light worker's sky test key (`light_world_key`), once the world is known.
     light_world_key: Option<Vec<u8>>,
-    /// Whether the world's home disc has air (`dwell_worldgen::home_has_air`, set by `set_world`):
-    /// the moon world's none, its sky space with the stars and no clouds (`grid_view::day_on_home`).
-    home_air: bool,
+    /// The world's generator version (`set_world`): what its home has (`grid_view::day_on_home`: the
+    /// moon world's no air, its sky space with the stars and no clouds, and no orbiting moon).
+    world_version: u32,
     /// The grids whose coarse surface mesh the scene holds (`grid_bodies.rs`, MOON_WORLD.md §5
     /// M-5), built the first time each is drawn.
     grid_meshes: std::collections::HashSet<u8>,
@@ -1593,7 +1593,7 @@ impl<S: Scene> Game<S> {
             remote_contacts: Default::default(),
             world_seed: 0,
             light_world_key: None,
-            home_air: true,
+            world_version: dwell_world::GENERATOR_TERRAIN,
             grid_meshes: Default::default(),
             grid_lod: None,
             grid_lod_epoch: 0,
@@ -4432,7 +4432,13 @@ impl<S: Scene> Game<S> {
         size: dwell_protocol::world_size::WorldSize,
     ) {
         self.portals = dwell_worldgen::portal_axes_for_sized(generator_version, world_seed, size);
-        self.home_air = dwell_worldgen::home_has_air(generator_version);
+        if self.world_version != generator_version {
+            self.world_version = generator_version;
+            // The grids this world has (the moon world's no orbiting moon).
+            if self.travel.is_some() {
+                self.install_travel();
+            }
+        }
         // And their shafts for the controller's exit push (BIFACIAL_WORLD.md §12.3), the same the
         // server's world holds, so the prediction pushes as the server does.
         self.streamer.store_mut().portals =
@@ -4501,6 +4507,7 @@ impl<S: Scene> Game<S> {
                 self.world_bounds.radius() as f64,
                 dwell_look::celestial::Celestial::new(self.world_day, None),
             )
+            .for_world(self.world_version)
             .open_to(|c| {
                 self.grid_capabilities
                     .as_ref()
@@ -6674,7 +6681,7 @@ impl<S: Scene> Game<S> {
         self.pool.borrow_mut().day = growth_day;
         // A home without air (the moon world): space at the ground, the stars, no clouds.
         if self.grid_drawn == 0 {
-            self.day = crate::grid_view::day_on_home(&self.day, self.home_air);
+            self.day = crate::grid_view::day_on_home(&self.day, self.world_version);
         }
         // On another grid the view is in its frame: the sky's directions turned into it, its own
         // far disc not drawn (MOON_WORLD.md §7.3).
@@ -6690,8 +6697,12 @@ impl<S: Scene> Game<S> {
             {
                 let centre = dwell_sim::travel::GRID_CENTRE;
                 let home_r = self.world_bounds.radius() as f64;
+                let version = self.world_version;
                 let body = |name: &str| {
-                    let def = all.iter().find(|d| d.name == name)?;
+                    let def = all
+                        .iter()
+                        .find(|d| d.name == name)
+                        .filter(|d| dwell_worldgen::world_has_grid(version, &d.name))?;
                     let f = dwell_sim::travel::grid_frame_at(&m.celestial, def, world_s);
                     Some((f.to_world(centre), def.radius_m.unwrap_or(home_r)))
                 };

@@ -1694,6 +1694,7 @@ impl Server {
         server.share_grass_with_ecology();
         // The other grids (the moon), their edited chunks from the world file.
         server.grids = grids::Grids::new(
+            server.config.generator_version,
             server.config.world_seed,
             dwell_world::WorldBounds::of(server.config.world_size).radius() as f64,
             dwell_look::celestial::Celestial::for_world(&server.settings),

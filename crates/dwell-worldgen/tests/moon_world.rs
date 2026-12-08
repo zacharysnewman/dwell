@@ -195,5 +195,26 @@ fn a_bad_complex_crater_entry_fails_naming_it() {
     assert!(e.contains("terraces"), "{e}");
     let e = bad("\"widthShare\": 0.18", "\"widthShare\": 0.9");
     assert!(e.contains("widthShare"), "{e}");
+    let e = bad(
+        "\"withoutGrids\": [\"dwell:moon\"]",
+        "\"withoutGrids\": [\"dwell:mars\"]",
+    );
+    assert!(e.contains("dwell:mars"), "{e}");
+    let e = bad(
+        "\"withoutGrids\": [\"dwell:moon\"]",
+        "\"withoutGrids\": [\"dwell:home\"]",
+    );
+    assert!(e.contains("home"), "{e}");
     assert!(dwell_worldgen::grids::parse_moon_world(text).is_ok());
+}
+
+// face-a-only: which grids a world has, no face.
+#[test]
+fn the_moon_world_goes_without_the_orbiting_moon() {
+    use dwell_worldgen::world_has_grid;
+    assert!(!world_has_grid(GENERATOR_MOON, "dwell:moon"));
+    assert!(world_has_grid(GENERATOR_MOON, "dwell:sun"));
+    for v in [dwell_world::GENERATOR_TERRAIN, dwell_world::GENERATOR_FLAT] {
+        assert!(world_has_grid(v, "dwell:moon") && world_has_grid(v, "dwell:sun"));
+    }
 }

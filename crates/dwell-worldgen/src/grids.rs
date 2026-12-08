@@ -774,6 +774,10 @@ pub struct MoonWorld {
     /// space at the ground, the stars by day, no clouds (owner, 2026-12-08: "The sky and clouds
     /// should be disabled for now ... It should look like the moon did before with stars").
     pub atmosphere: bool,
+    /// The grids of `grids.json` this world goes without (`withoutGrids`, names; none when not
+    /// given): not built, not travelled to, not drawn in its sky (owner, 2026-12-08: the orbiting
+    /// moon off, "we'll be adding back an alternative version of this that looks more planet like").
+    pub without_grids: Vec<String>,
 }
 
 pub const MOON_WORLD_JSON: &str = include_str!("../../../shared/worldgen/moonworld.json");
@@ -796,10 +800,33 @@ pub fn parse_moon_world(text: &str) -> Result<MoonWorld, String> {
             .as_bool()
             .ok_or_else(|| format!("{at}: `atmosphere` must be true or false"))?,
     };
+    let without_grids = match v.get("withoutGrids") {
+        None => Vec::new(),
+        Some(list) => {
+            let bad = || format!("{at}: `withoutGrids` must be a list of grids.json grid names");
+            let mut out = Vec::new();
+            for n in list.as_array().ok_or_else(bad)? {
+                let n = n.as_str().ok_or_else(bad)?;
+                match grids().iter().position(|g| g.name == n) {
+                    Some(0) => {
+                        return Err(format!(
+                            "{at}: `withoutGrids` can't name the home grid `{n}`"
+                        ));
+                    }
+                    Some(_) => out.push(n.to_owned()),
+                    None => {
+                        return Err(format!("{at}: `withoutGrids`: no grid `{n}` in grids.json"));
+                    }
+                }
+            }
+            out
+        }
+    };
     Ok(MoonWorld {
         seed_salt,
         rules: Arc::new(crater_rules(g, &format!("{at} generator"))?),
         atmosphere,
+        without_grids,
     })
 }
 

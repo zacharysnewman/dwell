@@ -316,6 +316,14 @@ pub fn home_has_air(version: u32) -> bool {
     version != dwell_world::GENERATOR_MOON || grids::moon_world().atmosphere
 }
 
+/// Whether a world of generator `version` has the `grids.json` grid `name` (built by the server,
+/// travelled to, drawn in its sky): the moon world goes without those its data names
+/// (`moonworld.json` `withoutGrids`: the orbiting moon), every other world has them all.
+pub fn world_has_grid(version: u32, name: &str) -> bool {
+    version != dwell_world::GENERATOR_MOON
+        || !grids::moon_world().without_grids.iter().any(|n| n == name)
+}
+
 /// Feet position players spawn at: near the origin, on open level ground.
 pub fn spawn_point_for(version: u32, world_seed: u64) -> [f64; 3] {
     spawn_point_for_sized(version, world_seed, WorldSize::DEFAULT)

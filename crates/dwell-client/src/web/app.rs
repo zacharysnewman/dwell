@@ -4411,7 +4411,12 @@ impl Inner {
             .set_world_radius(world_size.world_radius_m() as f64);
         // The moon in the sky from its real terrain (MOON_WORLD.md §5, M-2): its face A baked once
         // at the join (~0.1 s natively at 256²), every world its own moon.
-        if let Some(bake) = crate::render::moon::bake_for(world_seed) {
+        // A world without the orbiting moon (the moon world) bakes none: its sky draws no moon.
+        if let Some(bake) =
+            dwell_worldgen::world_has_grid(generator_version, crate::render::moon::MOON_GRID)
+                .then(|| crate::render::moon::bake_for(world_seed))
+                .flatten()
+        {
             self.renderer.borrow_mut().set_moon(&bake);
         }
         // The sun's disc from the sun world's face A (docs/proposals/SUN_WORLD.md S-3; ~60 ms natively).

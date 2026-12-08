@@ -801,8 +801,7 @@ default and first in the New world form; `terrain` (the planet) opens its worlds
 offered. Docs: ARCHITECTURE.md's goal note (terraforming, every system from zero) and the moon world; FUTURE.md's list.
 Tests: `dwell-worldgen` `moon_world.rs` (heights in 500 m–10 km with highs over 5 km and lows under 2 km, both faces;
 version 200's chunks; spawn and distance), `dwell-sim` `moon_world.rs` (a player joins and stands on its ground).
-Left (next): the orbiting moon grid and the planet switched off in grids.json (the grid list's order is an id on the
-wire and in the moon tests: needs its own change); the URL default (`?world=` without one) still the planet for the
+Left (next): the orbiting moon switched off (done 2026-12-08 per world, below); the URL default (`?world=` without one) still the planet for the
 bench and e2e; gravity and air as the planet's (the owner named neither).
 **Owner should see:** a new world from the menu opens on the moon, much faster than the planet did.
 Owner (2026-12-07): "Then tell me your plan to make these changes. The broken moon is future concept if that wasn't
@@ -882,6 +881,18 @@ client applies the orbiting moon's airless sky on the home disc when its home ha
 space at the ground at every hour, the stars out, no haze, no clouds). Red → green: `grid_view`'s
 `the_moon_worlds_sky_is_space_with_stars_and_no_clouds` (both faces; the planet's sky unchanged). Seen in the browser at
 midday: a black sky full of stars, no clouds.
+Owner (2026-12-08), on the plan's two steps left (the orbiting moon off, plain links open the moon): "Yes, continue
+with 1 (understanding that we'll be adding back an alternative version of this that looks more planet like and 2."
+**Owner should see:** on the moon world no moon in the sky (and no flying to one); the planet world (`?world=terrain`)
+keeps it; a more planet-like body comes back later in its place. And a plain link (no `?world=`) opens the moon.
+Built, step 1 (2026-12-08): per world, not global (the planet world keeps its moon, and the moon travel tests with it):
+`moonworld.json` `withoutGrids: ["dwell:moon"]` (`MoonWorld::without_grids`, validated against grids.json, never the
+home grid; `dwell_worldgen::world_has_grid`). The server builds no slot for it (`Grids::new` takes the generator
+version), the client's travel map leaves it out (`TravelMap::for_world`), the sky draws no moon disc
+(`grid_view::day_on_home`), the sun's light rig counts no moonlight from it, and the client bakes no moon. Red → green:
+`grid_view`'s `the_moon_worlds_sky_has_no_orbiting_moon` (both faces); with `dwell-sim` `moon_world.rs`
+`the_moon_world_has_no_orbiting_moon_and_the_planet_keeps_it` (server's grids = client's travel map) and
+`dwell-worldgen` `moon_world.rs` (`withoutGrids` validation, `world_has_grid`).
 
 **Owner should see:** a new world opens on the moon (both faces), its terrain up to 10 km high over a moon as big as the
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming
