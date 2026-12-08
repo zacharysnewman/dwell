@@ -19,7 +19,7 @@ fn cell(g: &ChunkGenerator, cache: &mut HashMap<ChunkCoord, Chunk>, [x, y, z]: [
         g(c, &mut ch);
         ch
     });
-    let s = CHUNK_SIZE as i32;
+    let s = CHUNK_SIZE;
     chunk.get(x.rem_euclid(s), y.rem_euclid(s), z.rem_euclid(s))
 }
 
