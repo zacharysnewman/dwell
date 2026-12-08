@@ -280,6 +280,29 @@ pub struct CraterField {
     pub max_rim_m: f64,
     pub floor_fraction: f64,
     pub classes: Vec<CraterClass>,
+    /// Large craters' own shape (`craters.complex`, optional): none, every crater a simple bowl.
+    pub complex: Option<ComplexCraters>,
+}
+
+/// The shape of craters from `from_m` radius up (the real moon's complex craters, over ~8–10 km
+/// across the radius: shallower for their width, a wide flat floor, terraced walls and a central
+/// peak; docs/WORK_QUEUE.md "The moon as the world", 2026-12-08).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ComplexCraters {
+    /// The radius (m) from which a crater is complex.
+    pub from_m: f64,
+    /// Floor depth over the radius (at most `max_depth_m`), and rim height over it (at most
+    /// `max_rim_m`), in place of the simple bowls' ratios.
+    pub depth_ratio: f64,
+    pub rim_ratio: f64,
+    /// The flat floor's share of the radius.
+    pub floor_fraction: f64,
+    /// Steps down the wall (0: a smooth wall).
+    pub terraces: u32,
+    /// The central peak's height over the floor as a share of the depth, and its foot's radius as
+    /// a share of the crater's.
+    pub peak_height: f64,
+    pub peak_width: f64,
 }
 
 /// The `cratered` generator's rules.
@@ -476,10 +499,43 @@ fn crater_rules(g: &Value, at: &str) -> Result<CraterRules, String> {
                 f
             },
             classes,
+            complex: complex_craters(c, at)?,
         },
         ramps: ramp_rule(g, at)?,
         bake_size: bake,
     })
+}
+
+/// `craters.complex` (optional): large craters' shape; a bad entry fails naming it.
+fn complex_craters(c: &Value, at: &str) -> Result<Option<ComplexCraters>, String> {
+    if c.get("complex").is_none() {
+        return Ok(None);
+    }
+    let at = format!("{at} craters.complex");
+    let x = ComplexCraters {
+        from_m: positive(c, "complex.fromM", &at)?,
+        depth_ratio: positive(c, "complex.depthRatio", &at)?,
+        rim_ratio: positive(c, "complex.rimRatio", &at)?,
+        floor_fraction: share(c, "complex.floorFraction", &at)?,
+        terraces: {
+            let t = num(c, "complex.terraces", &at)?;
+            if !(0.0..=12.0).contains(&t) || t.fract() != 0.0 {
+                return Err(format!("{at}: `terraces` must be a whole number in 0..=12"));
+            }
+            t as u32
+        },
+        peak_height: share(c, "complex.peak.heightShare", &at)?,
+        peak_width: share(c, "complex.peak.widthShare", &at)?,
+    };
+    if x.floor_fraction >= 1.0 {
+        return Err(format!("{at}: `floorFraction` must be < 1"));
+    }
+    if x.peak_width >= x.floor_fraction {
+        return Err(format!(
+            "{at}: `peak.widthShare` must stay inside the floor (< `floorFraction`)"
+        ));
+    }
+    Ok(Some(x))
 }
 
 /// A generator's `bake.size`: the far-LOD map's texels a side per face.
@@ -880,6 +936,8 @@ pub struct Crater {
     pub rim: f64,
     /// Its index in `craters.classes`.
     pub class: usize,
+    /// Complex (`craters.complex`, radius at least its `fromM`): a wide floor, terraces, a peak.
+    pub complex: bool,
 }
 
 impl Crater {
@@ -891,6 +949,25 @@ impl Crater {
             return 0.0;
         }
         if x < 1.0 {
+            if let (true, Some(k)) = (self.complex, &field.complex) {
+                let f = k.floor_fraction;
+                let mut t = ((x - f) / (1.0 - f)).max(0.0);
+                if k.terraces > 0 {
+                    // Each step a flat bench, then a riser over its last 40 %.
+                    let n = f64::from(k.terraces);
+                    let s = t * n;
+                    let step = s.floor().min(n - 1.0);
+                    let fr = ((s - step - 0.6) / 0.4).clamp(0.0, 1.0);
+                    t = (step + fr * fr * (3.0 - 2.0 * fr)) / n;
+                }
+                let peak = if x < k.peak_width {
+                    let u = x / k.peak_width;
+                    k.peak_height * self.depth * 0.5 * (1.0 + (std::f64::consts::PI * u).cos())
+                } else {
+                    0.0
+                };
+                return -self.depth + (self.depth + self.rim) * t * t + peak;
+            }
             let f = field.floor_fraction;
             let t = ((x - f) / (1.0 - f)).max(0.0);
             return -self.depth + (self.depth + self.rim) * t * t;
@@ -1220,13 +1297,18 @@ impl CrateredTerrain {
                     if radius < min_radius {
                         continue;
                     }
+                    let complex = f.complex.as_ref().filter(|x| radius >= x.from_m);
+                    let (dr, rr) = complex.map_or((f.depth_ratio, f.rim_ratio), |x| {
+                        (x.depth_ratio, x.rim_ratio)
+                    });
                     let c = Crater {
                         x: (f64::from(gx) + j(0x11)) * cell,
                         z: (f64::from(gz) + j(0x22)) * cell,
                         radius,
-                        depth: (radius * f.depth_ratio).min(f.max_depth_m),
-                        rim: (radius * f.rim_ratio).min(f.max_rim_m),
+                        depth: (radius * dr).min(f.max_depth_m),
+                        rim: (radius * rr).min(f.max_rim_m),
                         class: k,
+                        complex: complex.is_some(),
                     };
                     if (c.x - x).hypot(c.z - z) > radius * f.reach + within {
                         continue;

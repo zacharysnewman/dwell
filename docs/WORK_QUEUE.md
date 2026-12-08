@@ -845,6 +845,18 @@ whole globe; simple craters (under ~15–20 km) about 0.2 deep for their width, 
 flat floors, terraced walls and central peaks; no 7 km ridges every 10 km. A 100 km disc is the size of one big crater
 (Tycho 85 km across, ~4.8 km deep; Copernicus 93 km, ~3.8 km): a real 100 km region rarely spans 10 km of relief.
 Asked the owner: a real patch as the disc's base, or the procedural rules retuned to the real moon's numbers.
+Owner (2026-12-08): "Retune to real numbers (Recommended)": keep the generator random per seed, retuned to the real
+moon: crater bowls 0.2 deep for their width, big craters shallow with flat floors, terraced walls and central peaks,
+ridges cut to a few hundred metres; one or two giant craters a disc can lift rims and peaks high.
+**Owner should see:** a new moon world reads as the moon: cratered plains, bowls of every size, one or two giant
+craters with flat floors, terraced walls and a central peak; no mountain ranges; the spawn doesn't slide.
+Built (2026-12-08): `craters.complex` (optional, `grids.rs`): craters from `fromM` radius get their own depth and rim
+ratios, a flat floor, terraced walls and a central peak; the orbiting moon's data has none (unchanged). moonworld.json
+retuned: 3 km datum, highland swells 500 m (were 7 km ridges), plains 80 m, maria 800 m lower; bowls 0.2 deep for their
+width; complex from 8 km radius (0.06 for the width, floor half the radius, 4 terraces, a peak 0.4 of the depth); one or
+two giant craters (12–30 km radius) a disc; counts falling as the square of the size. Highs now about 4.5–6 km, not 10
+(asked the owner). Tests (`moon_world.rs`, red on the old data): the complex shape, giant craters over 8 seeds, steep
+ground (over 35°) under a tenth of the disc, a bad entry naming its field.
 
 **Owner should see:** a new world opens on the moon (both faces), its terrain up to 10 km high over a moon as big as the
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming

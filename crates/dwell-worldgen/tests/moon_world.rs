@@ -24,7 +24,9 @@ dwell_world::both_faces!(
         }
         let r = &moon_world().rules;
         assert!(lo >= r.min_m && hi <= r.max_m, "{lo}..{hi}");
-        assert!(hi > 5000.0, "high peaks: {hi}");
+        // Tuned to the real moon (owner, 2026-12-08: "Retune to real numbers"): highlands and
+        // rims a km and more over the 3 km datum, crater floors and maria well under it.
+        assert!(hi > 4000.0, "high ground: {hi}");
         assert!(lo < 2000.0, "low basins: {lo}");
         assert_eq!((r.min_m, r.max_m), (500.0, 10_000.0));
     }
@@ -90,3 +92,104 @@ dwell_world::both_faces!(
         assert!(air(at(top + 400)), "200 m over the top");
     }
 );
+
+// face-a-only: the crater profile is face-local, the same on both faces.
+#[test]
+fn a_complex_crater_has_a_flat_floor_terraced_walls_and_a_central_peak() {
+    use dwell_worldgen::grids::Crater;
+    let f = &moon_world().rules.craters;
+    let k = f
+        .complex
+        .as_ref()
+        .expect("the moon world's complex craters");
+    let radius = 20_000.0;
+    let c = Crater {
+        x: 0.0,
+        z: 0.0,
+        radius,
+        depth: (radius * k.depth_ratio).min(f.max_depth_m),
+        rim: (radius * k.rim_ratio).min(f.max_rim_m),
+        class: 0,
+        complex: true,
+    };
+    let h = |share: f64| c.profile(share * radius, f);
+    // Shallow for its width, as the real moon's large craters (depth about 0.06 of the width).
+    assert!(c.depth / (2.0 * radius) < 0.1, "depth {}", c.depth);
+    // The central peak stands over the floor, and the floor round it is flat.
+    let floor = h(k.floor_fraction * 0.9);
+    assert!(
+        h(0.0) > floor + 0.3 * c.depth,
+        "peak {} over floor {floor}",
+        h(0.0)
+    );
+    assert!((h(k.peak_width * 1.2) - floor).abs() < 1.0, "flat floor");
+    // The wall climbs in terraces: some stretches of it nearly level, others steep.
+    let wall: Vec<f64> = (0..=200)
+        .map(|i| h(k.floor_fraction + (1.0 - k.floor_fraction) * f64::from(i) / 200.0))
+        .collect();
+    let steps: Vec<f64> = wall.windows(2).map(|w| w[1] - w[0]).collect();
+    let flat = steps.iter().filter(|d| d.abs() < 1.0).count();
+    assert!(steps.iter().all(|d| *d >= -1e-6), "the wall climbs");
+    assert!(flat > 40, "benches on the wall: {flat} level steps of 200");
+    // And a simple bowl is about 0.2 as deep as it is wide.
+    let d = 500.0 * f.depth_ratio;
+    assert!(
+        (d / 1000.0 - 0.2).abs() < 0.01,
+        "a bowl's depth {d} for 1 km across"
+    );
+}
+
+dwell_world::both_faces!(
+    /// One or two giant craters a disc (the real moon's: a 100 km region holds one or two large
+    /// complex craters), and no mountain ranges: over the disc steep ground (over 35°, a crater
+    /// wall's or a peak's) stays a small share.
+    fn the_moon_world_has_giant_craters_and_no_mountain_ranges(f: FaceFrame) {
+        let mut giants = 0;
+        for seed in 0..8u64 {
+            let m = CrateredTerrain::moon_world(seed, RADIUS_M);
+            giants += m
+                .craters_near(f.face, 0.0, 0.0, RADIUS_M, 12_000.0)
+                .iter()
+                .filter(|c| c.complex && c.x.hypot(c.z) < RADIUS_M - c.radius * 0.5)
+                .count();
+        }
+        assert!(
+            (4..=24).contains(&giants),
+            "giant craters over 8 discs: {giants}"
+        );
+        let m = CrateredTerrain::moon_world(7, RADIUS_M);
+        let (mut steep, mut n) = (0, 0);
+        for k in 0..40 {
+            for j in 0..40 {
+                let (x, z) = (-40_000.0 + k as f64 * 2000.0, -40_000.0 + j as f64 * 2000.0);
+                if x.hypot(z) > RADIUS_M - 1000.0 {
+                    continue;
+                }
+                let dh = (m.height(f.face, x + 10.0, z) - m.height(f.face, x, z)).abs();
+                n += 1;
+                if dh > 10.0 * 35f64.to_radians().tan() {
+                    steep += 1;
+                }
+            }
+        }
+        assert!(steep * 10 < n, "steep ground: {steep} of {n} samples");
+    }
+);
+
+// face-a-only: data validation, no face.
+#[test]
+fn a_bad_complex_crater_entry_fails_naming_it() {
+    let text = include_str!("../../../shared/worldgen/moonworld.json");
+    let bad = |from: &str, to: &str| {
+        assert!(text.contains(from), "{from}");
+        match dwell_worldgen::grids::parse_moon_world(&text.replacen(from, to, 1)) {
+            Ok(_) => panic!("{to} accepted"),
+            Err(e) => e,
+        }
+    };
+    let e = bad("\"terraces\": 4", "\"terraces\": 2.5");
+    assert!(e.contains("terraces"), "{e}");
+    let e = bad("\"widthShare\": 0.18", "\"widthShare\": 0.9");
+    assert!(e.contains("widthShare"), "{e}");
+    assert!(dwell_worldgen::grids::parse_moon_world(text).is_ok());
+}
