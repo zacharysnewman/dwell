@@ -19,6 +19,12 @@
 > to start. Runtime flows are drawn in [`FLOWS.md`](./FLOWS.md), time budgets are in [`BUDGETS.md`](./BUDGETS.md),
 > the data files in [`DATA_FILES.md`](./DATA_FILES.md), terms in [`GLOSSARY.md`](./GLOSSARY.md), risks and
 > tech debt in [`RISKS.md`](./RISKS.md), and every folder in [`PROJECT_MAP.jsonl`](../PROJECT_MAP.jsonl).
+>
+> **The game's goal: terraforming the moon** (owner, 2026-12-07). The world is a moon to be made livable, and every
+> simulation system is progressive from zero: water, gravity, rain, erosion, plant growth and the rest start absent or
+> at nothing and are built up by play, rather than generated finished. New systems are designed to start from zero
+> and grow; the existing generated-world systems (rivers, forests, the planet) remain in code, switched off where the
+> moon world doesn't use them. See docs/WORK_QUEUE.md "The moon as the world" and docs/FUTURE.md.
 
 ---
 

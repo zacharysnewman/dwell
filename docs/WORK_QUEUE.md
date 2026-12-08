@@ -790,6 +790,9 @@ size; the orbiting moon grid and the earth stay in code, switched off.
 Asked how the heights map (base 500 m, peaks to 10 km / 10 km of relief over a datum / scale within today's limit
 first) → "Base 500 m, peaks to 10 km": each face solid from the midplane to 500 m, the lowest basins just above, the
 highest peaks at 10 km; the world's vertical limits raised to ~10.5 km a face (a new compatibility line).
+Asked what happens to the orbiting moon grid and the planet (both off / keep the orbiting moon / the planet as a far
+body) → "Switch both off, and may have the planet as a broken "moon" (conceptually a planet)." Both switched off, kept
+in data and code; a broken planet in the sky as a "moon" is a possible future.
 **Owner should see:** a new world opens on the moon (both faces), its terrain up to 10 km high over a moon as big as the
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming
 goal and that every simulation system grows from zero.
