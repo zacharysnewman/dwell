@@ -832,6 +832,11 @@ needs the world map, minutes in a debug build).
 Owner (2026-12-08): "Yes just 257 no drop." (No drop from above; fix #257.) "When changing the max height, did the
 generation change in terms of noise? It doesn't look like there's moon-like craters, etc? Is that because we expanded
 outward instead of inward (below sea level) too?"
+#257 fixed (2026-12-08, see BUGS.md): the moon's own air test; the ground near the player draws as real chunks. Seen
+after: the spawn (seed 7) is on a narrow 9.5 km peak and the player slides ~1 km down a steep ridge before stopping.
+On the craters: the moon world scaled the orbiting moon's noise far more than its craters (ridges 12 m → 7 km, plains
+5 → 300 m, maria 14 → 1500 m, but the crater size classes unchanged, depth caps 40 → 2000 m): craters of tens to
+hundreds of metres are lost on 7 km ridges. Asked the owner how to rebalance.
 
 **Owner should see:** a new world opens on the moon (both faces), its terrain up to 10 km high over a moon as big as the
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming
