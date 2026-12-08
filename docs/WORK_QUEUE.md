@@ -768,7 +768,6 @@ map (side and stacked near 0, falls' joins counted); then both in game to compar
 
 "We'll just document the conceptual changes and make the functional changes:
 Functional
-- Not bifacial anymore
 - Higher highs and lows on the moon, still keeping 500m of underlayment per side.
 - Make the moon the default world.
 - Don't delete the generation logic, but disable the earth planet, which should dramatically reduce generation time
@@ -777,7 +776,15 @@ Functional
 Conceptual
 - The new main goal is that we are terraforming the moon.
 - All of our simulation systems will end up being progressive from 0, water, gravity, rain, erosion, plant growth, etc."
-**Owner should see:** a new world opens on the moon (one face), its terrain up to 10 km high over a moon as big as the
+Correction (owner, 2026-12-07): "move "not bifacial" to possible future with these: Future
+- Not bifacial anymore
+- Visually curved world from ground
+- Looping chunks
+- Visually curved world from space
+- Binary companion planets
+- On a "planet" tidally locked to the sun"
+(So the moon stays two-faced for now: 500 m of underlayment per side.)
+**Owner should see:** a new world opens on the moon (both faces), its terrain up to 10 km high over a moon as big as the
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming
 goal and that every simulation system grows from zero.
 
