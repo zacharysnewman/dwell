@@ -857,6 +857,8 @@ width; complex from 8 km radius (0.06 for the width, floor half the radius, 4 te
 two giant craters (12–30 km radius) a disc; counts falling as the square of the size. Highs now about 4.5–6 km, not 10
 (asked the owner). Tests (`moon_world.rs`, red on the old data): the complex shape, giant craters over 8 seeds, steep
 ground (over 35°) under a tenth of the disc, a bad entry naming its field.
+Owner (2026-12-08, asked keep real heights / taller giant craters / scale everything up): "Keep real heights
+(Recommended)": highs about 4.5–6 km (giant crater rims); 10 km stays only as the cap (`maxM`).
 
 **Owner should see:** a new world opens on the moon (both faces), its terrain up to 10 km high over a moon as big as the
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming
