@@ -10,8 +10,11 @@ import { GENERATORS, RETIRED_PLAYGROUND, sizeOptions, type Spawn } from './world
 export type CreatableType = keyof typeof GENERATORS;
 /** Types in the index: `playground` only on worlds of versions before 0.9 (append-only store). */
 export type WorldType = CreatableType | 'playground';
-export const WORLD_TYPES: readonly CreatableType[] = ['terrain', 'flat', 'sandbox'];
-const STORED_TYPES: readonly WorldType[] = [...WORLD_TYPES, 'playground'];
+/** The types the New world form offers, the default first: the moon (owner, 2026-12-07; the planet, `terrain`,
+ * still opens its worlds and `?world=terrain` links, but isn't offered). */
+export const WORLD_TYPES: readonly CreatableType[] = ['moon', 'flat', 'sandbox'];
+// Saved worlds of every type this build opens: the planet's (`terrain`) too, though no longer offered.
+const STORED_TYPES: readonly WorldType[] = [...WORLD_TYPES, 'terrain', 'playground'];
 
 export interface WorldMeta {
   /** File name in `dwell/worlds/` without `.dwellworld`. */
@@ -101,21 +104,23 @@ export function typeOfGenerator(generatorVersion: number): WorldType {
   if (generatorVersion === GENERATORS.flat) return 'flat';
   if (generatorVersion === GENERATORS.sandbox) return 'sandbox';
   if (generatorVersion === RETIRED_PLAYGROUND) return 'playground';
+  if (generatorVersion === GENERATORS.moon) return 'moon';
   return 'terrain';
 }
 
 export function typeLabel(type: WorldType): string {
   return {
     terrain: 'Terrain',
+    moon: 'Moon',
     playground: 'Playground',
     flat: 'Flat',
     sandbox: 'Sandbox',
   }[type];
 }
 
-/** The type a new world asked for by name (`?new=1&type=…`): one this build makes, else terrain. */
+/** The type a new world asked for by name (`?new=1&type=…`): one this build offers, else the moon. */
 export function creatableType(name: string): CreatableType {
-  return (WORLD_TYPES as readonly string[]).includes(name) ? (name as CreatableType) : 'terrain';
+  return (WORLD_TYPES as readonly string[]).includes(name) ? (name as CreatableType) : 'moon';
 }
 
 /** FNV-1a 32-bit hash of a string's UTF-16 code units: text seeds. */

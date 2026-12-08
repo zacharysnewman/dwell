@@ -313,7 +313,7 @@ export class MainMenu {
   private formValues: () => NewWorldValues = () => ({
     name: '',
     seed: '',
-    type: 'terrain',
+    type: 'moon',
     mode: '',
     spawn: '',
   });

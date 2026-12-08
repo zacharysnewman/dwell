@@ -10,7 +10,9 @@ import { OVERRIDE_FIELDS } from '../ui/playOverrides.gen';
  * The sandbox (the flat world in its indestructible white floor block, for building structures) is
  * numbered away from the terrain's versions, which grow.
  */
-export const GENERATORS = { flat: 0, terrain: 8, sandbox: 100 } as const;
+/** Generator versions by world type (dwell_world::GENERATOR_*): `moon` is the moon world (owner, 2026-12-07:
+ * "Make the moon the default world"), `terrain` the planet, kept for its worlds but no longer offered. */
+export const GENERATORS = { flat: 0, terrain: 8, sandbox: 100, moon: 200 } as const;
 /** The retired movement playground (now a test structure, Phase 15): old worlds only. */
 export const RETIRED_PLAYGROUND = 1;
 

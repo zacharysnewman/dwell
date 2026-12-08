@@ -84,7 +84,7 @@ describe('local world options', () => {
   });
 
   it('ignores unknown worlds and invalid seeds', () => {
-    expect(parseLocalWorld('?world=moon&seed=-3')).toEqual({
+    expect(parseLocalWorld('?world=mars&seed=-3')).toEqual({
       worldSeed: 0,
       generatorVersion: GENERATORS.terrain,
     });

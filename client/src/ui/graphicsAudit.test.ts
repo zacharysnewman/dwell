@@ -88,6 +88,14 @@ const LOOKS: Record<string, Audit> = {
 /** The mesher's per-feature switches: `dwell_mesh::ChunkFlags`' fields, then the section's trees. */
 const MESHER: Record<string, Audit> = {
   water_tops: { fixed: "the GPU heightfield's hand-over: follows the Water setting's tier" },
+  smooth_water: {
+    fixed:
+      "the water's look, smooth or blocky: the data's smoothMeshed, or the ?watersmooth= comparison switch",
+  },
+  water_edges: {
+    fixed:
+      "the smooth water's edge sloping to lower ground: on, or off by the ?wateredge= comparison switch",
+  },
   cards: { setting: 'leafCards' },
   plants: { setting: 'features.tallGrass' },
   section_trees: { setting: 'features.farTrees' },
