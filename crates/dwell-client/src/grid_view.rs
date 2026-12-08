@@ -37,6 +37,21 @@ pub fn day_on_grid(day: &DayState, frame: &GridFrame, grid: u8) -> DayState {
     }
 }
 
+/// The day on the home disc of a world whose home has air or not (`dwell_worldgen::home_has_air`,
+/// the moon world's none: owner, 2026-12-08, "The sky and clouds should be disabled for now ... It
+/// should look like the moon did before with stars instead"): without air the sky is space at the
+/// ground at every hour, the stars out, no haze and no clouds, as standing on the orbiting moon.
+pub fn day_on_home(day: &DayState, home_air: bool) -> DayState {
+    if home_air {
+        return *day;
+    }
+    DayState {
+        clouds_shown: false,
+        airless: true,
+        ..*day
+    }
+}
+
 /// The roll (radians about the forward, as the camera's `roll`) that takes the view of look
 /// (`yaw`, `pitch`) on grid `to`'s face `tf` back to the view of look (`from_yaw`, `from_pitch`) on
 /// grid `from`'s face `ff` drawn before a crossing, when both point the same way in the world
@@ -153,6 +168,31 @@ mod tests {
                 );
                 assert_eq!(on.air.stars(v.stars), 1.0, "the stars out at t {t}");
                 assert!(on.air.fog() == 0.0, "no haze");
+            }
+        }
+    );
+
+    dwell_world::both_faces!(
+        /// The moon world's home disc has no air (moonworld.json `atmosphere` false): at its
+        /// ground the sky is space at every hour, the stars out, no haze, no clouds, on face `f`;
+        /// the planet's home keeps its day sky and clouds.
+        fn the_moon_worlds_sky_is_space_with_stars_and_no_clouds(f: FaceFrame) {
+            assert!(!dwell_worldgen::home_has_air(dwell_world::GENERATOR_MOON));
+            assert!(dwell_worldgen::home_has_air(dwell_world::GENERATOR_TERRAIN));
+            for k in 0..48 {
+                let t = f64::from(k) / 48.0;
+                let day = DAY_NIGHT.state(0.0, Some(t), None);
+                let moon = day_on_home(&day, false).at_eye(9000.0, 0.0, 50_000.0);
+                assert_eq!(moon.air, Air::SPACE, "t {t}");
+                assert!(!moon.clouds_shown, "no clouds at t {t}");
+                let v = moon.of(f);
+                let sky = up_sky(v.sky_zenith, moon.air);
+                assert!(gap(sky, ATMOSPHERE.space_color) < 1e-9, "t {t}: {sky:?}");
+                assert_eq!(moon.air.stars(v.stars), 1.0, "the stars out at t {t}");
+                assert!(moon.air.fog() == 0.0, "no haze");
+                let home = day_on_home(&day, true);
+                assert_eq!(home.pack(f, 1.0, 3.0, 0.001), day.pack(f, 1.0, 3.0, 0.001));
+                assert!(home.clouds_shown);
             }
         }
     );

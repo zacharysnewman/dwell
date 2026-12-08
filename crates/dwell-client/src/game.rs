@@ -994,6 +994,9 @@ pub struct Game<S: Scene> {
     world_seed: u64,
     /// The light worker's sky test key (`light_world_key`), once the world is known.
     light_world_key: Option<Vec<u8>>,
+    /// Whether the world's home disc has air (`dwell_worldgen::home_has_air`, set by `set_world`):
+    /// the moon world's none, its sky space with the stars and no clouds (`grid_view::day_on_home`).
+    home_air: bool,
     /// The grids whose coarse surface mesh the scene holds (`grid_bodies.rs`, MOON_WORLD.md §5
     /// M-5), built the first time each is drawn.
     grid_meshes: std::collections::HashSet<u8>,
@@ -1590,6 +1593,7 @@ impl<S: Scene> Game<S> {
             remote_contacts: Default::default(),
             world_seed: 0,
             light_world_key: None,
+            home_air: true,
             grid_meshes: Default::default(),
             grid_lod: None,
             grid_lod_epoch: 0,
@@ -4428,6 +4432,7 @@ impl<S: Scene> Game<S> {
         size: dwell_protocol::world_size::WorldSize,
     ) {
         self.portals = dwell_worldgen::portal_axes_for_sized(generator_version, world_seed, size);
+        self.home_air = dwell_worldgen::home_has_air(generator_version);
         // And their shafts for the controller's exit push (BIFACIAL_WORLD.md §12.3), the same the
         // server's world holds, so the prediction pushes as the server does.
         self.streamer.store_mut().portals =
@@ -6667,6 +6672,10 @@ impl<S: Scene> Game<S> {
             self.clock.seconds(now_ms).unwrap_or(0.0) / self.world_day.day_length_s().max(1.0);
         self.scene.borrow_mut().set_growth_day(growth_day);
         self.pool.borrow_mut().day = growth_day;
+        // A home without air (the moon world): space at the ground, the stars, no clouds.
+        if self.grid_drawn == 0 {
+            self.day = crate::grid_view::day_on_home(&self.day, self.home_air);
+        }
         // On another grid the view is in its frame: the sky's directions turned into it, its own
         // far disc not drawn (MOON_WORLD.md §7.3).
         if let Some(m) = self.travel.as_ref().filter(|_| self.grid_drawn != 0) {

@@ -766,11 +766,14 @@ pub fn parse_grids(text: &str) -> Result<Vec<GridDef>, String> {
     Ok(out)
 }
 
-/// The build's grids (`grids.json`); a bad file panics with its message (CI's tests parse it).
 /// The moon world's data (`shared/worldgen/moonworld.json`; owner 2026-12-07).
 pub struct MoonWorld {
     pub seed_salt: u64,
     pub rules: Arc<CraterRules>,
+    /// Whether its home disc has air (`atmosphere`, true when not given): without, its sky is
+    /// space at the ground, the stars by day, no clouds (owner, 2026-12-08: "The sky and clouds
+    /// should be disabled for now ... It should look like the moon did before with stars").
+    pub atmosphere: bool,
 }
 
 pub const MOON_WORLD_JSON: &str = include_str!("../../../shared/worldgen/moonworld.json");
@@ -787,9 +790,16 @@ pub fn parse_moon_world(text: &str) -> Result<MoonWorld, String> {
     if g.get("kind").and_then(Value::as_str) != Some("cratered") {
         return Err(format!("{at}: `generator.kind` must be `cratered`"));
     }
+    let atmosphere = match v.get("atmosphere") {
+        None => true,
+        Some(a) => a
+            .as_bool()
+            .ok_or_else(|| format!("{at}: `atmosphere` must be true or false"))?,
+    };
     Ok(MoonWorld {
         seed_salt,
         rules: Arc::new(crater_rules(g, &format!("{at} generator"))?),
+        atmosphere,
     })
 }
 

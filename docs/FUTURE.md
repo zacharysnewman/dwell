@@ -194,3 +194,8 @@ Possible futures named when the moon became the world (docs/WORK_QUEUE.md "The m
 anymore; a visually curved world from the ground; looping chunks; a visually curved world from space; binary companion
 planets; on a "planet" tidally locked to the sun; the old planet in the sky as a broken "moon" (conceptually a planet).
 
+**Sky and clouds over terraformed areas** (owner, 2026-12-08: "The sky and clouds should be disabled for now, we'll need
+to adjust those to work in designated dynamic \"terraformed\" areas"): the moon world's home has no air today
+(`moonworld.json` `atmosphere` false: space and stars at the ground, no clouds); later a day sky, haze and clouds only
+over the areas players have terraformed, growing with them.
+

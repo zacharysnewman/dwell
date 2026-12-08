@@ -309,6 +309,13 @@ pub fn town_spawn_for_sized(
     Some(f.point([x, ground + 3.0, z]))
 }
 
+/// Whether the home disc of a world of generator `version` has air: the moon world's per its data
+/// (`moonworld.json` `atmosphere`), every other world's yes. Without, the client draws space at
+/// the ground (the stars by day, no clouds), as on the orbiting moon.
+pub fn home_has_air(version: u32) -> bool {
+    version != dwell_world::GENERATOR_MOON || grids::moon_world().atmosphere
+}
+
 /// Feet position players spawn at: near the origin, on open level ground.
 pub fn spawn_point_for(version: u32, world_seed: u64) -> [f64; 3] {
     spawn_point_for_sized(version, world_seed, WorldSize::DEFAULT)

@@ -873,6 +873,15 @@ with 6 km edges (4 km over 3.6 km was a cliff); giant craters deeper (0.15 of th
 2.5 km). Over five seeds each disc spans 10–15 km, together reaching the 500 m floor and 16.5 km; steep ground (over
 35°) about 8–11 %. Tests: `moon_world.rs` pins 500 m / 8.5 km / 16.5 km and lows under 2 km, highs over 14 km (seeds
 7 and 42, both faces); `dwell-sim` `moon_world.rs` checks the joining player stands within it.
+Owner (2026-12-08): "The sky and clouds should be disabled for now, we'll need to adjust those to work in designated
+dynamic "terraformed" areas. It should look like the moon did before with stars instead."
+**Owner should see:** on the moon world, no blue sky and no clouds: a black sky with stars, as standing on the orbiting
+moon looked; the sky and clouds to come back later only over terraformed areas (FUTURE.md).
+Built (2026-12-08): `moonworld.json` `atmosphere` false (`MoonWorld::atmosphere`, `dwell_worldgen::home_has_air`); the
+client applies the orbiting moon's airless sky on the home disc when its home has no air (`grid_view::day_on_home`:
+space at the ground at every hour, the stars out, no haze, no clouds). Red → green: `grid_view`'s
+`the_moon_worlds_sky_is_space_with_stars_and_no_clouds` (both faces; the planet's sky unchanged). Seen in the browser at
+midday: a black sky full of stars, no clouds.
 
 **Owner should see:** a new world opens on the moon (both faces), its terrain up to 10 km high over a moon as big as the
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming
