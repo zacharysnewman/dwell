@@ -113,7 +113,7 @@ test('local mode streams terrain: Generated chunks, or every chunk explicitly on
 }) => {
   test.setTimeout(90_000);
   // The second visit opens the same saved world where the first walk stopped.
-  for (const query of ['./?local=1', './?local=1&chunks=full']) {
+  for (const query of ['./?local=1&world=terrain', './?local=1&world=terrain&chunks=full']) {
     await page.goto(query);
     await waitActive(page);
     // The whole view arrives (about 110 chunks), and meshes follow.

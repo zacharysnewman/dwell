@@ -58,7 +58,7 @@ test('a spawn link puts the player back at its spawn when the world is opened ag
 }) => {
   test.setTimeout(120_000);
   // Face B (the flat world has none): under the midplane.
-  await page.goto('./?seed=31&spawn=b');
+  await page.goto('./?world=terrain&seed=31&spawn=b');
   const start = await ready(page);
   expect(start[1]).toBeLessThan(World.midplaneY);
   await walk(page, 1500);

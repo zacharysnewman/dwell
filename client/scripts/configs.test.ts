@@ -25,7 +25,7 @@ describe('bench --compare configurations', () => {
     expect(configParams(c)).toEqual({ scale: '0.25' });
     const [sc] = parseScenarios({ scenarios: [{ name: 'a', steps: [{ do: 'mark' }] }] });
     expect(scenarioUrl('http://h/dwell/', sc, configParams(c))).toBe(
-      'http://h/dwell/?local=1&seed=7&scale=0.25',
+      'http://h/dwell/?local=1&seed=7&world=terrain&scale=0.25',
     );
   });
 

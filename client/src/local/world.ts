@@ -1,5 +1,6 @@
-// Which world local mode generates (ARCHITECTURE.md §6.3): `?world=terrain|flat|sandbox` picks
-// the generator (procedural terrain by default) and `?seed=N` the world seed.
+// Which world local mode generates (ARCHITECTURE.md §6.3): `?world=moon|terrain|flat|sandbox` picks
+// the generator (the moon world by default; owner, 2026-12-08: a plain link opens the moon) and
+// `?seed=N` the world seed.
 
 import { WorldSizes } from '../protocol/constants.gen';
 import { isGameMode } from '../ui/modes';
@@ -165,9 +166,9 @@ export function parseAt(value: string | null): [number, number, number] | null {
 
 export function parseLocalWorld(search: string): LocalWorld {
   const params = new URLSearchParams(search);
-  const world = params.get('world') ?? 'terrain';
+  const world = params.get('world') ?? 'moon';
   const generatorVersion =
-    world in GENERATORS ? GENERATORS[world as keyof typeof GENERATORS] : GENERATORS.terrain;
+    world in GENERATORS ? GENERATORS[world as keyof typeof GENERATORS] : GENERATORS.moon;
   // Seeds are u64 on the wire; local mode accepts integers exactly representable in a double.
   const seed = Number(params.get('seed') ?? '0');
   const worldSeed = Number.isSafeInteger(seed) && seed >= 0 ? seed : 0;

@@ -189,7 +189,7 @@
     "upMs": 3500
    },
    "setup": {
-    "url": "/dwell/?fresh=1&seed=7&at=11660,40,19440",
+    "url": "/dwell/?world=terrain&fresh=1&seed=7&at=11660,40,19440",
     "view": {
      "clouds": "off",
      "targetOutline": false
@@ -505,7 +505,7 @@
     "timeOfDay": 0.29
    },
    "setup": {
-    "url": "/dwell/?fresh=1&seed=7&spawn=portal",
+    "url": "/dwell/?world=terrain&fresh=1&seed=7&spawn=portal",
     "view": {
      "clouds": "off",
      "targetOutline": false

@@ -801,8 +801,7 @@ default and first in the New world form; `terrain` (the planet) opens its worlds
 offered. Docs: ARCHITECTURE.md's goal note (terraforming, every system from zero) and the moon world; FUTURE.md's list.
 Tests: `dwell-worldgen` `moon_world.rs` (heights in 500 m–10 km with highs over 5 km and lows under 2 km, both faces;
 version 200's chunks; spawn and distance), `dwell-sim` `moon_world.rs` (a player joins and stands on its ground).
-Left (next): the orbiting moon switched off (done 2026-12-08 per world, below); the URL default (`?world=` without one) still the planet for the
-bench and e2e; gravity and air as the planet's (the owner named neither).
+Left (next): the orbiting moon switched off and the URL default the moon (both done 2026-12-08, below); gravity and air as the planet's (the owner named neither).
 **Owner should see:** a new world from the menu opens on the moon, much faster than the planet did.
 Owner (2026-12-07): "Then tell me your plan to make these changes. The broken moon is future concept if that wasn't
 clear. Wait to run any smoke tests until the end of the functional list, we're running a local AI test on this device
@@ -893,6 +892,9 @@ version), the client's travel map leaves it out (`TravelMap::for_world`), the sk
 `grid_view`'s `the_moon_worlds_sky_has_no_orbiting_moon` (both faces); with `dwell-sim` `moon_world.rs`
 `the_moon_world_has_no_orbiting_moon_and_the_planet_keeps_it` (server's grids = client's travel map) and
 `dwell-worldgen` `moon_world.rs` (`withoutGrids` validation, `world_has_grid`).
+Built, step 2 (2026-12-08): a link without `?world=` (or with an unknown one) opens the moon world
+(`client/src/local/world.ts` `parseLocalWorld`; red → green in `world.test.ts`). The bench's scenario and spot links,
+More options' Play, the e2e specs and the recording manifests now name `world=terrain` where they meant the planet.
 
 **Owner should see:** a new world opens on the moon (both faces), its terrain up to 10 km high over a moon as big as the
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming

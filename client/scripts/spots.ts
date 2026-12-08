@@ -160,7 +160,8 @@ export function findSpot(spots: Spot[], name: string): Spot {
 export function spotParams(s: Spot): Record<string, string> {
   const at = openAt(s.place, s.openY);
   return {
-    ...(s.world === 'terrain' ? {} : { worldgen: s.world }),
+    // The planet by name: a plain link opens the moon world (owner, 2026-12-08).
+    ...(s.world === 'terrain' ? { world: 'terrain' } : { worldgen: s.world }),
     seed: String(s.seed),
     fresh: '1',
     at: at.map((c) => String(Math.round(c * 100) / 100)).join(','),

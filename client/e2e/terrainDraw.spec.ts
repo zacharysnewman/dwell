@@ -21,7 +21,7 @@ async function frame(page: Page): Promise<{ stats: Stats; lodDrawn: number; chun
 
 test('terrain and LOD drawn, and the memory they hold reported', async ({ page }) => {
   test.setTimeout(240_000);
-  await page.goto('./?local=1');
+  await page.goto('./?local=1&world=terrain');
   // The streamed chunks and LOD sections beyond them. On CI's software renderer this took 1.2 min
   // at 0.26.x; the cliffs (the default terrain since 0.35.0) made generation ~4x slower (245
   // chunks natively: 121 -> 476 ms), so it is given 3 min.
