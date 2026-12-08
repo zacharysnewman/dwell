@@ -248,6 +248,14 @@ impl TravelMap {
     /// Only the grids a client with the capabilities `has` may be captured into (a grid's
     /// `capability`, docs/proposals/SUN_WORLD.md §5), as the server runs them for it: the others are
     /// far bodies to it, passed through and not counted in its far flight.
+    /// Only the grids a world of generator `version` has (`dwell_worldgen::world_has_grid`: the moon
+    /// world goes without the orbiting moon), as the server builds them for it.
+    pub fn for_world(mut self, version: u32) -> Self {
+        self.grids
+            .retain(|g| dwell_worldgen::world_has_grid(version, &g.1.name));
+        self
+    }
+
     pub fn open_to(mut self, has: impl Fn(&str) -> bool) -> Self {
         self.grids.retain(|g| g.1.open_to(&has));
         self

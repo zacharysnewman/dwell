@@ -184,7 +184,7 @@ describe('world index', () => {
       lastPlayedAt: 1,
       appVersion: '0.1.0',
     };
-    const bad = [{ ...good, id: '../x' }, { ...good, type: 'moon' }, { ...good, seed: -1 }, 7];
+    const bad = [{ ...good, id: '../x' }, { ...good, type: 'mars' }, { ...good, seed: -1 }, 7];
     const index = new WorldIndex(memoryStore({ [INDEX_KEY]: JSON.stringify([good, ...bad]) }));
     expect(index.list()).toEqual([good]);
     expect(new WorldIndex(memoryStore({ [INDEX_KEY]: '{not json' })).list()).toEqual([]);
@@ -332,12 +332,15 @@ describe('world index', () => {
     expect(typeOfGenerator(GENERATORS.sandbox)).toBe('sandbox');
   });
 
-  it('makes the type a new world names, terrain for one it does not know', () => {
+  it('makes the type a new world names, the moon for one it does not offer', () => {
+    // Owner, 2026-12-07: "Make the moon the default world"; the planet (`terrain`) no longer offered.
     expect(creatableType('sandbox')).toBe('sandbox');
     expect(creatableType('flat')).toBe('flat');
-    expect(creatableType('terrain')).toBe('terrain');
-    expect(creatableType('playground')).toBe('terrain'); // retired
-    expect(creatableType('')).toBe('terrain');
+    expect(creatableType('moon')).toBe('moon');
+    expect(creatableType('terrain')).toBe('moon');
+    expect(creatableType('playground')).toBe('moon'); // retired
+    expect(creatableType('')).toBe('moon');
+    expect(typeOfGenerator(GENERATORS.moon)).toBe('moon');
   });
 
   it('makes ids from the random source', () => {

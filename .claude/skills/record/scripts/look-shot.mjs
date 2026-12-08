@@ -80,7 +80,7 @@ const base = await servedBase();
 // `--world default`: the build's own default terrain (no worldgen parameter: the builds before Realistic).
 const url =
   world === 'default'
-    ? `${base}?seed=${seed}&fresh=1`
+    ? `${base}?world=terrain&seed=${seed}&fresh=1`
     : `${base}?worldgen=${encodeURIComponent(world)}&seed=${seed}&fresh=1`;
 
 const browser = await chromium.launch({

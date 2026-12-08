@@ -280,6 +280,29 @@ pub struct CraterField {
     pub max_rim_m: f64,
     pub floor_fraction: f64,
     pub classes: Vec<CraterClass>,
+    /// Large craters' own shape (`craters.complex`, optional): none, every crater a simple bowl.
+    pub complex: Option<ComplexCraters>,
+}
+
+/// The shape of craters from `from_m` radius up (the real moon's complex craters, over ~8–10 km
+/// across the radius: shallower for their width, a wide flat floor, terraced walls and a central
+/// peak; docs/WORK_QUEUE.md "The moon as the world", 2026-12-08).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ComplexCraters {
+    /// The radius (m) from which a crater is complex.
+    pub from_m: f64,
+    /// Floor depth over the radius (at most `max_depth_m`), and rim height over it (at most
+    /// `max_rim_m`), in place of the simple bowls' ratios.
+    pub depth_ratio: f64,
+    pub rim_ratio: f64,
+    /// The flat floor's share of the radius.
+    pub floor_fraction: f64,
+    /// Steps down the wall (0: a smooth wall).
+    pub terraces: u32,
+    /// The central peak's height over the floor as a share of the depth, and its foot's radius as
+    /// a share of the crater's.
+    pub peak_height: f64,
+    pub peak_width: f64,
 }
 
 /// The `cratered` generator's rules.
@@ -290,6 +313,8 @@ pub struct CraterRules {
     pub datum_m: f64,
     /// The lowest the ground goes (face-local m): overlapping craters stop there.
     pub min_m: f64,
+    /// The highest it goes (face-local m; `maxM`, none when not given: the moon world's 10 km).
+    pub max_m: f64,
     pub plains: NoiseRule,
     pub ridges: RidgeRule,
     pub maria: MariaRule,
@@ -443,6 +468,16 @@ fn crater_rules(g: &Value, at: &str) -> Result<CraterRules, String> {
             }
             m
         },
+        max_m: match g.get("maxM") {
+            None => f64::INFINITY,
+            Some(_) => {
+                let m = positive(g, "maxM", at)?;
+                if m <= num(g, "datumM", at)? {
+                    return Err(format!("{at}: `maxM` must be over `datumM`"));
+                }
+                m
+            }
+        },
         plains: noise_rule(get(g, "plains", at)?, &format!("{at} plains"))?,
         ridges: RidgeRule {
             noise: noise_rule(r, &format!("{at} ridges"))?,
@@ -464,10 +499,43 @@ fn crater_rules(g: &Value, at: &str) -> Result<CraterRules, String> {
                 f
             },
             classes,
+            complex: complex_craters(c, at)?,
         },
         ramps: ramp_rule(g, at)?,
         bake_size: bake,
     })
+}
+
+/// `craters.complex` (optional): large craters' shape; a bad entry fails naming it.
+fn complex_craters(c: &Value, at: &str) -> Result<Option<ComplexCraters>, String> {
+    if c.get("complex").is_none() {
+        return Ok(None);
+    }
+    let at = format!("{at} craters.complex");
+    let x = ComplexCraters {
+        from_m: positive(c, "complex.fromM", &at)?,
+        depth_ratio: positive(c, "complex.depthRatio", &at)?,
+        rim_ratio: positive(c, "complex.rimRatio", &at)?,
+        floor_fraction: share(c, "complex.floorFraction", &at)?,
+        terraces: {
+            let t = num(c, "complex.terraces", &at)?;
+            if !(0.0..=12.0).contains(&t) || t.fract() != 0.0 {
+                return Err(format!("{at}: `terraces` must be a whole number in 0..=12"));
+            }
+            t as u32
+        },
+        peak_height: share(c, "complex.peak.heightShare", &at)?,
+        peak_width: share(c, "complex.peak.widthShare", &at)?,
+    };
+    if x.floor_fraction >= 1.0 {
+        return Err(format!("{at}: `floorFraction` must be < 1"));
+    }
+    if x.peak_width >= x.floor_fraction {
+        return Err(format!(
+            "{at}: `peak.widthShare` must stay inside the floor (< `floorFraction`)"
+        ));
+    }
+    Ok(Some(x))
 }
 
 /// A generator's `bake.size`: the far-LOD map's texels a side per face.
@@ -698,7 +766,76 @@ pub fn parse_grids(text: &str) -> Result<Vec<GridDef>, String> {
     Ok(out)
 }
 
-/// The build's grids (`grids.json`); a bad file panics with its message (CI's tests parse it).
+/// The moon world's data (`shared/worldgen/moonworld.json`; owner 2026-12-07).
+pub struct MoonWorld {
+    pub seed_salt: u64,
+    pub rules: Arc<CraterRules>,
+    /// Whether its home disc has air (`atmosphere`, true when not given): without, its sky is
+    /// space at the ground, the stars by day, no clouds (owner, 2026-12-08: "The sky and clouds
+    /// should be disabled for now ... It should look like the moon did before with stars").
+    pub atmosphere: bool,
+    /// The grids of `grids.json` this world goes without (`withoutGrids`, names; none when not
+    /// given): not built, not travelled to, not drawn in its sky (owner, 2026-12-08: the orbiting
+    /// moon off, "we'll be adding back an alternative version of this that looks more planet like").
+    pub without_grids: Vec<String>,
+}
+
+pub const MOON_WORLD_JSON: &str = include_str!("../../../shared/worldgen/moonworld.json");
+
+/// Parses the moon world's data, naming what's wrong.
+pub fn parse_moon_world(text: &str) -> Result<MoonWorld, String> {
+    let v: Value = serde_json::from_str(text).map_err(|e| format!("moonworld.json: {e}"))?;
+    let at = "moonworld.json";
+    let seed_salt = v
+        .get("seedSalt")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| format!("{at}: `seedSalt` must be a whole number"))?;
+    let g = get(&v, "generator", at)?;
+    if g.get("kind").and_then(Value::as_str) != Some("cratered") {
+        return Err(format!("{at}: `generator.kind` must be `cratered`"));
+    }
+    let atmosphere = match v.get("atmosphere") {
+        None => true,
+        Some(a) => a
+            .as_bool()
+            .ok_or_else(|| format!("{at}: `atmosphere` must be true or false"))?,
+    };
+    let without_grids = match v.get("withoutGrids") {
+        None => Vec::new(),
+        Some(list) => {
+            let bad = || format!("{at}: `withoutGrids` must be a list of grids.json grid names");
+            let mut out = Vec::new();
+            for n in list.as_array().ok_or_else(bad)? {
+                let n = n.as_str().ok_or_else(bad)?;
+                match grids().iter().position(|g| g.name == n) {
+                    Some(0) => {
+                        return Err(format!(
+                            "{at}: `withoutGrids` can't name the home grid `{n}`"
+                        ));
+                    }
+                    Some(_) => out.push(n.to_owned()),
+                    None => {
+                        return Err(format!("{at}: `withoutGrids`: no grid `{n}` in grids.json"));
+                    }
+                }
+            }
+            out
+        }
+    };
+    Ok(MoonWorld {
+        seed_salt,
+        rules: Arc::new(crater_rules(g, &format!("{at} generator"))?),
+        atmosphere,
+        without_grids,
+    })
+}
+
+/// The build's moon world.
+pub fn moon_world() -> &'static MoonWorld {
+    static W: OnceLock<MoonWorld> = OnceLock::new();
+    W.get_or_init(|| parse_moon_world(MOON_WORLD_JSON).unwrap_or_else(|e| panic!("{e}")))
+}
+
 pub fn grids() -> &'static [GridDef] {
     static GRIDS: OnceLock<Vec<GridDef>> = OnceLock::new();
     GRIDS.get_or_init(|| parse_grids(GRIDS_JSON).unwrap_or_else(|e| panic!("{e}")))
@@ -836,6 +973,8 @@ pub struct Crater {
     pub rim: f64,
     /// Its index in `craters.classes`.
     pub class: usize,
+    /// Complex (`craters.complex`, radius at least its `fromM`): a wide floor, terraces, a peak.
+    pub complex: bool,
 }
 
 impl Crater {
@@ -847,6 +986,25 @@ impl Crater {
             return 0.0;
         }
         if x < 1.0 {
+            if let (true, Some(k)) = (self.complex, &field.complex) {
+                let f = k.floor_fraction;
+                let mut t = ((x - f) / (1.0 - f)).max(0.0);
+                if k.terraces > 0 {
+                    // Each step a flat bench, then a riser over its last 40 %.
+                    let n = f64::from(k.terraces);
+                    let s = t * n;
+                    let step = s.floor().min(n - 1.0);
+                    let fr = ((s - step - 0.6) / 0.4).clamp(0.0, 1.0);
+                    t = (step + fr * fr * (3.0 - 2.0 * fr)) / n;
+                }
+                let peak = if x < k.peak_width {
+                    let u = x / k.peak_width;
+                    k.peak_height * self.depth * 0.5 * (1.0 + (std::f64::consts::PI * u).cos())
+                } else {
+                    0.0
+                };
+                return -self.depth + (self.depth + self.rim) * t * t + peak;
+            }
             let f = field.floor_fraction;
             let t = ((x - f) / (1.0 - f)).max(0.0);
             return -self.depth + (self.depth + self.rim) * t * t;
@@ -1040,7 +1198,28 @@ impl CrateredTerrain {
         let GridGenerator::Cratered(rules) = &def.generator else {
             return None;
         };
-        let seed = def.seed(world_seed);
+        Some(Self::with_rules(
+            rules.clone(),
+            def.radius_m?,
+            def.seed(world_seed),
+            &def.name,
+        ))
+    }
+
+    /// The moon world's home disc (`shared/worldgen/moonworld.json`, generator version 200): its
+    /// rules over the world's own radius `radius_m`, seeded from `world_seed`.
+    pub fn moon_world(world_seed: u64, radius_m: f64) -> Self {
+        let w = moon_world();
+        Self::with_rules(
+            w.rules.clone(),
+            radius_m,
+            world_seed ^ w.seed_salt,
+            "dwell:moonworld",
+        )
+    }
+
+    /// A cratered disc of `radius` m from `rules`, its faces seeded from `seed` (`name` for messages).
+    pub fn with_rules(rules: Arc<CraterRules>, radius: f64, seed: u64, grid: &str) -> Self {
         let block = dwell_blocks::require(&rules.block);
         let mare_block = dwell_blocks::require(&rules.maria.block);
         let mut pieces = Vec::new();
@@ -1051,22 +1230,21 @@ impl CrateredTerrain {
                     let st = dwell_world::ramps::steep_cells_flooded(name, facing, false);
                     let (Some(g), Some(st)) = (g, st) else {
                         panic!(
-                            "grid `{}`: `generator.ramps` shapes ramps but `{name}` has no ramp family (blocks `rampFamilies`)",
-                            def.name
+                            "grid `{grid}`: `generator.ramps` shapes ramps but `{name}` has no ramp family (blocks `rampFamilies`)"
                         );
                     };
                     pieces.push((m, facing, g, st));
                 }
             }
         }
-        Some(Self {
-            rules: rules.clone(),
-            radius: def.radius_m?,
+        Self {
+            rules,
+            radius,
             seeds: [face_seed(seed, Face::A), face_seed(seed, Face::B)],
             block,
             mare_block,
             pieces,
-        })
+        }
     }
 
     /// The build's grid `name` in the world of `world_seed` (`dwell:moon`).
@@ -1156,13 +1334,18 @@ impl CrateredTerrain {
                     if radius < min_radius {
                         continue;
                     }
+                    let complex = f.complex.as_ref().filter(|x| radius >= x.from_m);
+                    let (dr, rr) = complex.map_or((f.depth_ratio, f.rim_ratio), |x| {
+                        (x.depth_ratio, x.rim_ratio)
+                    });
                     let c = Crater {
                         x: (f64::from(gx) + j(0x11)) * cell,
                         z: (f64::from(gz) + j(0x22)) * cell,
                         radius,
-                        depth: (radius * f.depth_ratio).min(f.max_depth_m),
-                        rim: (radius * f.rim_ratio).min(f.max_rim_m),
+                        depth: (radius * dr).min(f.max_depth_m),
+                        rim: (radius * rr).min(f.max_rim_m),
                         class: k,
+                        complex: complex.is_some(),
                     };
                     if (c.x - x).hypot(c.z - z) > radius * f.reach + within {
                         continue;
@@ -1216,7 +1399,7 @@ impl CrateredTerrain {
                 .iter()
                 .map(|c| c.profile((c.x - x).hypot(c.z - z), f))
                 .sum::<f64>();
-        h.max(self.rules.min_m)
+        h.clamp(self.rules.min_m, self.rules.max_m)
     }
 
     /// The ground's height (face-local m) at (x, z): what a player would stand on.

@@ -106,7 +106,7 @@
    "kind": "path",
    "path": "videos/cinematic/c_river_follow.json",
    "setup": {
-    "url": "/dwell/?fresh=1&seed=7&at=11780,200,-11850",
+    "url": "/dwell/?world=terrain&fresh=1&seed=7&at=11780,200,-11850",
     "timeOfDay": 0.72,
     "view": {
      "clouds": "off",
@@ -186,7 +186,7 @@
    "kind": "path",
    "path": "videos/cinematic/e_town_builders.json",
    "setup": {
-    "url": "/dwell/?local=1&seed=0&fresh=1&spawn=town&time=0.5",
+    "url": "/dwell/?world=terrain&local=1&seed=0&fresh=1&spawn=town&time=0.5",
     "view": {
      "clouds": "off",
      "targetOutline": false
@@ -207,7 +207,7 @@
    "kind": "path",
    "path": "videos/cinematic/e_town_builders.json",
    "setup": {
-    "url": "/dwell/?local=1&seed=0&fresh=1&spawn=town&time=0.5",
+    "url": "/dwell/?world=terrain&local=1&seed=0&fresh=1&spawn=town&time=0.5",
     "view": {
      "clouds": "off",
      "targetOutline": false

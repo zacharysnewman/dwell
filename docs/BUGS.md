@@ -6,6 +6,22 @@ pins it.
 
 ## Open
 
+### 257. The moon from the ground: flat slabs and boxes hang in the air (smoke test, 2026-12-08)
+
+Found in the moon world's smoke test (branch `claude/moon-world`, 0.77.0): a new Moon world from the menu (Creative,
+Face A, 100 km) loads fast (the loading screen 0.47 s, 712 chunks, nothing waiting) and the player stands and walks, but
+from the ground (spawn (-526, 9045, 89)) large flat dark slabs and grey boxes cover much of the view, with shadows on or
+off. From 4 km over the ground (placeCamera) the moon draws correctly: ridges to the horizon, a dark mare. Suspects:
+near LOD sections or chunk sections on terrain far taller than the planet's (relief to 10 km: a column spans many
+sections vertically) — their bounds, skirts or the near/far hand-over. Owner should see: from the moon's ground, hills
+and crater walls drawn solid with no floating slabs.
+**Cause and fix (2026-12-08):** the moon world used the flat world's air test (`flat_is_air`): every chunk over the
+flat ground, and all of face B, was called air, so the server and clients never generated the moon's ground; the player
+fell and only the distant sections drew (the "slabs" were coarse LOD cells, the camera inside them). The moon now has its
+own air test (`air_columns.rs`: each chunk column's highest top, cached). Red → green: `spawn_clear.rs` (the air test
+must not call the ground under the feet air) and `moon_world.rs` (both faces). In the browser the ground draws as chunks.
+Waiting on the owner's look.
+
 ### 256. Far trees' billboards show through nearer walls (owner, 2026-12-03)
 
 "They're showing through walls that are closer than them, so they're not properly depth sorted." Not reproduced yet. The

@@ -466,11 +466,11 @@ describe('scenarios', () => {
     );
     expect(s.steps[0]).toEqual({ do: 'repeat', times: 3, steps: body });
     expect(s.split).toBe('near');
-    expect(scenarioUrl('./', s)).toBe('./?local=1&seed=7');
+    expect(scenarioUrl('./', s)).toBe('./?local=1&seed=7&world=terrain');
     // A face-B scenario spawns its player on face B (BIFACIAL_WORLD.md §11).
     const [b] = parseScenarios(file([{ ...minimal, face: 'b' }]));
     expect(b.face).toBe('b');
-    expect(scenarioUrl('./', b)).toBe('./?local=1&seed=7&spawn=b');
+    expect(scenarioUrl('./', b)).toBe('./?local=1&seed=7&spawn=b&world=terrain');
     expect(() => parseScenarios(file([{ ...minimal, face: 'c' }]))).toThrow(/"a" or "b"/);
     // A scenario opens another world type by name (`?world=`); the terrain is the default.
     const [c] = parseScenarios(file([{ ...minimal, world: 'flat' }]));

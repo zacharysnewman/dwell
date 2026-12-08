@@ -11,7 +11,7 @@ import {
 
 describe('local world options', () => {
   it('starts at a point given by ?at=x,y,z (docs/DEV_TOOLS.md)', () => {
-    expect(parseLocalWorld('?seed=0&at=2364,141.5,7443')).toEqual({
+    expect(parseLocalWorld('?world=terrain&seed=0&at=2364,141.5,7443')).toEqual({
       worldSeed: 0,
       generatorVersion: GENERATORS.terrain,
       spawnAt: [2364, 141.5, 7443],
@@ -27,31 +27,31 @@ describe('local world options', () => {
   });
 
   it('makes a bigger terrain world by ?size=2x, its own world file (BIG_MAP.md M2b)', () => {
-    expect(parseLocalWorld('?seed=5&size=2x')).toEqual({
+    expect(parseLocalWorld('?world=terrain&seed=5&size=2x')).toEqual({
       worldSeed: 5,
       generatorVersion: GENERATORS.terrain,
       file: 'local-g8-s5-x2',
       radiusScale: 2,
     });
-    expect(parseLocalWorld('?size=10x').radiusScale).toBe(10);
+    expect(parseLocalWorld('?world=terrain&size=10x').radiusScale).toBe(10);
     // Today's size and an unknown one are the plain link's world.
-    expect(parseLocalWorld('?seed=5&size=1x')).toEqual({
+    expect(parseLocalWorld('?world=terrain&seed=5&size=1x')).toEqual({
       worldSeed: 5,
       generatorVersion: GENERATORS.terrain,
     });
-    expect(parseLocalWorld('?seed=5&size=3x').radiusScale).toBeUndefined();
+    expect(parseLocalWorld('?world=terrain&seed=5&size=3x').radiusScale).toBeUndefined();
     // The flat and sandbox worlds are 1× only.
     expect(parseLocalWorld('?world=flat&size=2x')).toEqual({
       worldSeed: 0,
       generatorVersion: GENERATORS.flat,
     });
     // With a spawn or a point: the sized world's own file.
-    expect(parseLocalWorld('?seed=5&size=2x&spawn=b')).toMatchObject({
+    expect(parseLocalWorld('?world=terrain&seed=5&size=2x&spawn=b')).toMatchObject({
       file: 'local-g8-s5-faceb-x2',
       radiusScale: 2,
       spawnFaceB: true,
     });
-    expect(parseLocalWorld('?seed=5&size=4x&at=1,2,3')).toMatchObject({
+    expect(parseLocalWorld('?world=terrain&seed=5&size=4x&at=1,2,3')).toMatchObject({
       file: 'local-g8-s5-x4',
       radiusScale: 4,
       spawnAt: [1, 2, 3],
@@ -68,8 +68,12 @@ describe('local world options', () => {
     expect(sizeOptions(2)).toEqual({ radiusScale: 2 });
   });
 
-  it('defaults to procedural terrain with seed 0', () => {
-    expect(parseLocalWorld('')).toEqual({ worldSeed: 0, generatorVersion: GENERATORS.terrain });
+  // Owner, 2026-12-08: "Yes, continue with ... 2" (a plain link opens the moon world, the default).
+  it('defaults to the moon world with seed 0; ?world=terrain opens the planet', () => {
+    expect(parseLocalWorld('')).toEqual({ worldSeed: 0, generatorVersion: GENERATORS.moon });
+    expect(parseLocalWorld('?seed=3&fresh=1').generatorVersion).toBe(GENERATORS.moon);
+    expect(parseLocalWorld('?world=terrain').generatorVersion).toBe(GENERATORS.terrain);
+    expect(parseLocalWorld('?world=moon').generatorVersion).toBe(GENERATORS.moon);
   });
 
   it('reads ?world= and ?seed=', () => {
@@ -77,22 +81,22 @@ describe('local world options', () => {
       worldSeed: 42,
       generatorVersion: GENERATORS.flat,
     });
-    // The movement playground was retired (Phase 15): terrain instead.
-    expect(parseLocalWorld('?world=playground').generatorVersion).toBe(GENERATORS.terrain);
+    // The movement playground was retired (Phase 15): the default world instead.
+    expect(parseLocalWorld('?world=playground').generatorVersion).toBe(GENERATORS.moon);
     expect(parseLocalWorld('?world=flat').generatorVersion).toBe(GENERATORS.flat);
     expect(parseLocalWorld('?world=sandbox').generatorVersion).toBe(GENERATORS.sandbox);
   });
 
   it('ignores unknown worlds and invalid seeds', () => {
-    expect(parseLocalWorld('?world=moon&seed=-3')).toEqual({
+    expect(parseLocalWorld('?world=mars&seed=-3')).toEqual({
       worldSeed: 0,
-      generatorVersion: GENERATORS.terrain,
+      generatorVersion: GENERATORS.moon,
     });
     expect(parseLocalWorld('?seed=1.5').worldSeed).toBe(0);
   });
 
   it('reads the dev link ?spawn=b as a face-B spawn in a world file of its own', () => {
-    expect(parseLocalWorld('?seed=7&spawn=b')).toEqual({
+    expect(parseLocalWorld('?world=terrain&seed=7&spawn=b')).toEqual({
       worldSeed: 7,
       generatorVersion: GENERATORS.terrain,
       file: 'local-g8-s7-faceb',
@@ -101,14 +105,14 @@ describe('local world options', () => {
     });
     expect(parseLocalWorld('?spawn=a').spawnFaceB).toBeUndefined();
     // By a portal's opening (BIFACIAL_WORLD.md §6), on either face, in a world file of its own.
-    expect(parseLocalWorld('?seed=7&spawn=portal')).toEqual({
+    expect(parseLocalWorld('?world=terrain&seed=7&spawn=portal')).toEqual({
       worldSeed: 7,
       generatorVersion: GENERATORS.terrain,
       file: 'local-g8-s7-portal',
       spawnPortal: true,
       spawnOnOpen: true,
     });
-    expect(parseLocalWorld('?seed=7&spawn=portal-b')).toMatchObject({
+    expect(parseLocalWorld('?world=terrain&seed=7&spawn=portal-b')).toMatchObject({
       file: 'local-g8-s7-portal-b',
       spawnFaceB: true,
       spawnPortal: true,
@@ -116,7 +120,7 @@ describe('local world options', () => {
   });
 
   it('reads ?spawn=moon, sun-b, … (MOON_WORLD.md §8) as a spawn on that grid, its own world file', () => {
-    expect(parseLocalWorld('?seed=7&spawn=sun-b')).toEqual({
+    expect(parseLocalWorld('?world=terrain&seed=7&spawn=sun-b')).toEqual({
       worldSeed: 7,
       generatorVersion: GENERATORS.terrain,
       file: 'local-g8-s7-sun-b',

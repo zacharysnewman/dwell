@@ -3,7 +3,7 @@
   "name": "water",
   "description": "Showcase #2 v2, water and underwater, with the game's sound (seed 7): a sunset glide over the sea to the coast (~17 km from spawn at 11700, 19500), a camera following a hill river down its valley (11645, -11938 to 12044, -11548), the waterline crossed by a camera going straight down, an underwater swim looking up, the player treading water at sunset.",
   "world": {
-    "url": "/dwell/?fresh=1&seed=7&at=11660,40,19440",
+    "url": "/dwell/?world=terrain&fresh=1&seed=7&at=11660,40,19440",
     "storage": {
       "dwell.clouds": "\"off\"",
       "dwell.music": "\"off\""
@@ -47,7 +47,7 @@
       "kind": "path",
       "path": "videos/water/s2_river_follow.json",
       "setup": {
-        "url": "/dwell/?fresh=1&seed=7&at=11780,200,-11850",
+        "url": "/dwell/?world=terrain&fresh=1&seed=7&at=11780,200,-11850",
         "timeOfDay": 0.72,
         "view": {
           "clouds": "off",

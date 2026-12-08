@@ -3,7 +3,7 @@
   "name": "bifacial",
   "description": "Showcase #1, the bifacial world (seed 7): the outline, a crane under the disc, the portal drop to face B and the landing, a drone rise back to the outline. v5: only the crane (s2) holds face A's up; the landing (s5) is upright on face B and closer.",
   "world": {
-    "url": "/dwell/?fresh=1&seed=7&spawn=portal",
+    "url": "/dwell/?world=terrain&fresh=1&seed=7&spawn=portal",
     "storage": { "dwell.clouds": "\"off\"", "dwell.music": "\"off\"" }
   },
   "capture": { "size": [1080, 1920], "fps": 30 },

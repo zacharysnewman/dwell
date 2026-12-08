@@ -81,6 +81,13 @@ pub fn generator_for_sized(version: u32, world_seed: u64, size: WorldSize) -> Ch
     if version == GENERATOR_SANDBOX {
         return flat_generator_of(sandbox_layers());
     }
+    if version == dwell_world::GENERATOR_MOON {
+        let moon = Arc::new(grids::CrateredTerrain::moon_world(
+            world_seed,
+            size.world_radius_m() as f64,
+        ));
+        return Arc::new(move |coord, chunk| moon.generate(coord, chunk));
+    }
     flat_generator()
 }
 
@@ -302,6 +309,21 @@ pub fn town_spawn_for_sized(
     Some(f.point([x, ground + 3.0, z]))
 }
 
+/// Whether the home disc of a world of generator `version` has air: the moon world's per its data
+/// (`moonworld.json` `atmosphere`), every other world's yes. Without, the client draws space at
+/// the ground (the stars by day, no clouds), as on the orbiting moon.
+pub fn home_has_air(version: u32) -> bool {
+    version != dwell_world::GENERATOR_MOON || grids::moon_world().atmosphere
+}
+
+/// Whether a world of generator `version` has the `grids.json` grid `name` (built by the server,
+/// travelled to, drawn in its sky): the moon world goes without those its data names
+/// (`moonworld.json` `withoutGrids`: the orbiting moon), every other world has them all.
+pub fn world_has_grid(version: u32, name: &str) -> bool {
+    version != dwell_world::GENERATOR_MOON
+        || !grids::moon_world().without_grids.iter().any(|n| n == name)
+}
+
 /// Feet position players spawn at: near the origin, on open level ground.
 pub fn spawn_point_for(version: u32, world_seed: u64) -> [f64; 3] {
     spawn_point_for_sized(version, world_seed, WorldSize::DEFAULT)
@@ -311,6 +333,11 @@ pub fn spawn_point_for(version: u32, world_seed: u64) -> [f64; 3] {
 pub fn spawn_point_for_sized(version: u32, world_seed: u64, size: WorldSize) -> [f64; 3] {
     if let Some(terrain) = BifacialTerrain::for_generator_sized(version, world_seed, size) {
         return terrain.spawn_point();
+    }
+    // The moon world: its spawn on face A's ground (the cratered rules' own search).
+    if version == dwell_world::GENERATOR_MOON {
+        return grids::CrateredTerrain::moon_world(world_seed, size.world_radius_m() as f64)
+            .spawn_point(dwell_world::Face::A);
     }
     // The flat world's (or the sandbox's) surface: the top of its top layer (row FLAT_TOP_Y − 1),
     // as its shape gives it, so the spawn is on the ground, not inside it.
@@ -358,6 +385,17 @@ pub fn lod_generator_for_sized(version: u32, world_seed: u64, size: WorldSize) -
         let layers = sandbox_layers();
         return Arc::new(move |c, cells| lod::generate_flat_lod_of(&layers, c, cells));
     }
+    // The moon world's distant terrain: the grids' LOD over its cratered columns (grid_lod.rs).
+    if version == dwell_world::GENERATOR_MOON {
+        let moon = Arc::new(grids::CrateredTerrain::moon_world(
+            world_seed,
+            size.world_radius_m() as f64,
+        ));
+        let world = dwell_world::WorldBounds::of(size);
+        return Arc::new(move |c, cells| {
+            grid_lod::generate_grid_lod(&*moon, &world, c, cells, None, None)
+        });
+    }
     Arc::new(lod::generate_flat_lod)
 }
 
@@ -370,6 +408,13 @@ pub fn lod_bounds_for_sized(version: u32, world_seed: u64, size: WorldSize) -> L
     if let Some(terrain) = BifacialTerrain::for_generator_sized(version, world_seed, size) {
         let terrain = Arc::new(terrain);
         return Arc::new(move |level, i, k| terrain.lod_bounds_at(level, i, k));
+    }
+    if version == dwell_world::GENERATOR_MOON {
+        let moon = Arc::new(grids::CrateredTerrain::moon_world(
+            world_seed,
+            size.world_radius_m() as f64,
+        ));
+        return Arc::new(move |level, i, k| grid_lod::grid_lod_bounds(&*moon, level, i, k));
     }
     Arc::new(lod::flat_lod_bounds)
 }

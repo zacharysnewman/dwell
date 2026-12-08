@@ -30,7 +30,7 @@ async function call(page: Page, expression: string): Promise<unknown> {
 
 test('local mode: LOD around the player, and the whole disc after flying up', async ({ page }) => {
   test.setTimeout(330_000);
-  await page.goto('./?local=1');
+  await page.goto('./?local=1&world=terrain');
   // The streamed chunks around the player, then LOD sections beyond them (the chunks may show
   // first: they never wait for the coarse levels).
   await expect

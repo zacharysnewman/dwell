@@ -7,7 +7,7 @@ holds (the first sentence of its `$comment`), the generator that validates it an
 generated files, and the code that reads it directly. Fixtures and golden outputs are left out.
 Regenerate with `node tools/docs/datafiles.mjs`; CI fails when this page is stale.
 
-37 folders, 152 files.
+37 folders, 153 files.
 
 ## `shared/blocks/`
 
@@ -444,6 +444,7 @@ Regenerate with `node tools/docs/datafiles.mjs`; CI fails when this page is stal
 | `grids.json` | The world's voxel grids (docs/proposals/MOON_WORLD.md): every buildable two-faced disc a world has, each with its own frame (where it sits and how it turns: `r… | `crates/dwell-worldgen/src/grids.rs`, `shared/look/daynight.mjs` |
 | `hydrology.json` | The world-scale hydrology prototype (docs/proposals/TERRAIN_HYDROLOGY_AND_VOLUMES.md): a coarse per-seed, per-face map of the eroded land, lakes, flow and rive… | — |
 | `midplane.json` | What lies between the two faces (docs/BIFACIAL_WORLD.md §2, §6; owner 2026-10-21: "add bedrock back in between the two faces … the portals are holes through th… | — |
+| `moonworld.json` | The moon world (owner, 2026-12-07: "Make the moon the default world", "Higher highs and lows on the moon, still keeping 500m of underlayment per side", "increa… | `crates/dwell-worldgen/src/grids.rs` |
 | `placements.json` | Structure placements (docs/WORLD_GENERATION.md §2, docs/STRUCTURES.md §8, ADR 0043): committed structures (shared/structures) the terrain generator stands on i… | `client/src/chisel/state.ts` |
 | `plates.json` | The plate layout a Realistic world's seed draws (docs/proposals/REALISTIC_WORLD.md §3.1, phase R1; owner 2026-11-11: plates decide land and sea, face B its own… | — |
 | `rocks.json` | Geology (systemic terrain T2, ADR 0075): rock types, the strata stacks they form, the rock provinces placing the stacks, and the rule-based shaping of the grou… | `client/src/chisel/state.ts` |

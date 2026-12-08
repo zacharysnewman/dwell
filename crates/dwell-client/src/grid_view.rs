@@ -37,6 +37,27 @@ pub fn day_on_grid(day: &DayState, frame: &GridFrame, grid: u8) -> DayState {
     }
 }
 
+/// The day on the home disc of a world of generator `version`, whose home has air or not (`dwell_worldgen::home_has_air`,
+/// the moon world's none: owner, 2026-12-08, "The sky and clouds should be disabled for now ... It
+/// should look like the moon did before with stars instead"): without air the sky is space at the
+/// ground at every hour, the stars out, no haze and no clouds, as standing on the orbiting moon.
+///
+/// And its sky draws the orbiting moon only if the world has that grid
+/// (`dwell_worldgen::world_has_grid`: the moon world goes without it).
+pub fn day_on_home(day: &DayState, version: u32) -> DayState {
+    let moon_shown =
+        day.moon_shown && dwell_worldgen::world_has_grid(version, crate::render::moon::MOON_GRID);
+    if dwell_worldgen::home_has_air(version) {
+        return DayState { moon_shown, ..*day };
+    }
+    DayState {
+        clouds_shown: false,
+        airless: true,
+        moon_shown,
+        ..*day
+    }
+}
+
 /// The roll (radians about the forward, as the camera's `roll`) that takes the view of look
 /// (`yaw`, `pitch`) on grid `to`'s face `tf` back to the view of look (`from_yaw`, `from_pitch`) on
 /// grid `from`'s face `ff` drawn before a crossing, when both point the same way in the world
@@ -153,6 +174,51 @@ mod tests {
                 );
                 assert_eq!(on.air.stars(v.stars), 1.0, "the stars out at t {t}");
                 assert!(on.air.fog() == 0.0, "no haze");
+            }
+        }
+    );
+
+    dwell_world::both_faces!(
+        /// The moon world's home disc has no air (moonworld.json `atmosphere` false): at its
+        /// ground the sky is space at every hour, the stars out, no haze, no clouds, on face `f`;
+        /// the planet's home keeps its day sky and clouds.
+        fn the_moon_worlds_sky_is_space_with_stars_and_no_clouds(f: FaceFrame) {
+            assert!(!dwell_worldgen::home_has_air(dwell_world::GENERATOR_MOON));
+            assert!(dwell_worldgen::home_has_air(dwell_world::GENERATOR_TERRAIN));
+            for k in 0..48 {
+                let t = f64::from(k) / 48.0;
+                let day = DAY_NIGHT.state(0.0, Some(t), None);
+                let moon =
+                    day_on_home(&day, dwell_world::GENERATOR_MOON).at_eye(9000.0, 0.0, 50_000.0);
+                assert_eq!(moon.air, Air::SPACE, "t {t}");
+                assert!(!moon.clouds_shown, "no clouds at t {t}");
+                let v = moon.of(f);
+                let sky = up_sky(v.sky_zenith, moon.air);
+                assert!(gap(sky, ATMOSPHERE.space_color) < 1e-9, "t {t}: {sky:?}");
+                assert_eq!(moon.air.stars(v.stars), 1.0, "the stars out at t {t}");
+                assert!(moon.air.fog() == 0.0, "no haze");
+                let home = day_on_home(&day, dwell_world::GENERATOR_TERRAIN);
+                assert_eq!(home.pack(f, 1.0, 3.0, 0.001), day.pack(f, 1.0, 3.0, 0.001));
+                assert!(home.clouds_shown);
+            }
+        }
+    );
+
+    dwell_world::both_faces!(
+        /// The moon world's sky draws no orbiting moon (owner, 2026-12-08: "Yes, continue with 1",
+        /// the orbiting moon off, a more planet-like body to come back); the planet's still does.
+        fn the_moon_worlds_sky_has_no_orbiting_moon(f: FaceFrame) {
+            for k in 0..24 {
+                let day = DAY_NIGHT.state(0.0, Some(f64::from(k) / 24.0), None);
+                assert!(day.moon_shown);
+                let moon_world = day_on_home(&day, dwell_world::GENERATOR_MOON);
+                assert!(!moon_world.moon_shown, "no moon disc at hour {k}");
+                let planet = day_on_home(&day, dwell_world::GENERATOR_TERRAIN);
+                assert!(planet.moon_shown, "the planet's moon at hour {k}");
+                assert_eq!(
+                    planet.pack(f, 1.0, 3.0, 0.001),
+                    day.pack(f, 1.0, 3.0, 0.001)
+                );
             }
         }
     );

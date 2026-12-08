@@ -166,8 +166,10 @@ impl Grids {
         }
     }
 
-    /// Every grid with a generator of its own, its saved chunks put back.
+    /// Every grid with a generator of its own that a world of generator `version` has
+    /// (`dwell_worldgen::world_has_grid`), its saved chunks put back.
     pub fn new(
+        version: u32,
         world_seed: u64,
         home_radius_m: f64,
         celestial: Celestial,
@@ -176,6 +178,9 @@ impl Grids {
         let all = dwell_worldgen::grids::grids();
         let mut slots = Vec::new();
         for (i, def) in all.iter().enumerate().skip(1) {
+            if !dwell_worldgen::world_has_grid(version, &def.name) {
+                continue;
+            }
             let (Some((generator, air)), Some(radius)) =
                 (grid_generator(def, world_seed), def.radius_m)
             else {

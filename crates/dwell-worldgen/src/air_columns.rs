@@ -13,6 +13,7 @@ use dwell_world::{
 };
 
 use crate::BifacialTerrain;
+use crate::grids::CrateredTerrain;
 use crate::terrain;
 
 /// A chunk column of a face: what one sky floor is computed for.
@@ -29,6 +30,10 @@ const MAX_CACHED: usize = 16384;
 /// The air test of a generator, its sky floors cached per chunk column and face.
 pub struct AirColumns {
     terrain: Option<Arc<BifacialTerrain>>,
+    /// The moon world's ground (generator version 200, both faces): a chunk column's "sky floor"
+    /// is the highest top row of its columns (BUGS.md #257: with the flat world's test every chunk
+    /// over the flat ground was called air, so the moon's hills were never generated).
+    moon: Option<Arc<CrateredTerrain>>,
     /// The terrain's world (its size's disc and volume; a flat world's the build's).
     world: WorldBounds,
     cache: Mutex<HashMap<SkyColumn, f32>>,
@@ -51,15 +56,36 @@ impl AirColumns {
         size: dwell_protocol::world_size::WorldSize,
     ) -> Arc<Self> {
         let terrain = BifacialTerrain::for_generator_sized(version, world_seed, size).map(Arc::new);
+        let moon = (terrain.is_none() && version == dwell_world::GENERATOR_MOON).then(|| {
+            Arc::new(CrateredTerrain::moon_world(
+                world_seed,
+                size.world_radius_m() as f64,
+            ))
+        });
         Arc::new(Self {
-            world: terrain.as_ref().map_or(WorldBounds::DEFAULT, |t| t.world()),
+            world: terrain.as_ref().map_or(
+                if moon.is_some() {
+                    WorldBounds::of(size)
+                } else {
+                    WorldBounds::DEFAULT
+                },
+                |t| t.world(),
+            ),
             terrain,
+            moon,
             cache: Mutex::new(HashMap::new()),
         })
     }
 
     /// The column whose sky floor chunk `c`'s test needs (None: it needs none).
     fn column_of(&self, c: ChunkCoord) -> Option<SkyColumn> {
+        if let Some(moon) = &self.moon {
+            return (self.moon_trivial(moon, c).is_none()).then(|| SkyColumn {
+                x: c.x,
+                z: c.z,
+                face: face_of_chunk_y(c.y),
+            });
+        }
         self.terrain.as_ref()?;
         let y0 = face_local_chunk(c).y * CHUNK_SIZE;
         if !(SEA_LEVEL..terrain::FACE_MAX_Y).contains(&y0)
@@ -77,6 +103,16 @@ impl AirColumns {
     /// Whether chunk `c` is all air, without computing: `Err` with the column whose sky floor it
     /// waits for.
     pub fn known(&self, c: ChunkCoord) -> Result<bool, SkyColumn> {
+        if let Some(moon) = &self.moon {
+            if let Some(air) = self.moon_trivial(moon, c) {
+                return Ok(air);
+            }
+            let col = self.column_of(c).expect("a moon column");
+            return match self.cache.lock().expect("air cache").get(&col) {
+                Some(&top) => Ok(Self::moon_air_with(c, top)),
+                None => Err(col),
+            };
+        }
         let Some(terrain) = &self.terrain else {
             return Ok(flat_is_air(c));
         };
@@ -91,6 +127,9 @@ impl AirColumns {
 
     /// A column's sky floor (the costly part; the cache untouched).
     pub fn compute(&self, col: SkyColumn) -> f32 {
+        if let Some(moon) = &self.moon {
+            return Self::moon_top(moon, col);
+        }
         self.terrain
             .as_ref()
             .map_or(0.0, |t| t.sky_floor_at(col.x, col.z, col.face))
@@ -112,9 +151,55 @@ impl AirColumns {
             Err(col) => {
                 let floor = self.compute(col);
                 self.insert(col, floor);
-                BifacialTerrain::is_air_chunk_with(&self.world, c, floor)
+                if self.moon.is_some() {
+                    Self::moon_air_with(c, floor)
+                } else {
+                    BifacialTerrain::is_air_chunk_with(&self.world, c, floor)
+                }
             }
         }
+    }
+
+    /// The moon's answer where no column is needed: off the disc or out of the build volume air;
+    /// wholly over the highest ground (`maxM`) air; reaching down to the floor (`minM`) not.
+    fn moon_trivial(&self, moon: &CrateredTerrain, c: ChunkCoord) -> Option<bool> {
+        if self.world.chunk_disc_overlap(c.x, c.z) == DiscOverlap::Outside
+            || !dwell_world::BUILD_VOLUME.chunk_may_hold(c)
+        {
+            return Some(true);
+        }
+        let y0 = face_local_chunk(c).y * CHUNK_SIZE;
+        let rules = moon.rules();
+        if f64::from(y0) * dwell_world::CELL_H > rules.max_m + 1.0 {
+            return Some(true);
+        }
+        if f64::from(y0) * dwell_world::CELL_H < rules.min_m - 1.0 {
+            return Some(false);
+        }
+        None
+    }
+
+    /// The highest top row (face-local) of a chunk column's cells on the moon, as f32.
+    fn moon_top(moon: &CrateredTerrain, col: SkyColumn) -> f32 {
+        let (x0, z0) = (
+            i64::from(col.x) * i64::from(CHUNK_SIZE),
+            i64::from(col.z) * i64::from(CHUNK_SIZE),
+        );
+        let mut top = i64::MIN;
+        for z in 0..i64::from(CHUNK_SIZE) {
+            for x in 0..i64::from(CHUNK_SIZE) {
+                if let Some(t) = moon.top_row(col.face, x0 + x, z0 + z) {
+                    top = top.max(t);
+                }
+            }
+        }
+        if top == i64::MIN { -1.0 } else { top as f32 }
+    }
+
+    /// A moon chunk is air when its lowest face-local row is over its column's highest top.
+    fn moon_air_with(c: ChunkCoord, top: f32) -> bool {
+        let y0 = face_local_chunk(c).y * CHUNK_SIZE;
+        y0 as f32 > top
     }
 
     /// The plain air test, sharing this cache.

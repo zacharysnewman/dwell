@@ -318,7 +318,8 @@ browser tools (e.g. the Chrome DevTools MCP: `evaluate_script`, `performance_sta
 `take_screenshot`).
 
 **Into a world by link, no clicks** (0.44.6): a local world link (`?local=1&seed=<n>`, `&world=` for
-another generator) opens that seed's world file. Add:
+another generator) opens that seed's world file. Without `world=` it is the moon world (owner, 2026-12-08); the planet
+is `world=terrain` (the bench's scenarios and spots, the e2e tests and the recording manifests name it). Add:
 
 - `fresh=1` — the world starts again from its seed: its file deleted first, whatever build saved it
   (no version lock, no prompt; every load of the link starts over).
