@@ -290,6 +290,8 @@ pub struct CraterRules {
     pub datum_m: f64,
     /// The lowest the ground goes (face-local m): overlapping craters stop there.
     pub min_m: f64,
+    /// The highest it goes (face-local m; `maxM`, none when not given: the moon world's 10 km).
+    pub max_m: f64,
     pub plains: NoiseRule,
     pub ridges: RidgeRule,
     pub maria: MariaRule,
@@ -442,6 +444,16 @@ fn crater_rules(g: &Value, at: &str) -> Result<CraterRules, String> {
                 return Err(format!("{at}: `minM` must be under `datumM`"));
             }
             m
+        },
+        max_m: match g.get("maxM") {
+            None => f64::INFINITY,
+            Some(_) => {
+                let m = positive(g, "maxM", at)?;
+                if m <= num(g, "datumM", at)? {
+                    return Err(format!("{at}: `maxM` must be over `datumM`"));
+                }
+                m
+            }
         },
         plains: noise_rule(get(g, "plains", at)?, &format!("{at} plains"))?,
         ridges: RidgeRule {
@@ -699,6 +711,38 @@ pub fn parse_grids(text: &str) -> Result<Vec<GridDef>, String> {
 }
 
 /// The build's grids (`grids.json`); a bad file panics with its message (CI's tests parse it).
+/// The moon world's data (`shared/worldgen/moonworld.json`; owner 2026-12-07).
+pub struct MoonWorld {
+    pub seed_salt: u64,
+    pub rules: Arc<CraterRules>,
+}
+
+pub const MOON_WORLD_JSON: &str = include_str!("../../../shared/worldgen/moonworld.json");
+
+/// Parses the moon world's data, naming what's wrong.
+pub fn parse_moon_world(text: &str) -> Result<MoonWorld, String> {
+    let v: Value = serde_json::from_str(text).map_err(|e| format!("moonworld.json: {e}"))?;
+    let at = "moonworld.json";
+    let seed_salt = v
+        .get("seedSalt")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| format!("{at}: `seedSalt` must be a whole number"))?;
+    let g = get(&v, "generator", at)?;
+    if g.get("kind").and_then(Value::as_str) != Some("cratered") {
+        return Err(format!("{at}: `generator.kind` must be `cratered`"));
+    }
+    Ok(MoonWorld {
+        seed_salt,
+        rules: Arc::new(crater_rules(g, &format!("{at} generator"))?),
+    })
+}
+
+/// The build's moon world.
+pub fn moon_world() -> &'static MoonWorld {
+    static W: OnceLock<MoonWorld> = OnceLock::new();
+    W.get_or_init(|| parse_moon_world(MOON_WORLD_JSON).unwrap_or_else(|e| panic!("{e}")))
+}
+
 pub fn grids() -> &'static [GridDef] {
     static GRIDS: OnceLock<Vec<GridDef>> = OnceLock::new();
     GRIDS.get_or_init(|| parse_grids(GRIDS_JSON).unwrap_or_else(|e| panic!("{e}")))
@@ -1040,7 +1084,28 @@ impl CrateredTerrain {
         let GridGenerator::Cratered(rules) = &def.generator else {
             return None;
         };
-        let seed = def.seed(world_seed);
+        Some(Self::with_rules(
+            rules.clone(),
+            def.radius_m?,
+            def.seed(world_seed),
+            &def.name,
+        ))
+    }
+
+    /// The moon world's home disc (`shared/worldgen/moonworld.json`, generator version 200): its
+    /// rules over the world's own radius `radius_m`, seeded from `world_seed`.
+    pub fn moon_world(world_seed: u64, radius_m: f64) -> Self {
+        let w = moon_world();
+        Self::with_rules(
+            w.rules.clone(),
+            radius_m,
+            world_seed ^ w.seed_salt,
+            "dwell:moonworld",
+        )
+    }
+
+    /// A cratered disc of `radius` m from `rules`, its faces seeded from `seed` (`name` for messages).
+    pub fn with_rules(rules: Arc<CraterRules>, radius: f64, seed: u64, grid: &str) -> Self {
         let block = dwell_blocks::require(&rules.block);
         let mare_block = dwell_blocks::require(&rules.maria.block);
         let mut pieces = Vec::new();
@@ -1051,22 +1116,21 @@ impl CrateredTerrain {
                     let st = dwell_world::ramps::steep_cells_flooded(name, facing, false);
                     let (Some(g), Some(st)) = (g, st) else {
                         panic!(
-                            "grid `{}`: `generator.ramps` shapes ramps but `{name}` has no ramp family (blocks `rampFamilies`)",
-                            def.name
+                            "grid `{grid}`: `generator.ramps` shapes ramps but `{name}` has no ramp family (blocks `rampFamilies`)"
                         );
                     };
                     pieces.push((m, facing, g, st));
                 }
             }
         }
-        Some(Self {
-            rules: rules.clone(),
-            radius: def.radius_m?,
+        Self {
+            rules,
+            radius,
             seeds: [face_seed(seed, Face::A), face_seed(seed, Face::B)],
             block,
             mare_block,
             pieces,
-        })
+        }
     }
 
     /// The build's grid `name` in the world of `world_seed` (`dwell:moon`).
@@ -1216,7 +1280,7 @@ impl CrateredTerrain {
                 .iter()
                 .map(|c| c.profile((c.x - x).hypot(c.z - z), f))
                 .sum::<f64>();
-        h.max(self.rules.min_m)
+        h.clamp(self.rules.min_m, self.rules.max_m)
     }
 
     /// The ground's height (face-local m) at (x, z): what a player would stand on.

@@ -81,6 +81,13 @@ pub fn generator_for_sized(version: u32, world_seed: u64, size: WorldSize) -> Ch
     if version == GENERATOR_SANDBOX {
         return flat_generator_of(sandbox_layers());
     }
+    if version == dwell_world::GENERATOR_MOON {
+        let moon = Arc::new(grids::CrateredTerrain::moon_world(
+            world_seed,
+            size.world_radius_m() as f64,
+        ));
+        return Arc::new(move |coord, chunk| moon.generate(coord, chunk));
+    }
     flat_generator()
 }
 
