@@ -859,6 +859,20 @@ two giant craters (12–30 km radius) a disc; counts falling as the square of th
 ground (over 35°) under a tenth of the disc, a bad entry naming its field.
 Owner (2026-12-08, asked keep real heights / taller giant craters / scale everything up): "Keep real heights
 (Recommended)": highs about 4.5–6 km (giant crater rims); 10 km stays only as the cap (`maxM`).
+Owner (2026-12-08, after): "Real moon ranges from around -9km to 10km". (Asked how to apply it: the global range spans
+3,474 km, its lowest point the 2,500 km South Pole–Aitken basin; a 100 km region spans a few km.)
+Owner (2026-12-08): "Let's make a solid 500km underlayment which essentially means a minimum 500 km between bedrock
+and any part of the moon surface. With full km range with -8km and +8km for simplicity sake." Read as 500 m (the disc
+is 100 km across and the build space ±25 km; told the owner): the ground from 500 m over the midplane (−8 km) to
+16.5 km (+8 km) about a datum at 8.5 km, filling that range.
+**Owner should see:** a moon whose lowest basins sit 500 m over bedrock and highest rims 16 km over it, with real crater
+shapes; nowhere thinner than 500 m of rock.
+Built (2026-12-08): moonworld.json: `datumM` 8500, `maxM` 16500 (`minM` 500); `plains` now swells across the whole disc
+(13 km amplitude, 90 km wavelength, 2 octaves) carrying highlands and lowlands; `ridges` 1 km massifs; maria 2 km deep
+with 6 km edges (4 km over 3.6 km was a cliff); giant craters deeper (0.15 of the radius, rims 0.06, caps 6 km and
+2.5 km). Over five seeds each disc spans 10–15 km, together reaching the 500 m floor and 16.5 km; steep ground (over
+35°) about 8–11 %. Tests: `moon_world.rs` pins 500 m / 8.5 km / 16.5 km and lows under 2 km, highs over 14 km (seeds
+7 and 42, both faces); `dwell-sim` `moon_world.rs` checks the joining player stands within it.
 
 **Owner should see:** a new world opens on the moon (both faces), its terrain up to 10 km high over a moon as big as the
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming

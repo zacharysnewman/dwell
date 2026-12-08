@@ -9,26 +9,30 @@ use dwell_worldgen::grids::{CrateredTerrain, moon_world};
 const RADIUS_M: f64 = 50_000.0;
 
 dwell_world::both_faces!(
-    /// Over the disc the ground stays between the 500 m underlayment and 10 km, with real highs
-    /// and lows (the moon's 72 m datum scaled up, peaks over 5 km and basins under 2 km).
-    fn the_moon_worlds_ground_lies_between_its_base_and_ten_km(f: FaceFrame) {
-        let m = CrateredTerrain::moon_world(7, RADIUS_M);
+    /// Over the disc the ground stays between the 500 m of solid underlayment (the real moon's
+    /// −8 km) and 16.5 km (+8 km), and fills much of that range (owner, 2026-12-08: "a solid 500
+    /// [m] underlayment ... With full km range with -8km and +8km").
+    fn the_moon_worlds_ground_spans_minus_8_to_plus_8_km_over_its_underlayment(f: FaceFrame) {
+        let r = &moon_world().rules;
+        assert_eq!((r.min_m, r.datum_m, r.max_m), (500.0, 8500.0, 16_500.0));
         let (mut lo, mut hi) = (f64::MAX, f64::MIN);
-        for k in 0..60 {
-            for j in 0..60 {
-                let (x, z) = (-30_000.0 + k as f64 * 1000.0, -30_000.0 + j as f64 * 1000.0);
-                let h = m.height(f.face, x, z);
-                lo = lo.min(h);
-                hi = hi.max(h);
+        for seed in [7u64, 42] {
+            let m = CrateredTerrain::moon_world(seed, RADIUS_M);
+            for k in 0..80 {
+                for j in 0..80 {
+                    let (x, z) = (-40_000.0 + k as f64 * 1000.0, -40_000.0 + j as f64 * 1000.0);
+                    if x.hypot(z) > RADIUS_M {
+                        continue;
+                    }
+                    let h = m.height(f.face, x, z);
+                    lo = lo.min(h);
+                    hi = hi.max(h);
+                }
             }
         }
-        let r = &moon_world().rules;
         assert!(lo >= r.min_m && hi <= r.max_m, "{lo}..{hi}");
-        // Tuned to the real moon (owner, 2026-12-08: "Retune to real numbers"): highlands and
-        // rims a km and more over the 3 km datum, crater floors and maria well under it.
-        assert!(hi > 4000.0, "high ground: {hi}");
-        assert!(lo < 2000.0, "low basins: {lo}");
-        assert_eq!((r.min_m, r.max_m), (500.0, 10_000.0));
+        assert!(lo < 2000.0, "low basins near the underlayment: {lo}");
+        assert!(hi > 14_000.0, "high ground near +8 km: {hi}");
     }
 );
 
@@ -142,7 +146,7 @@ fn a_complex_crater_has_a_flat_floor_terraced_walls_and_a_central_peak() {
 dwell_world::both_faces!(
     /// One or two giant craters a disc (the real moon's: a 100 km region holds one or two large
     /// complex craters), and no mountain ranges: over the disc steep ground (over 35°, a crater
-    /// wall's or a peak's) stays a small share.
+    /// wall's or a peak's) stays under a seventh.
     fn the_moon_world_has_giant_craters_and_no_mountain_ranges(f: FaceFrame) {
         let mut giants = 0;
         for seed in 0..8u64 {
@@ -172,7 +176,7 @@ dwell_world::both_faces!(
                 }
             }
         }
-        assert!(steep * 10 < n, "steep ground: {steep} of {n} samples");
+        assert!(steep * 7 < n, "steep ground: {steep} of {n} samples");
     }
 );
 

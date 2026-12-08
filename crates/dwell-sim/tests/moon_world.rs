@@ -22,7 +22,7 @@ fn a_player_joins_the_moon_world_and_stands_on_its_ground() {
     }
     let feet = f.server.feet_of(w.player_id).expect("a live player");
     assert!(
-        feet[1] >= 500.0 && feet[1] <= 10_000.0,
+        feet[1] >= 500.0 && feet[1] <= 16_500.0,
         "on the moon's ground: {feet:?}"
     );
 }
