@@ -810,6 +810,10 @@ clear. Wait to run any smoke tests until the end of the functional list, we're r
 right now which is pretty ram heavy." (The suites started were stopped; the broken moon is in FUTURE.md only.)
 Owner (2026-12-07, after the plan): "Go ahead and do smoke tests." (Run on the branch as built: the suites, then a
 browser check of a new moon world; steps 1–3 of the plan wait for the owner's go.)
+Smoke tests (2026-12-08): dwell-world all pass; dwell-worldgen all pass but `realistic_golden` (fails on main too:
+the block registry changed since its golden, RISKS.md §3); dwell-sim all 62 binaries pass (the moon join test too);
+client typecheck and 1261 tests pass. Browser: the New world form defaults to Moon, the world loads in under a second
+and the player walks, but from the ground floating slabs cover the view (BUGS.md #257); from above it draws right.
 
 **Owner should see:** a new world opens on the moon (both faces), its terrain up to 10 km high over a moon as big as the
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming
