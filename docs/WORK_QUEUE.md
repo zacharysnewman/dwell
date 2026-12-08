@@ -814,6 +814,13 @@ Smoke tests (2026-12-08): dwell-world all pass; dwell-worldgen all pass but `rea
 the block registry changed since its golden, RISKS.md §3); dwell-sim all 62 binaries pass (the moon join test too);
 client typecheck and 1261 tests pass. Browser: the New world form defaults to Moon, the world loads in under a second
 and the player walks, but from the ground floating slabs cover the view (BUGS.md #257); from above it draws right.
+Owner (2026-12-08, on the screenshots): "It looks like you're inside the ground in a lot of the screenshots. Can we make
+spawn come from above so you're always correctly on the surface?" (#257 may be the camera inside the ground.)
+**Owner should see:** a new moon world (and any world) starts with the player standing on the surface, never inside it.
+Checked (2026-12-08): the moon's spawn is on its generated ground for 5 seeds (feet one row over the column's top solid
+cell, VoxelWorld from `generator_for(200)`), and in the browser the player stood and walked downhill. The "inside the
+ground" look is likely the drawing (#257): coarse distant sections standing over the real surface near the player.
+Asked the owner whether to still add a drop from above as a safeguard.
 
 **Owner should see:** a new world opens on the moon (both faces), its terrain up to 10 km high over a moon as big as the
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming
