@@ -895,6 +895,15 @@ version), the client's travel map leaves it out (`TravelMap::for_world`), the sk
 Built, step 2 (2026-12-08): a link without `?world=` (or with an unknown one) opens the moon world
 (`client/src/local/world.ts` `parseLocalWorld`; red → green in `world.test.ts`). The bench's scenario and spot links,
 More options' Play, the e2e specs and the recording manifests now name `world=terrain` where they meant the planet.
+Owner (2026-12-08), told gravity was still the planet's: "Yes it should be moon gravity default."
+**Owner should see:** on the moon world you fall slowly and jump about six times as high (the orbiting moon's ⅙
+gravity); the planet world unchanged.
+Built (2026-12-08): `moonworld.json` `gravityScale` 0.1667 (`MoonWorld::gravity_scale`, `dwell_worldgen::home_gravity_scale`),
+through the controller's per-player gravity scale the orbiting moon uses (the take-off speed kept, so a jump goes 1/scale
+as high): the server's players spawn with it (`Players::set_spawn_gravity_scale`) and take it on coming home, and the
+client's travel rules give home that scale (`TravelMap::for_world`), so the prediction falls as the server does. Red →
+green: `dwell-sim` `moon_world.rs` `the_moon_world_has_the_moons_gravity` (the player's scale ⅙, a jump over 4× the flat
+world's), with `the_clients_travel_rules_give_the_moon_worlds_home_the_moons_gravity`. Air is still the planet's (drag).
 
 **Owner should see:** a new world opens on the moon (both faces), its terrain up to 10 km high over a moon as big as the
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming

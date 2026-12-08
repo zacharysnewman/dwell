@@ -611,7 +611,8 @@ layer — so a player can rise from the ground to see the whole world (ARCHITECT
   take-off speed kept, so a jump rises 1/scale as high (scale 1: the same bits). Neither is on the
   wire: the predictor predicts the slider's speed and home gravity until M-7b's client follow-up. The
   server (M-7b, MOON_WORLD.md §7.2) sets both on every player each tick (far flight from its world
-  position; the grid's scale when carried in, 1 when carried home) and runs an away player's
+  position; the grid's scale when carried in, home's when carried home: 1, the moon world's ⅙,
+`moonworld.json` `gravityScale`, which its players also spawn with, `Players::set_spawn_gravity_scale`) and runs an away player's
   controller in its grid's space; `travel::carry` moves it between the spaces. A player
   moved into another grid's space keeps its controller state (`restore`) and takes that grid's face
   (`settle_face`, the vertical state mirrored as at a midplane crossing).

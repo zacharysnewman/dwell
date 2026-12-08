@@ -355,6 +355,12 @@ impl Predictor {
 
     /// Runs the grids' travel rules before each predicted tick (MOON_WORLD.md §7.3).
     pub fn set_travel(&mut self, travel: Box<dyn GridTravel>) {
+        // A player already predicted takes its grid's gravity from the new rules (the moon
+        // world's home ⅙, as the server's).
+        if let Some(h) = self.handle {
+            self.players
+                .set_gravity_scale(h, travel.gravity_scale(self.grid));
+        }
         self.travel = Some(travel);
     }
 
@@ -627,8 +633,16 @@ impl Predictor {
             let face = face_of_flags(l.controller.flags, controller_flags::FACE_B);
             let up = DVec3::from(face.up());
             let feet = center - up * f64::from(self.config.half_height(false));
-            self.players
-                .spawn(&mut self.physics, self.config, feet, 0.0)
+            // Under its grid's gravity, as the server's (home's: the moon world's ⅙).
+            let scale = self
+                .travel
+                .as_ref()
+                .map_or(1.0, |t| t.gravity_scale(self.grid));
+            let h = self
+                .players
+                .spawn(&mut self.physics, self.config, feet, 0.0);
+            self.players.set_gravity_scale(h, scale);
+            h
         });
         let grid = snapshot.grid.map_or(0, |g| g.grid);
         self.regrid(grid, center, Vec3::from(l.velocity));

@@ -316,6 +316,16 @@ pub fn home_has_air(version: u32) -> bool {
     version != dwell_world::GENERATOR_MOON || grids::moon_world().atmosphere
 }
 
+/// The surface gravity of the home disc of a world of generator `version`, × the planet's: the moon
+/// world's per its data (`moonworld.json` `gravityScale`, the moon's ⅙), every other world's 1.
+pub fn home_gravity_scale(version: u32) -> f64 {
+    if version == dwell_world::GENERATOR_MOON {
+        grids::moon_world().gravity_scale
+    } else {
+        1.0
+    }
+}
+
 /// Whether a world of generator `version` has the `grids.json` grid `name` (built by the server,
 /// travelled to, drawn in its sky): the moon world goes without those its data names
 /// (`moonworld.json` `withoutGrids`: the orbiting moon), every other world has them all.
