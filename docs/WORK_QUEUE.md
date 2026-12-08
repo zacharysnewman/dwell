@@ -764,6 +764,23 @@ Asked which drag (player / player keeping fall damage / everything) → "Player,
 **Owner should see:** the measurements; then the height grid drawing all water but the falls with no seams on the
 map (side and stacked near 0, falls' joins counted); then both in game to compare.
 
+## The moon as the world (owner, 2026-12-07)
+
+"We'll just document the conceptual changes and make the functional changes:
+Functional
+- Not bifacial anymore
+- Higher highs and lows on the moon, still keeping 500m of underlayment per side.
+- Make the moon the default world.
+- Don't delete the generation logic, but disable the earth planet, which should dramatically reduce generation time
+- We'll increase the max elevation of the moon up to 10km, scaling up the terrain, increase the moon radius to the same
+  size as the planet.
+Conceptual
+- The new main goal is that we are terraforming the moon.
+- All of our simulation systems will end up being progressive from 0, water, gravity, rain, erosion, plant growth, etc."
+**Owner should see:** a new world opens on the moon (one face), its terrain up to 10 km high over a moon as big as the
+planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming
+goal and that every simulation system grows from zero.
+
 ## Cherry-picked next (owner, 2026-11-26)
 
 "We're going to cherry pick since we're low on tokens. Add the door and ladder recipes. Character painting. Inventory
