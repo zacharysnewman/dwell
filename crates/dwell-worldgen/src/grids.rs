@@ -778,6 +778,9 @@ pub struct MoonWorld {
     /// given): not built, not travelled to, not drawn in its sky (owner, 2026-12-08: the orbiting
     /// moon off, "we'll be adding back an alternative version of this that looks more planet like").
     pub without_grids: Vec<String>,
+    /// Its surface gravity × the planet's (`gravityScale`, 1 when not given; owner, 2026-12-08:
+    /// "Yes it should be moon gravity default"): every player on its home disc falls by it.
+    pub gravity_scale: f64,
 }
 
 pub const MOON_WORLD_JSON: &str = include_str!("../../../shared/worldgen/moonworld.json");
@@ -822,8 +825,16 @@ pub fn parse_moon_world(text: &str) -> Result<MoonWorld, String> {
             out
         }
     };
+    let gravity_scale = match v.get("gravityScale") {
+        None => 1.0,
+        Some(g) => g
+            .as_f64()
+            .filter(|g| *g > 0.0 && *g <= 10.0)
+            .ok_or_else(|| format!("{at}: `gravityScale` must be a number in (0, 10]"))?,
+    };
     Ok(MoonWorld {
         seed_salt,
+        gravity_scale,
         rules: Arc::new(crater_rules(g, &format!("{at} generator"))?),
         atmosphere,
         without_grids,

@@ -221,6 +221,8 @@ pub struct TravelMap {
     pub home_radius_m: f64,
     /// The other grids: their `grids.json` index, data and radius.
     pub grids: Vec<(u8, &'static GridDef, f64)>,
+    /// The home disc's gravity × the planet's (`for_world`: the moon world's ⅙).
+    pub home_gravity_scale: f64,
 }
 
 impl TravelMap {
@@ -242,6 +244,7 @@ impl TravelMap {
             home: &all[0],
             home_radius_m,
             grids,
+            home_gravity_scale: 1.0,
         }
     }
 
@@ -253,6 +256,7 @@ impl TravelMap {
     pub fn for_world(mut self, version: u32) -> Self {
         self.grids
             .retain(|g| dwell_worldgen::world_has_grid(version, &g.1.name));
+        self.home_gravity_scale = dwell_worldgen::home_gravity_scale(version);
         self
     }
 
@@ -322,7 +326,7 @@ impl dwell_physics::predictor::GridTravel for TravelMap {
             to: 0,
             position,
             velocity,
-            gravity_scale: 1.0,
+            gravity_scale: self.home_gravity_scale as f32,
             air_density: None,
         })
     }
@@ -333,7 +337,8 @@ impl dwell_physics::predictor::GridTravel for TravelMap {
     }
 
     fn gravity_scale(&self, grid: u8) -> f32 {
-        self.def(grid).map_or(1.0, |g| g.1.gravity_scale as f32)
+        self.def(grid)
+            .map_or(self.home_gravity_scale as f32, |g| g.1.gravity_scale as f32)
     }
 
     fn air_density(&self, grid: u8) -> Option<f32> {

@@ -1416,6 +1416,10 @@ impl Server {
         // Its collision's reach generates at most a few chunks a tick; the generation jobs bring
         // the rest first (priority 0, the owner's "the server never drops below 60fps").
         players.set_reach_generates(Some(REACH_GENERATES_PER_TICK));
+        // The home disc's gravity (the moon world's ⅙, `moonworld.json` `gravityScale`).
+        players.set_spawn_gravity_scale(
+            dwell_worldgen::home_gravity_scale(config.generator_version) as f32,
+        );
         let lod_threads = config
             .lod_threads
             .unwrap_or(usize::from(config.worldgen_threads > 0));
