@@ -837,6 +837,14 @@ after: the spawn (seed 7) is on a narrow 9.5 km peak and the player slides ~1 km
 On the craters: the moon world scaled the orbiting moon's noise far more than its craters (ridges 12 m → 7 km, plains
 5 → 300 m, maria 14 → 1500 m, but the crater size classes unchanged, depth caps 40 → 2000 m): craters of tens to
 hundreds of metres are lost on 7 km ridges. Asked the owner how to rebalance.
+Owner (2026-12-08, asked crater-led / keep ridges / lower and dig): "Examine the real moon's terrain, see if you can
+find a height map."
+Found (2026-12-08): real height maps exist and are public domain: USGS's LRO LOLA global DEM (118 m a pixel, int16 ×
+0.5 m, one ~8 GB GeoTIFF; the LOLA+Kaguya merge at 59 m for 60°S–60°N). The real moon: about −9 km to +11 km over the
+whole globe; simple craters (under ~15–20 km) about 0.2 deep for their width, complex craters 0.1 down to 0.01 with
+flat floors, terraced walls and central peaks; no 7 km ridges every 10 km. A 100 km disc is the size of one big crater
+(Tycho 85 km across, ~4.8 km deep; Copernicus 93 km, ~3.8 km): a real 100 km region rarely spans 10 km of relief.
+Asked the owner: a real patch as the disc's base, or the procedural rules retuned to the real moon's numbers.
 
 **Owner should see:** a new world opens on the moon (both faces), its terrain up to 10 km high over a moon as big as the
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming
