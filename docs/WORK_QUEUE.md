@@ -918,7 +918,11 @@ level 1: 30 000 m/s before, 11.3 after). The flights that catch the moon or the 
 Owner (2026-12-08), on huge frame drops on the moon: "My guess is the vertical chunks. Or bifacial side. I notice lowering
 the render from high to medium seems to bring framerate up. So it seems like rendering is likely the cost?" Offered a bench
 pass (the moon at High, then each of Medium's cuts alone: shadows, SSAO, shafts, bloom, torch shadows, LOD memory): "Yes
-do it".
+do it". Benched on an M1 at 1280×720 (steady, walking, flying 64 and 181 m/s): no drops, High 4–8.5 ms GPU. Owner: "I was
+running on a 64GB M3 Max MacBook Pro in Chrome." At a 16" Retina window (1728×1117 × 2) on the M1, walking at High: GPU frame p95 18.1 ms (Medium 14.1); the full-resolution
+post passes dominate (composite 11 ms, shafts 5.4, SSAO 4.6, sun shadows 3.2 while walking); any one of SSAO off, shafts
+low or bloom low alone saves about 1 ms, Medium about 4. No steady drop on the M3 Max expected from these: open question
+to the owner what the drops look like (a steady low fps or hitches) and where.
 **Owner should see:** a measured answer naming which setting (or which drawn thing) costs the moon its frame rate, then a
 fix that keeps High smooth on the moon.
 Owner (2026-12-08): "Show the moon from the side past the edge, to see what it looks like from the side."
