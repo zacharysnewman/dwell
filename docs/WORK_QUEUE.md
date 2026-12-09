@@ -1032,6 +1032,12 @@ Building: "Let's start with bought pieces only. We'll expand slowly on what you 
 feeding and selling; every building piece comes from the merchant; the set grows slowly.)
 Version 1's goal: "Expand the oasis, explore, and defend."
 What threatens the oasis: "Decide later" (defend stays a goal; the threat gets its own design pass).
+What exploring finds: "Resources only" (dry ice and the two asteroid kinds; reach grows with the sphere).
+The sphere through the disc: "Clip at the midplane" (a sphere's gravity and air stay on its Pedestal's own face).
+Feeding: "A Pedestal panel" (use the Pedestal to open a panel: CO2 pool, oxygen, both tiers, the next upgrade's cost;
+feed from the inventory and buy upgrades there).
+The sphere's edge: "A faint shimmer" (a barely-there shimmering shell where the sphere meets ground and sky, stronger
+up close; the sky inside turning blue as the air thickens).
 
 **Owner should see:** a new world opens on the moon (both faces), its terrain up to 10 km high over a moon as big as the
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming
