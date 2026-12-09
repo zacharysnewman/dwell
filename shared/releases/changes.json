@@ -2,6 +2,13 @@
   "$comment": "What changed in each build (docs/RELEASES.md §3): a few short lines per version, newest first, shown on the launcher's version page and in the main menu's Versions page. Every release needs its entry: a client test fails when client/package.json's version has none, and the release script refuses to publish without one. Earlier entries were drafted from the merged pull requests' titles (2026-10-28).",
   "versions": [
     {
+      "version": "0.77.2",
+      "changes": [
+        "Flying goes exactly the speed the flight slider shows, everywhere, with no extra speed far from the ground (Run still multiplies it).",
+        "The orbiting moon and sun in the planet world can no longer be reached by flying, for now."
+      ]
+    },
+    {
       "version": "0.77.1",
       "changes": [
         "The moon world has the moon's gravity: you fall slowly and jump about six times as high."
