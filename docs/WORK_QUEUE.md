@@ -955,6 +955,31 @@ Section 2, what a blackout costs and where you wake: "Free, nearest woken, may b
 gear, etc." (No cost for now; wake at the nearest woken Pedestal; penalties maybe later.)
 Section 2, the dome's shape: "True hemisphere (1×)" (as tall at its centre as its radius: 1 km for the 1 km tier; its
 volume ⅔πr³; ground near the rim can rise out of it).
+Section 3 (asked one rule at a time after the owner: "This is a lot of questions at once, how water, dust, plants, etc
+work inside vs outside."). Water past the dome's edge: "Boils off at the edge" (it vanishes in a steam puff; rivers end at
+the dome).
+Owner (2026-12-09): "Pedestals also replace shrines." (the resurrection shrines, docs/SHRINES.md: on the moon the woken
+Pedestals are where players respawn). "Instead of a hemisphere it may make more sense to just be a sphere." (the 1 g and
+air field is a sphere centred on the Pedestal, reaching underground too). Section 3, plants need CO2 (owner: "They need
+CO2. What are some ways or things that to generate that?"); offered a starter trickle from the Crystal, carbon asteroids,
+dry ice in dark craters, decay and fires: "I think we'll do dry ice and decay sustains. Ensure these are truly fleshed out
+before moving on from this section."
+Dry ice: "I do want to keep the dry ice simple"; where it is found: "Crater bottoms" (a dry-ice block on crater floors, no
+shadow rules).
+Dry ice, use: "Feed the Pedestal" (each block fed adds a fixed amount of CO2 to that oasis at once).
+Decay, the model: "Upkeep for CO2 needed by living plants, they effectively generate both CO2 and O2 at the same time.
+This means that you could still run low on O2 if there aren't enough plants, but existing plants won't die due to lack of
+CO2." (A living plant covers its own CO2 upkeep and makes O2; the oxygen level follows how many plants the oasis's air
+holds; plants never die of CO2 shortage.)
+What the oasis's CO2 (from dry ice) pays for: "Growth and dome upgrades" (each new plant that spreads or sprouts draws a
+one-time CO2 cost from the Pedestal's pool, and each Super-Mass tier needs a CO2 amount to fill its bigger sphere).
+Asked whether tan soil dries back to dust: "I think this is a broader question that touches on rain, the possibility of
+collapsing pedestal areas, soil, and soil wetness". Split into collapse, rain, wetness, soil; collapse first: "Decide
+later" (built as permanent progress for now, collapse revisited after a playtest).
+Rain: "Yes, once air is thick" (past an air level, clouds form inside the sphere and rain falls within it, wetting ground
+the rivers don't reach: the sky and clouds' return over terraformed areas).
+Wetness: "Spread needs wet soil" (each patch of soil has a wetness raised by nearby water and rain, slowly drying; plants
+spread only onto wet tan soil; existing plants never die of dryness while oases are permanent).
 
 **Owner should see:** a new world opens on the moon (both faces), its terrain up to 10 km high over a moon as big as the
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming
