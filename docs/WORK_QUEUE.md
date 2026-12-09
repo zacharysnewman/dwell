@@ -1038,6 +1038,11 @@ Feeding: "A Pedestal panel" (use the Pedestal to open a panel: CO2 pool, oxygen,
 feed from the inventory and buy upgrades there).
 The sphere's edge: "A faint shimmer" (a barely-there shimmering shell where the sphere meets ground and sky, stronger
 up close; the sky inside turning blue as the air thickens).
+Owner (2026-12-09): "We'll likely need to adjust the starting state of the first pedestal, possibly a preexisting village
+or cave dwellings. Something like that." (The first Pedestal may start with a settlement already there.)
+Inhabited or abandoned: "We'll design more later but in theory it'll be a village with gray ruins out beyond the safe
+zone. The lore of it is that people settled here long ago and eventually everything slowly collapsed inward to where it is
+now. Some pedestals may have people most are completely abandoned."
 
 **Owner should see:** a new world opens on the moon (both faces), its terrain up to 10 km high over a moon as big as the
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming
