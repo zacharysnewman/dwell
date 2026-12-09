@@ -928,6 +928,13 @@ fix that keeps High smooth on the moon.
 Owner (2026-12-08): "Show the moon from the side past the edge, to see what it looks like from the side."
 **Owner should see:** screenshots from beyond the disc's rim at midplane height: the moon's edge in profile, both faces'
 relief and the 1 km of underlayment between them.
+Owner (2026-12-09), handing over another agent's "Localized Lunar Terraforming: Lore & Gameplay Systems Blueprint" (Pedestals
+with a Water Crystal and Super-Mass core, an oxygen meter tied to the gravity radius, water turning moon dust to tan soil,
+asteroid resources, corrupted plant creatures that become trees, a network of oases): "Can you turn this into a Claude
+doc. It's from another agent which may have added stuff so it's essentially "untrusted" from a design standpoint".
+Made as a Claude doc, marked an unreviewed draft: https://claude.ai/artifact/RXxzJAz15afjk9WtWt7R2b. Not adopted; each
+system needs the owner's yes.
+**Owner should see:** the blueprint as a Claude doc, every section kept, flagged as not yet approved design.
 
 **Owner should see:** a new world opens on the moon (both faces), its terrain up to 10 km high over a moon as big as the
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming
