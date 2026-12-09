@@ -935,6 +935,26 @@ doc. It's from another agent which may have added stuff so it's essentially "unt
 Made as a Claude doc, marked an unreviewed draft: https://claude.ai/artifact/RXxzJAz15afjk9WtWt7R2b. Not adopted; each
 system needs the owner's yes.
 **Owner should see:** the blueprint as a Claude doc, every section kept, flagged as not yet approved design.
+Owner (2026-12-09): "Talk to me about it. Let's work through each section and evaluate each design decision to ensure
+we're on track." Section 1, asked whether the Super-Mass core really changes gravity: "Real gravity 1g inside, "upgrading"
+it increases its cylindrical radius". Read: inside an active oasis gravity is the planet's 1 g, outside the moon's ⅙; the
+field is a cylinder about the Pedestal (along the face's up), and each upgrade widens its radius.
+Section 1, the oasis size: "Let's start with 1km max radius, but this is a tentative decision we'll reevaluate after
+testing a built version." (A maxed oasis 2 km across; data, retuned after a playtest.)
+Section 1, where Pedestals come from: "Dormant, world-placed only" (generated sites, spaced so their 1 km oases stay
+apart, as the shrines are placed; players find and wake them; no player-built Pedestals).
+Section 2, outside breathable air: "Suit O2 drains, then damage" (a suit oxygen bar drains in vacuum or thin air and
+refills in breathable air; empty, the player takes suffocation damage until they die or get back).
+Owner (2026-12-09), correcting: "Oh I said cylindrical gravity area but I meant dome-like" (the 1 g field is a dome over
+the Pedestal, not a cylinder: its height grows with its radius, so its volume grows as the cube). On the vacuum: "Instead
+of "damage" from O2. You should start to black out (dark spotty vignette in vision, slowly grows) until you black out
+completely and start back at base "pedestal"." (No suffocation damage: an empty suit grows a dark, spotty vignette until
+the player blacks out and wakes at their base Pedestal.) And the review's aim: each decision should "mechanically make
+sense".
+Section 2, what a blackout costs and where you wake: "Free, nearest woken, may be consequences later, lost items, damaged
+gear, etc." (No cost for now; wake at the nearest woken Pedestal; penalties maybe later.)
+Section 2, the dome's shape: "True hemisphere (1×)" (as tall at its centre as its radius: 1 km for the 1 km tier; its
+volume ⅔πr³; ground near the rim can rise out of it).
 
 **Owner should see:** a new world opens on the moon (both faces), its terrain up to 10 km high over a moon as big as the
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming
