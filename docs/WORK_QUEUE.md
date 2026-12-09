@@ -980,6 +980,16 @@ Rain: "Yes, once air is thick" (past an air level, clouds form inside the sphere
 the rivers don't reach: the sky and clouds' return over terraformed areas).
 Wetness: "Spread needs wet soil" (each patch of soil has a wetness raised by nearby water and rain, slowly drying; plants
 spread only onto wet tan soil; existing plants never die of dryness while oases are permanent).
+Section 3 confirmed ("Move to section 4"); the plant order is settled with section 5. Section 4, what asteroids supply:
+"Crystal feed + Super-Mass" (two asteroid materials, one for the Water Crystal's tiers, one for the Super-Mass tiers; the
+draft's fertiliser role dropped).
+Where asteroids are: "Let's start with scattered on the surface with fresh impacts as a possible future feature." (asteroid
+nodes strewn over the surface, independent of craters; new impacts over time go to FUTURE).
+Asteroid types: "Two kinds of asteroid" (each one kind, readable at a glance: one for Crystal feed, one for Super-Mass).
+Mining: "A cluster of ore blocks" (each asteroid a half-buried lump of its own blocks, broken with a tool through block
+damage, each dropping its material; gone once mined).
+Supply: "Even scatter, no guarantee" (asteroids scattered evenly over the whole moon at a set density; some Pedestals
+richer than others).
 
 **Owner should see:** a new world opens on the moon (both faces), its terrain up to 10 km high over a moon as big as the
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming
