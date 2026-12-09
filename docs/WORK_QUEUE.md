@@ -1020,6 +1020,11 @@ Owner (2026-12-09): "Rewrite the doc first and then we have a lot of holes to fi
 there's no way to get craft tools, etc yet." Rewritten as the current design (the loop as a diagram, sections 1-5, Holes
 to fill: tools and crafting, a survival inventory, feeding the Pedestal, plant growth, the numbers, building, version 1's
 goal, the suit's display, the sphere through the disc; Parked for later; the draft's lore kept as flavour).
+Holes, how a player gets their first tools: "I think we'll have a merchant with tools."
+What players pay the merchant with: "A currency" (earned by selling materials to the merchant, spent on tools).
+The first purchase: "Starting currency" (every new player arrives with enough for a basic tool; after that it's earned by
+selling mined materials).
+Where the merchant is: "At the Pedestal" (in the Pedestal's 10 m bubble, arriving when it's woken).
 
 **Owner should see:** a new world opens on the moon (both faces), its terrain up to 10 km high over a moon as big as the
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming
