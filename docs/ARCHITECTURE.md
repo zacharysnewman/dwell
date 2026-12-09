@@ -1884,8 +1884,9 @@ player on face B stands upside down in the world.
   velocity and spin). `Travel::update` captures a flier inside a grid's `captureM` and releases it
   past `captureM × releaseFactor` (`grids.json` `travel`), keeping its world position and velocity
   (`GridFrame::release` → `capture`), its controller state, the new grid's face and its gravity
-  (`Players::set_gravity_scale`); far from every grid it sets the far-flight speed
-  (`Players::set_far_fly_speed`, `travel.farFlight`). Native and tested only: the server's session
+  (`Players::set_gravity_scale`). Flight is the slider's speed everywhere (far flight removed,
+  owner 2026-12-08), so the orbiting moon (~4.6 km/s) can't be caught and its travel tests are
+  parked (`#[ignore]`). Native and tested only: the server's session
   loop, chunks and snapshots per grid (the `grid.frames` capability) are the follow-up. The both-faces check's rule 3 fails
   on a world point turned into a grid's space by hand (`inverse * (p − origin)`) outside `grid.rs`
   unless marked `// grid-boundary: <reason>`.

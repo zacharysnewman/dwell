@@ -23,9 +23,7 @@
 //! position and comes back at home's gravity).
 
 use super::*;
-use crate::travel::{
-    GRID_CENTRE, GridSpace, Transfer, carry, grid_frame_at, grid_generator, slab_distance,
-};
+use crate::travel::{GRID_CENTRE, GridSpace, Transfer, carry, grid_frame_at, grid_generator};
 use dwell_look::celestial::Celestial;
 use dwell_protocol::capabilities::Capabilities;
 use dwell_protocol::capability_names::GRID_FRAMES;
@@ -240,26 +238,6 @@ impl Grids {
         grid_frame_at(&self.celestial, self.slots[slot].space.def, world_s)
     }
 
-    /// The far-flight speed at world point `p` (0 near every grid's slab) for a client with the
-    /// capabilities `caps`: the grids it can't be captured into (`GridDef::open_to`) don't count, so
-    /// it flies on past them as its own build predicts.
-    pub fn far_speed(&self, p: V3, world_s: f64, caps: &Capabilities) -> f64 {
-        let home = slab_distance(self.home_radius_m, self.home.surface_m, p);
-        let d = (0..self.slots.len())
-            .filter(|&i| self.slots[i].space.def.open_to(|c| caps.has(c)))
-            .map(|i| {
-                let s = &self.slots[i].space;
-                slab_distance(
-                    s.radius_m,
-                    s.def.surface_m,
-                    self.frame(i, world_s).to_grid(p),
-                )
-            })
-            .fold(home, f64::min);
-        self.rules
-            .far_speed(d, crate::travel::space_at(p, self.home_radius_m))
-    }
-
     /// The slot whose capture sphere holds world point `p`, among those a client with the
     /// capabilities `caps` may be captured into (a grid's `capability`, docs/proposals/SUN_WORLD.md §5).
     fn capturing(&self, p: V3, world_s: f64, caps: &Capabilities) -> Option<usize> {
@@ -393,25 +371,6 @@ impl Server {
                     if len(sub(p, GRID_CENTRE)) > release {
                         self.bring_home(id);
                     }
-                }
-                _ => {}
-            }
-        }
-        // Far flight, from each player's world position.
-        let ids: Vec<SessionId> = self.sessions.keys().copied().collect();
-        for id in ids {
-            let s = &self.sessions[&id];
-            let pid = s.player_id;
-            let (Some((p, _)), true) = (self.world_state_of(pid), s.joined()) else {
-                continue;
-            };
-            let far = self.grids.far_speed(p, world_s, &s.capabilities) as f32;
-            let s = &self.sessions[&id];
-            match (s.handle, s.away) {
-                (Some(h), _) => self.players.set_far_fly_speed(&mut self.physics, h, far),
-                (None, Some(a)) => {
-                    let sp = &mut self.grids.slots[a.slot].space;
-                    sp.players.set_far_fly_speed(&mut sp.physics, a.handle, far);
                 }
                 _ => {}
             }

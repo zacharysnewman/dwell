@@ -1,0 +1,6 @@
+{
+  "changes": [
+    "Flying goes exactly the speed the flight slider shows, everywhere, with no extra speed far from the ground (Run still multiplies it).",
+    "The orbiting moon and sun in the planet world can no longer be reached by flying, for now."
+  ]
+}

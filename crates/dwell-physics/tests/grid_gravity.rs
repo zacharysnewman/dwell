@@ -8,7 +8,6 @@ mod common;
 use common::*;
 use dwell_physics::Vec3;
 use dwell_physics::config::PlayerControllerConfig;
-use dwell_physics::controller::Input;
 
 const MOON: f32 = 0.1667;
 
@@ -72,29 +71,4 @@ fn gravity_scale_one_is_the_config_to_the_bit() {
             .collect::<Vec<_>>()
     };
     assert_eq!(run(false), run(true));
-}
-
-#[test]
-fn far_flight_raises_the_flight_speed_and_zero_hands_back_the_sliders() {
-    let mut w = PlayerTestWorld::new();
-    let e = w.spawn(Vec3::new(0.0, 50.0, 0.0));
-    w.set_input(|_, _| Input {
-        fly: true,
-        ..mv(0.0, 1.0)
-    });
-    w.step(ticks(2.0));
-    let normal = w.horizontal_speed(e);
-    assert!(normal < 30.0, "slider speed {normal}");
-    let physics = &mut w.physics;
-    w.players.set_far_fly_speed(physics, e, 12_000.0);
-    w.step(ticks(4.0));
-    let far = w.horizontal_speed(e);
-    assert!(far > 11_000.0, "far flight {far} m/s");
-    let physics = &mut w.physics;
-    w.players.set_far_fly_speed(physics, e, 0.0);
-    w.step(ticks(4.0));
-    assert!(
-        w.horizontal_speed(e) < normal * 1.2,
-        "slows back to the slider's"
-    );
 }

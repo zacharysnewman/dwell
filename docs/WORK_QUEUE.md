@@ -904,6 +904,17 @@ as high): the server's players spawn with it (`Players::set_spawn_gravity_scale`
 client's travel rules give home that scale (`TravelMap::for_world`), so the prediction falls as the server does. Red →
 green: `dwell-sim` `moon_world.rs` `the_moon_world_has_the_moons_gravity` (the player's scale ⅙, a jump over 4× the flat
 world's), with `the_clients_travel_rules_give_the_moon_worlds_home_the_moons_gravity`. Air is still the planet's (drag).
+Owner (2026-12-08): "Long ago we changed it so the flying speed was variable so we can fly to the moon. I'd like it
+to align perfectly with the number it says is selected on screen 11m/s etc, not based on distance etc." Asked about Run
+(2.5× in flight): "Keep 2.5× boost". Told the orbiting moon moves ~4.6 km/s, faster than the slider's top: "Exact, accept
+no moon trips"; then "We can turn off the moon round trip tests, disable or whatever. Moon is default now. No planet travel
+expected for now."
+**Owner should see:** flying anywhere, in space too, goes exactly the slider's number (8, 11, 16 … 362 m/s), × 2.5 while
+Run is held; no speed-up far from the ground. In the planet world the orbiting moon and sun can no longer be caught.
+Built (2026-12-08): far flight removed (`grids.json` `travel.farFlight`, `Players::set_far_fly_speed`, the server's and the
+predictor's far speed). Red → green: `dwell-sim` `travel.rs` `flight_in_space_goes_the_sliders_speed` (150 km out at
+level 1: 30 000 m/s before, 11.3 after). The flights that catch the moon or the sun are `#[ignore]`d with the reason
+(`dwell-sim` `travel.rs`, `grids.rs`; `dwell-client` `game_local.rs`); the bench's `flyTo` moon trip can't arrive either.
 
 **Owner should see:** a new world opens on the moon (both faces), its terrain up to 10 km high over a moon as big as the
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming

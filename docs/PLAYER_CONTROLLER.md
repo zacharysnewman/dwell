@@ -603,15 +603,13 @@ layer — so a player can rise from the ground to see the whole world (ARCHITECT
   Only the wire format's range holds a position: |x|, |y|, |z| stop at `fly.position_limit`
   (`POS64_LIMIT` − 1 km), the velocity clamped to arrive exactly. Spawning a player raises the
   physics world's velocity limit (Rapier's default is 400 m/s) above the fastest flight speed.
-- **Far flight and gravity per grid** (MOON_WORLD.md §7.1, M-7 partial). `Players::set_far_fly_speed`
-  gives flight a least speed (the server sets it from the distance to every grid's slab, `grids.json`
-  `travel.farFlight`: 0 within 2 km, then 0.12/s × the distance up to 20 km/s), so the moon's ~597 km
-  take about 90 s. `Players::set_gravity_scale` (a grid's `gravityScale`, the moon's ⅙) scales
+- **Gravity per grid** (MOON_WORLD.md §7.1, M-7 partial). Flight has no far-flight speed: it is the
+  slider's everywhere, in space too (× `fly.run_factor` with Run; owner, 2026-12-08: "align perfectly with
+  the number it says is selected on screen"). `Players::set_gravity_scale` (a grid's `gravityScale`, the moon's ⅙) scales
   gravity wherever the layers apply it (fall, swim band, slides, the vertical layer) with the jump's
   take-off speed kept, so a jump rises 1/scale as high (scale 1: the same bits). Neither is on the
   wire: the predictor predicts the slider's speed and home gravity until M-7b's client follow-up. The
-  server (M-7b, MOON_WORLD.md §7.2) sets both on every player each tick (far flight from its world
-  position; the grid's scale when carried in, home's when carried home: 1, the moon world's ⅙,
+  server (M-7b, MOON_WORLD.md §7.2) sets the scale on every player (the grid's scale when carried in, home's when carried home: 1, the moon world's ⅙,
 `moonworld.json` `gravityScale`, which its players also spawn with, `Players::set_spawn_gravity_scale`) and runs an away player's
   controller in its grid's space; `travel::carry` moves it between the spaces. A player
   moved into another grid's space keeps its controller state (`restore`) and takes that grid's face

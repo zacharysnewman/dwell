@@ -533,9 +533,6 @@ impl dwell_physics::predictor::GridTravel for Shifted {
     ) -> Option<dwell_physics::predictor::GridCarry> {
         None
     }
-    fn far_speed(&self, _: u8, _: [f64; 3], _: f64) -> f32 {
-        0.0
-    }
     fn gravity_scale(&self, _: u8) -> f32 {
         1.0
     }

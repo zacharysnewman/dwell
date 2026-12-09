@@ -17,8 +17,8 @@
 //!   µm; past `captureM × releaseFactor` it is handed back to home the same way. Its controller
 //!   state goes with it, its face is the side of the new grid's midplane (the vertical state
 //!   mirrored as at a midplane crossing), its gravity the grid's `gravityScale`.
-//! - **Far flight** ([`Travel::far_speed`]): farther than `aboveM` from every grid's slab, flight
-//!   is at least `perS × d` fast, so the ~597 km take about a minute and a half.
+//! - **Flight's speed** is the slider's everywhere, in space too (owner, 2026-12-08: "align
+//!   perfectly with the number it says is selected on screen ... not based on distance").
 //! - **Between the grids** home gravity holds until captured (§12 Q6's default): only fliers are
 //!   captured, and far from every grid a player only flies.
 //!
@@ -133,26 +133,6 @@ pub fn grid_frame_at(celestial: &Celestial, def: &GridDef, world_s: f64) -> Grid
 
 /// A grid's centre in the grid's space: its midplane's centre.
 pub const GRID_CENTRE: V3 = [0.0, MIDPLANE_M, 0.0];
-
-/// How far into space (0 the air, 1 space) world point `p` is: the sky's value, the atmosphere's
-/// thinning (docs/DAY_NIGHT.md §15) at its height over sea level on home's face it is over, and
-/// past the rim of home's disc (`home_radius_m`) at its distance from that air (the height and the
-/// distance past the rim together), which far flight's space speed scales with
-/// ([`TravelRules::far_speed`]).
-pub fn space_at(p: V3, home_radius_m: f64) -> f64 {
-    let f = FaceFrame::at_height(p[1]);
-    let up = (f.y(p[1]) - dwell_world::SEA_LEVEL_M).max(0.0);
-    let out = (p[0].hypot(p[2]) - home_radius_m).max(0.0);
-    dwell_look::atmosphere::ATMOSPHERE.thinning(up.hypot(out))
-}
-
-/// How far (m) a grid-local point is from the grid's slab: its disc of `radius_m`, `surface_m`
-/// each side of the midplane (0 inside it).
-pub fn slab_distance(radius_m: f64, surface_m: f64, p: V3) -> f64 {
-    let dr = (p[0].hypot(p[2]) - radius_m).max(0.0);
-    let dy = ((p[1] - MIDPLANE_M).abs() - surface_m).max(0.0);
-    dr.hypot(dy)
-}
 
 /// A face-local look (yaw, pitch; degrees) on grid `from`'s face `ff`, continued onto grid `to`'s
 /// face `tf`: the same world direction (the view keeps where it points as the player's frame
@@ -275,17 +255,6 @@ impl TravelMap {
             grid_frame_at(&self.celestial, g.1, world_s)
         })
     }
-
-    /// The far-flight speed at world point `p` (0 near every grid's slab).
-    pub fn far_speed_at(&self, p: V3, world_s: f64) -> f64 {
-        let home = slab_distance(self.home_radius_m, self.home.surface_m, p);
-        let d = self
-            .grids
-            .iter()
-            .map(|&(i, def, r)| slab_distance(r, def.surface_m, self.frame(i, world_s).to_grid(p)))
-            .fold(home, f64::min);
-        self.rules.far_speed(d, space_at(p, self.home_radius_m))
-    }
 }
 
 impl dwell_physics::predictor::GridTravel for TravelMap {
@@ -329,11 +298,6 @@ impl dwell_physics::predictor::GridTravel for TravelMap {
             gravity_scale: self.home_gravity_scale as f32,
             air_density: None,
         })
-    }
-
-    fn far_speed(&self, grid: u8, p: V3, world_s: f64) -> f32 {
-        let (w, _) = self.frame(grid, world_s).release(p, [0.0; 3]);
-        self.far_speed_at(w, world_s) as f32
     }
 
     fn gravity_scale(&self, grid: u8) -> f32 {
@@ -437,22 +401,8 @@ impl Travel {
         self.frame(t.grid, world_s).release(p, v)
     }
 
-    /// The far-flight speed at world point `p` (m/s; 0 within `aboveM` of a grid's slab).
-    pub fn far_speed(&self, p: V3, world_s: f64) -> f64 {
-        let d = (0..self.spaces.len())
-            .map(|g| {
-                let s = &self.spaces[g];
-                let local = self.frame(g, world_s).to_grid(p);
-                slab_distance(s.radius_m, s.def.surface_m, local)
-            })
-            .fold(f64::INFINITY, f64::min);
-        // The home grid's space is the first (`grids.json` lists home first).
-        let home_r = self.spaces.first().map_or(0.0, |s| s.radius_m);
-        self.rules.far_speed(d, space_at(p, home_r))
-    }
-
     /// Before a tick at `world_s`: captures a flier inside a grid's `captureM`, releases a player
-    /// past `captureM × releaseFactor` back to home, and sets the player's far-flight speed.
+    /// past `captureM × releaseFactor` back to home.
     pub fn update(&mut self, t: &mut Traveller, world_s: f64) -> Option<Transfer> {
         let (world_p, _) = self.world(*t, world_s);
         let flying = self.spaces[t.grid].players.controller(t.handle).fly.flying;
@@ -478,10 +428,6 @@ impl Travel {
                 moved = Some(self.transfer(t, 0, world_s));
             }
         }
-        let (world_p, _) = self.world(*t, world_s);
-        let far = self.far_speed(world_p, world_s) as f32;
-        let s = &mut self.spaces[t.grid];
-        s.players.set_far_fly_speed(&mut s.physics, t.handle, far);
         moved
     }
 
@@ -568,27 +514,6 @@ mod tests {
                 assert!(err < 0.01, "t {t}: {err} m off");
             }
         }
-    }
-
-    #[test]
-    fn far_flight_is_zero_near_and_grows_far_out() {
-        // both-faces: the slab is measured each side of the midplane.
-        let r = dwell_worldgen::grids::travel();
-        assert_eq!(r.far_speed(10.0, 1.0), 0.0);
-        assert_eq!(r.far_speed(r.far_above_m, 1.0), 0.0);
-        assert!(r.far_speed(r.far_above_m * 2.0, 1.0) > 300.0);
-        assert_eq!(r.far_speed(1e9, 1.0), r.far_max_mps);
-        // In the air none, whatever the distance; half way into space half the top.
-        assert_eq!(r.far_speed(1e9, 0.0), 0.0);
-        assert_eq!(r.far_speed(1e9, 0.5), r.far_max_mps * 0.5);
-        assert_eq!(
-            slab_distance(100.0, 10.0, [50.0, MIDPLANE_M + 5.0, 0.0]),
-            0.0
-        );
-        assert_eq!(
-            slab_distance(100.0, 10.0, [0.0, MIDPLANE_M + 30.0, 0.0]),
-            20.0
-        );
     }
 
     #[test]

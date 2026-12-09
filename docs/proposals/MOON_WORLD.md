@@ -343,18 +343,11 @@ Proposed: positions as data (`shared/look/sky_bodies.json`, or an `orbit` block 
   scale everywhere the controller applies it, the jump's take-off speed kept, so a jump on the moon
   rises 6× as high and lasts 6× as long (`dwell-physics` `tests/grid_gravity.rs`; scale 1 the same
   bits).
-- **Far flight**: `grids.json` `travel.farFlight` (`aboveM` 2000, `perS` 0.8, `maxMps` 30 000 since
-  2026-11-13): past `aboveM` from every grid's slab (its disc, `surfaceM` each side of its midplane) the
-  server sets `Players::set_far_fly_speed(min(perS × d, maxMps × space))`, which flight takes as its
-  least speed; `space` is how far into space the flier is (`travel::space_at`: the atmosphere's thinning,
-  the sky's value, at its height over home's face and its distance past home's rim). Owner, 2026-11-13:
-  "If you can actually fly to the moon/sun, we need a much faster fly speed for creative. But only in
-  space." So in home's air the speed is the slider's alone, in space up to 30 km/s, easing down toward
-  every body's ground: the face A trip takes 36 s (was ~90 s). The client's `TravelMap` and the server's
-  `Grids` read the same rules (`dwell-sim` `tests/grids.rs`
-  `far_flight_is_space_speed_in_space_only_and_server_and_client_agree`, both faces); a fast arrival
-  (closing over 5 km/s) is captured without a snap (`game_local`
-  `the_moon_report_steers_a_flight_into_its_capture`).
+- **Far flight: removed** (owner, 2026-12-08: "align perfectly with the number it says is selected on
+  screen 11m/s etc, not based on distance"; "Exact, accept no moon trips"). Flight is the slider's speed
+  everywhere (at most 362 m/s, 905 with Run); the moon goes round at ~4.6 km/s, so a flier can't catch it.
+  The travel tests that fly to the moon or the sun are `#[ignore]`d with that reason; the capture and
+  release code is kept for the planet-like body to come.
 - **The look across** (`look_across`): a face-local look continued onto another grid's face with the
   same world direction (for the client's view, then rolled upright as at a midplane crossing).
 - **Tests** (`dwell-sim` `tests/travel.rs`): a scripted flight from 300 m over home to the moon's
