@@ -990,6 +990,25 @@ Mining: "A cluster of ore blocks" (each asteroid a half-buried lump of its own b
 damage, each dropping its material; gone once mined).
 Supply: "Even scatter, no guarantee" (asteroids scattered evenly over the whole moon at a set density; some Pedestals
 richer than others).
+Section 5, whether trees come only from cleansing corrupted plant creatures: "No creatures for now" (the corrupted flora
+parked for later; trees spread by themselves after shrubs).
+Plant order: "So stages should be "moss" (what dirt with grass blocks are now). I think we need to develop this further
+there's a lot of assumptions around grass, leaves, and trees since these "growing" and "spawning" is all new territory."
+(The first stage is moss, today's grass-topped dirt block; how plants grow and spawn needs its own design pass.)
+Order: "Section 6 first" (the plant growth pass after the review). Section 6, the start: "At a dormant Pedestal" (a new
+player spawns beside a dormant Pedestal and wakes it first; until then blackouts return them to it).
+Waking: "Just reach and use it" (interact to wake it: a short animation, the sphere at tier 0; feeding grows it after).
+Suit refill: "Only in breathable air" (a new oasis drains the suit until its plants make the air breathable; work it in
+short trips). Noted to the owner: with free blackouts that keep items, running out of air is the quickest way home with a
+load (the blackout penalties left for later would close it).
+Suit capacity: "Suit capacity is 1 minute starting, also the pedestal should have a minimum amount of breathable air always
+in a small area around it, say 10m." (A full suit lasts 1 minute in vacuum to start; every woken Pedestal keeps a
+breathable bubble about 10 m round it whatever its oxygen, where the suit refills.)
+Range to the next Pedestal: "Nothing for now other than extending the current area's range" (no suit upgrades, tanks,
+outposts or movement gear for now: a player reaches further only by growing their oasis's sphere).
+Told the owner a 1-minute suit and a 1 km sphere leave ~850 m of vacuum to a Pedestal ~2 km away (unreachable): "One
+oasis for now" (the first version is one oasis per player; travel to other Pedestals and the network wait for range gear,
+a later phase).
 
 **Owner should see:** a new world opens on the moon (both faces), its terrain up to 10 km high over a moon as big as the
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming
