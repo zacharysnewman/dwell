@@ -1009,6 +1009,13 @@ outposts or movement gear for now: a player reaches further only by growing thei
 Told the owner a 1-minute suit and a 1 km sphere leave ~850 m of vacuum to a Pedestal ~2 km away (unreachable): "One
 oasis for now" (the first version is one oasis per player; travel to other Pedestals and the network wait for range gear,
 a later phase).
+Multiplayer: "Shared, join a friend's" (a new player spawns at the server's woken oasis if one exists, else at a dormant
+Pedestal; everyone feeds and grows the same one).
+The start's reach (~150 m of suit at first): "Let's do no guarantee for now, but we'll likely do guaranteed
+distributions of some kind as a follow up (kinda like how age of empires has guaranteed resources nearby per player, but
+per pedestal in this case)." (Follow-up: guaranteed resources near each Pedestal.)
+**Owner should see (the review, 2026-12-09):** the Claude doc's "Decided" lists match these answers section by section; the
+plant growth design pass comes next.
 
 **Owner should see:** a new world opens on the moon (both faces), its terrain up to 10 km high over a moon as big as the
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming
