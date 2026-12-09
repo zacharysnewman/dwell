@@ -109,9 +109,8 @@ world position (≤ 1 cm) and velocity (≤ 1 cm/s) kept.
   client … have the server never capture a client that doesn't declare it into the sun's grid (it flies
   on as before, the sun stays a far body for it)"). A grid's optional `capability` in grids.json (the sun's
   `grid.sun`, a capability of `shared/protocol/capabilities.json`, validated): the server captures a
-  session into that grid only when it said the capability (`Grids::capturing`), and counts the grid's
-  slab in its far flight only then (`Grids::far_speed`), so an older client's own prediction (two grids)
-  stays right; the client's `TravelMap` holds only the grids its session opens (`TravelMap::open_to`,
+  session into that grid only when it said the capability (`Grids::capturing`), so an older client's own
+  prediction (two grids) stays right; the client's `TravelMap` holds only the grids its session opens (`TravelMap::open_to`,
   `Game::set_grid_capabilities`), so a newer client never predicts a capture by an older server. No new
   line. Tested (`sun_travel.rs` `only_a_client_saying_grid_sun_is_captured_by_the_sun`: a `grid.frames`-only
   client held inside the capture sphere stays home, gets no sun chunk or sun grid id; this build's is

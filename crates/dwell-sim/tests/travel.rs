@@ -1,5 +1,6 @@
-//! Flying to the moon (MOON_WORLD.md §7, M-7), natively: a scripted flight from home to the moon,
-//! a landing on each of the moon's faces, a jump under its ⅙ g, and back home. At capture and
+//! Flying to the moon (MOON_WORLD.md §7, M-7), natively: a flier waiting in the moon's path (it
+//! moves faster than flight's top speed) is captured, lands on each of the moon's faces, jumps
+//! under its ⅙ g, and flies out again until released home. At capture and
 //! release the world position doesn't jump (≤ 1 cm), nor the world velocity.
 
 use std::sync::Arc;
@@ -9,7 +10,7 @@ use dwell_look::daynight::DAY_NIGHT;
 use dwell_physics::DVec3;
 use dwell_physics::config::PlayerControllerConfig;
 use dwell_physics::controller::Input;
-use dwell_sim::travel::{GridSpace, Transfer, Travel, Traveller, grid_generator};
+use dwell_sim::travel::{GRID_CENTRE, GridSpace, Transfer, Travel, Traveller, grid_generator};
 use dwell_world::{ChunkGenerator, FaceFrame, MIDPLANE_M};
 use dwell_worldgen::grids::{CrateredTerrain, grid, travel};
 
@@ -85,14 +86,16 @@ struct Flight {
 }
 
 impl Flight {
-    fn new() -> Self {
+    /// A flight starting at a home-space point (given the travel world and the clock).
+    fn at(start: impl Fn(&Travel, f64) -> V3) -> Self {
         let mut tr = travel_world();
         let t = moon_high(&tr.celestial);
+        let p = start(&tr, t);
         let s = &mut tr.spaces[0];
         let h = s.players.spawn(
             &mut s.physics,
             PlayerControllerConfig::default(),
-            DVec3::new(0.0, 300.0, 0.0),
+            DVec3::new(p[0], p[1], p[2]),
             0.0,
         );
         Self {
@@ -232,20 +235,21 @@ fn spawn_over(face: FaceFrame, up: f64) -> impl Fn(&Travel, f64) -> V3 {
     move |_, _| p
 }
 
-fn home_over(up: f64) -> impl Fn(&Travel, f64) -> V3 {
-    move |_, _| [0.0, up, 0.0]
+/// The home-space point where the moon's centre will be `ahead_s` s later: the moon goes round at
+/// ~4.6 km/s, faster than flight's top speed (owner, 2026-12-08: "Exact, accept no moon trips"), so
+/// a flier waits in its path and is swept up.
+fn in_moons_path(ahead_s: f64) -> impl Fn(&Travel, f64) -> V3 {
+    move |tr, t| tr.frame(1, t + ahead_s).to_world(GRID_CENTRE)
 }
 
 fn round_trip(face: FaceFrame) {
-    let mut f = Flight::new();
-    let start = f.t;
+    let mut f = Flight::at(in_moons_path(12.0));
     // Out to the moon's near side, then (for face B) round its rim to the far side.
     if face == FaceFrame::B {
         f.fly_to(1, |_, _| [16_000.0, MIDPLANE_M + 400.0, 0.0], 300.0, 400.0);
         f.fly_to(1, |_, _| [16_000.0, MIDPLANE_M - 400.0, 0.0], 100.0, 120.0);
     }
     f.fly_to(1, spawn_over(face, 40.0), 4.0, 400.0);
-    let trip = f.t - start;
     assert_eq!(f.p.grid, 1, "captured by the moon");
     assert_eq!(f.face(), face, "on the moon's face {face:?}");
     f.land();
@@ -265,7 +269,14 @@ fn round_trip(face: FaceFrame) {
         f.fly_to(1, |_, _| [16_000.0, MIDPLANE_M - 400.0, 0.0], 300.0, 200.0);
         f.fly_to(1, |_, _| [16_000.0, MIDPLANE_M + 400.0, 0.0], 100.0, 120.0);
     }
-    f.fly_to(0, home_over(400.0), 50.0, 400.0);
+    // Straight up off face A until released.
+    let out = [0.0, MIDPLANE_M + 1e6, 0.0];
+    let start = f.t;
+    while f.p.grid == 1 {
+        let here = f.local();
+        f.tick(steer(f.face(), here, out));
+        assert!(f.t - start < 400.0, "never released: {here:?}");
+    }
     assert_eq!(f.p.grid, 0, "released to home");
     assert_eq!(
         f.tr.spaces[0].players.gravity_scale(f.p.handle),
@@ -285,30 +296,60 @@ fn round_trip(face: FaceFrame) {
     );
     assert_eq!(f.transfers.len(), 2, "one capture, one release");
     f.check_transfers();
-    if face == FaceFrame::A {
-        // The way out: about a minute and a half at far flight (owner: ~1–1.5 min).
-        assert!((20.0..=40.0).contains(&trip), "the trip took {trip} s");
-    }
     eprintln!(
-        "face {face:?}: trip {trip:.0} s, moon jump {rise:.2} m, {} ticks",
+        "face {face:?}: moon jump {rise:.2} m, {} ticks",
         f.path.len()
     );
 }
 
 #[test]
-fn a_flight_home_to_the_moons_face_a_and_back_never_jumps() {
+#[ignore = "planet travel parked: flight is the slider speed (owner, 2026-12-08), the moon outruns it"]
+fn a_flier_swept_up_by_the_moon_lands_on_its_face_a_and_flies_out_without_a_jump() {
     round_trip(FaceFrame::A);
 }
 
 #[test]
-fn a_flight_home_to_the_moons_face_b_and_back_never_jumps() {
+#[ignore = "planet travel parked: flight is the slider speed (owner, 2026-12-08), the moon outruns it"]
+fn a_flier_swept_up_by_the_moon_lands_on_its_face_b_and_flies_out_without_a_jump() {
     round_trip(FaceFrame::B);
 }
 
+// face-a-only: flight's speed has no face; the flier is in space over face A.
 #[test]
-fn far_flight_is_off_near_the_ground() {
-    let tr = travel_world();
-    let t = moon_high(&tr.celestial);
-    assert_eq!(tr.far_speed([0.0, 100.0, 0.0], t), 0.0);
-    assert!(tr.far_speed([0.0, 150_000.0, 0.0], t) > 10_000.0);
+fn flight_in_space_goes_the_sliders_speed() {
+    // Owner, 2026-12-08: "align perfectly with the number it says is selected on screen 11m/s etc,
+    // not based on distance". Run keeps its boost (owner: "Keep 2.5× boost").
+    let cfg = PlayerControllerConfig::default();
+    for (level, run, far) in [
+        (1u8, false, 150_000.0),
+        (11, false, 150_000.0),
+        (1, true, 60_000.0),
+    ] {
+        let mut f = Flight::at(move |_, _| [0.0, far, 0.0]);
+        let mut last = f.tr.world(f.p, f.t).0;
+        let mut speed = 0.0;
+        for _ in 0..180 {
+            f.tick(Input {
+                move_y: 1.0,
+                run,
+                fly: true,
+                fly_speed: level,
+                ..Input::default()
+            });
+            let now = f.tr.world(f.p, f.t).0;
+            speed = len(sub(now, last)) / DT;
+            last = now;
+        }
+        let want = f64::from(cfg.fly.speed)
+            * if run {
+                f64::from(cfg.fly.run_factor)
+            } else {
+                1.0
+            }
+            * f64::from(dwell_physics::controller::fly_speed_factor(level));
+        assert!(
+            (speed - want).abs() < 0.01 * want,
+            "level {level}, run {run}, {far} m out: {speed} m/s, the slider says {want}"
+        );
+    }
 }

@@ -144,6 +144,7 @@
 {"path": "docs/TRANSPARENT_BLOCKS.md", "what": "Transparent blocks: render modes, cross geometry, tall grass (Phase 33)"}
 {"path": "docs/TREE_GROWTH.md", "what": "Phase 30: hand-built trees grown by a skeleton reveal, trees as a layer at chunk load"}
 {"path": "docs/WATER_FLOW.md", "what": "Phase 52 water basins and outlets (replaced in 0.48.2 by the surface grid)"}
+{"path": "docs/WATER_FLOWS_OVERVIEW.md", "what": "Water from rain to running rivers: map hydrology, the runtime grid, clients, G1's plan"}
 {"path": "docs/WATER_RENDERING.md", "what": "Phase 26: fluid looks as data, the water shader, refraction, reflections in tiers"}
 {"path": "docs/WATER_SURFACE_GRID.md", "what": "Phase 53: water as a simulated surface grid in its own layer, sleeping chunks, pools"}
 {"path": "docs/WORK_QUEUE.md", "what": "The owner's ordered work queue in their own words, with \"Owner should see\" checks"}

@@ -498,9 +498,6 @@ struct Player {
     /// The grid's surface gravity × the config's (MOON_WORLD.md §7: the moon's ⅙):
     /// [`Players::set_gravity_scale`]. The take-off speeds are kept, so a jump goes 1/scale as high.
     gravity_scale: f32,
-    /// The far-flight speed (m/s) the server gives a flier far from every grid
-    /// ([`Players::set_far_fly_speed`]): flight is at least this fast. 0 near the ground.
-    far_fly_speed: f32,
 }
 
 impl Player {
@@ -770,7 +767,6 @@ impl Players {
             wall_launch: 0.0,
             air_density: cfg.air.density,
             gravity_scale: self.spawn_gravity_scale,
-            far_fly_speed: 0.0,
         };
         if handle as usize == self.players.len() {
             self.players.push(Some(p));
@@ -899,19 +895,6 @@ impl Players {
 
     pub fn gravity_scale(&self, h: PlayerHandle) -> f32 {
         self.get(h).gravity_scale
-    }
-
-    /// The far-flight speed (m/s, MOON_WORLD.md §7): while flying, the player flies at least this
-    /// fast (0: the slider's speed alone). The server sets it from the distance to the nearest grid.
-    pub fn set_far_fly_speed(&mut self, physics: &mut Physics, h: PlayerHandle, speed: f32) {
-        let speed = speed.max(0.0);
-        if speed > 0.0 {
-            physics.raise_max_linear_velocity(f64::from(speed) * 1.1);
-        }
-        self.get_mut(h).far_fly_speed = speed;
-    }
-    pub fn far_fly_speed(&self, h: PlayerHandle) -> f32 {
-        self.get(h).far_fly_speed
     }
 
     /// Instant velocity change (knockback, explosions): absorbed next tick.
@@ -2131,7 +2114,6 @@ impl Players {
         let cfg = p.cfg;
         let body_velocity = Self::vel(physics, p);
         let position = Self::pos(physics, p);
-        let far = p.far_fly_speed;
         let c = &mut p.c;
         if !c.fly.flying {
             if !c.input.fly {
@@ -2155,10 +2137,11 @@ impl Players {
             c.events |= events::FLY_ENDED;
             return;
         }
-        // The slider's level sets the speed, the same at every height.
+        // The slider's level sets the speed, the same at every height and in space (owner,
+        // 2026-12-08: "align perfectly with the number it says is selected on screen ... not
+        // based on distance"); Run multiplies it.
         let base = cfg.fly.speed * if c.input.run { cfg.fly.run_factor } else { 1.0 };
-        // Far from every grid the server raises it (far flight, MOON_WORLD.md §7).
-        let speed = (base * fly_speed_factor(c.input.fly_speed)).max(far);
+        let speed = base * fly_speed_factor(c.input.fly_speed);
         let wish = fly_direction(&c.input, cfg.fly.follow_pitch) * speed;
         let mut velocity =
             body_velocity + (wish - body_velocity) * (1.0 - libm::expf(-cfg.fly.drag * DT));

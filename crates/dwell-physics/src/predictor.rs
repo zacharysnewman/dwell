@@ -125,8 +125,6 @@ pub trait GridTravel {
         flying: bool,
         world_s: f64,
     ) -> Option<GridCarry>;
-    /// The far-flight speed of a player of `grid` at grid-local `position` (m/s).
-    fn far_speed(&self, grid: u8, position: [f64; 3], world_s: f64) -> f32;
     /// A grid's gravity scale (home 1).
     fn gravity_scale(&self, grid: u8) -> f32;
     /// A grid's air density (kg/m³, PLAYER_CONTROLLER.md §6.15); `None`: the config's (home's).
@@ -402,7 +400,7 @@ impl Predictor {
         self.grid = c.to;
     }
 
-    /// The travel rules before the tick of input `seq`: a capture or release, the far speed.
+    /// The travel rules before the tick of input `seq`: a capture or release.
     fn travel_step(&mut self, seq: u32) {
         let (Some(travel), Some(off), Some(h)) = (&self.travel, self.tick_of_seq, self.handle)
         else {
@@ -422,11 +420,6 @@ impl Predictor {
             self.carried = Some((seq, dv.sqrt() as f32 * CARRY_SLIP_TICKS * DT));
             self.carry_to(c);
         }
-        let travel = self.travel.as_ref().expect("travel");
-        let h = self.handle.expect("active");
-        let p = self.players.position(&self.physics, h).to_array();
-        let far = travel.far_speed(self.grid, p, world_s);
-        self.players.set_far_fly_speed(&mut self.physics, h, far);
     }
 
     /// Puts the player in grid `grid`'s space at the server's `center`, `velocity` (a snapshot in

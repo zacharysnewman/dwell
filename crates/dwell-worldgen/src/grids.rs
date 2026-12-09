@@ -921,30 +921,8 @@ pub fn stand_point(def: &GridDef, world_seed: u64, face: Face) -> Option<[f64; 3
 /// Travel between the grids (`grids.json` `travel`, MOON_WORLD.md §7).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TravelRules {
-    /// Far flight starts this far (m) from the nearest grid's slab.
-    pub far_above_m: f64,
-    /// Far flight's speed per metre of that distance (1/s): `v = perS × d`.
-    pub far_per_s: f64,
-    /// Far flight's space speed (m/s): its top, reached only in space (`space` 1 in
-    /// [`TravelRules::far_speed`]).
-    pub far_max_mps: f64,
     /// A captured player is released past `captureM` × this (> 1: hysteresis).
     pub release_factor: f64,
-}
-
-impl TravelRules {
-    /// The far-flight speed (the least fly speed, m/s) at `d` m from the nearest grid's slab and
-    /// `space` (0–1) of the way into space, the sky's value (the atmosphere's thinning, docs/
-    /// DAY_NIGHT.md §15; owner, 2026-11-13: "a much faster fly speed for creative. But only in
-    /// space."): 0 nearer than `aboveM` or in the air (the slider's speed alone), else
-    /// `perS × d` (easing down toward every body's surface) up to `maxMps × space`.
-    pub fn far_speed(&self, d: f64, space: f64) -> f64 {
-        if d <= self.far_above_m {
-            0.0
-        } else {
-            (self.far_per_s * d).min(self.far_max_mps * space.clamp(0.0, 1.0))
-        }
-    }
 }
 
 /// Parses and validates `grids.json`'s `travel` block.
@@ -952,12 +930,7 @@ pub fn parse_travel(text: &str) -> Result<TravelRules, String> {
     let v: Value = serde_json::from_str(text).map_err(|e| format!("grids: {e}"))?;
     let t = v.get("travel").ok_or("grids: no `travel` block")?;
     let at = "grids `travel`";
-    let far = get(t, "farFlight", at)?;
-    let at_far = "grids `travel.farFlight`";
     let rules = TravelRules {
-        far_above_m: positive(far, "aboveM", at_far)?,
-        far_per_s: positive(far, "perS", at_far)?,
-        far_max_mps: positive(far, "maxMps", at_far)?,
         release_factor: positive(t, "releaseFactor", at)?,
     };
     if rules.release_factor <= 1.0 {

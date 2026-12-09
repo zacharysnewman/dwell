@@ -4335,6 +4335,7 @@ dwell_world::both_faces!(
     /// turned into the moon's frame and no far moon disc, and falls at ⅙ g; flying out past the
     /// release sphere it comes home on the same input, with no snap or grid miss at either
     /// crossing, and home's chunks stream again.
+    #[ignore = "planet travel parked: flight is the slider speed (owner, 2026-12-08), the moon outruns it"]
     fn a_scripted_flight_to_the_moon_and_back_follows_its_grid(f: FaceFrame) {
         use dwell_sim::travel::GRID_CENTRE;
         let mut rig = Rig::with_generator(GENERATOR_SANDBOX);
@@ -4612,6 +4613,7 @@ dwell_world::both_faces!(
     /// moon's chunks under the player are drawn: `Game::chunk_fade` (the renderer's draw decision
     /// for a chunk) is not asked of home's LOD selection, made in home's coordinates, for the
     /// moon's grid-local chunks (the browser drew 16 of 232).
+    #[ignore = "planet travel parked: flight is the slider speed (owner, 2026-12-08), the moon outruns it"]
     fn on_the_moon_its_chunks_are_drawn_and_homes_lod_meshes_dropped(f: FaceFrame) {
         let mut rig = Rig::with_generator(GENERATOR_SANDBOX);
         assert!(rig.run_until(60 * 20, |r| {
@@ -4800,6 +4802,7 @@ dwell_world::both_faces!(
     /// report's look (as `flyTo` steers: level by the yaw, crouch or Space for the pitch) is
     /// captured, and then the report says the moon, its gravity, and a height over its ground on
     /// that face.
+    #[ignore = "planet travel parked: flight is the slider speed (owner, 2026-12-08), the moon outruns it"]
     fn the_moon_report_steers_a_flight_into_its_capture(f: FaceFrame) {
         let mut rig = Rig::with_generator(GENERATOR_SANDBOX);
         assert!(rig.run_until(60 * 20, |r| {
@@ -4949,6 +4952,7 @@ dwell_world::both_faces!(
     /// times the moon's distance. A far flier steered at the sun from just outside its capture
     /// sphere (`sunApproach`, moving with it) is captured, flown down and landed on its dry crust
     /// with no snap (#879's carry smoothing).
+    #[ignore = "planet travel parked: flight is the slider speed (owner, 2026-12-08), the moon outruns it"]
     fn a_sun_trip_on_a_jittery_device_makes_no_snap(f: FaceFrame) {
         let mut rig = Rig::with_generator(GENERATOR_SANDBOX);
         rig.latency_steps = 6;
@@ -5051,6 +5055,7 @@ dwell_world::both_faces!(
     /// guess (`server_tick − 1 − ack`), so the carry turned positions at another moment of the
     /// moon's ~1 km/s orbit: 45–93 m off at the first snapshot on the moon, snapped (the browser's
     /// 34 m and 18.7 m). The predictor now smooths a correction its carry's clock slip explains.
+    #[ignore = "planet travel parked: flight is the slider speed (owner, 2026-12-08), the moon outruns it"]
     fn a_moon_trip_on_a_jittery_device_makes_no_snap(f: FaceFrame) {
         let mut rig = Rig::with_generator(GENERATOR_SANDBOX);
         rig.latency_steps = 6;
@@ -5323,6 +5328,7 @@ fn a_teleport_past_the_rim_fails_with_a_message() {
 // it is under the ground); the flight's face-local wish is checked on both faces in
 // dwell-physics' flight.rs (and its mirror suite).
 #[test]
+#[ignore = "planet travel parked: flight is the slider speed (owner, 2026-12-08), the moon outruns it"]
 fn holding_forward_at_the_moon_from_home_reaches_it() {
     let mut rig = Rig::with_generator(GENERATOR_SANDBOX);
     assert!(rig.run_until(60 * 20, |r| {
