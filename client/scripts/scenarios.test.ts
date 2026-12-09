@@ -475,6 +475,8 @@ describe('scenarios', () => {
     // A scenario opens another world type by name (`?world=`); the terrain is the default.
     const [c] = parseScenarios(file([{ ...minimal, world: 'flat' }]));
     expect(scenarioUrl('./', c)).toBe('./?local=1&seed=7&world=flat');
+    const [m] = parseScenarios(file([{ ...minimal, world: 'moon' }]));
+    expect(scenarioUrl('./', m)).toBe('./?local=1&seed=7&world=moon');
     expect(() => parseScenarios(file([{ ...minimal, world: 'caves' }]))).toThrow(/one of terrain/);
     const repeat = (times: number, steps: unknown[]): unknown =>
       file([{ name: 'a', steps: [{ do: 'repeat', times, steps }] }]);

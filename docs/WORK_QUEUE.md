@@ -915,6 +915,15 @@ Built (2026-12-08): far flight removed (`grids.json` `travel.farFlight`, `Player
 predictor's far speed). Red → green: `dwell-sim` `travel.rs` `flight_in_space_goes_the_sliders_speed` (150 km out at
 level 1: 30 000 m/s before, 11.3 after). The flights that catch the moon or the sun are `#[ignore]`d with the reason
 (`dwell-sim` `travel.rs`, `grids.rs`; `dwell-client` `game_local.rs`); the bench's `flyTo` moon trip can't arrive either.
+Owner (2026-12-08), on huge frame drops on the moon: "My guess is the vertical chunks. Or bifacial side. I notice lowering
+the render from high to medium seems to bring framerate up. So it seems like rendering is likely the cost?" Offered a bench
+pass (the moon at High, then each of Medium's cuts alone: shadows, SSAO, shafts, bloom, torch shadows, LOD memory): "Yes
+do it".
+**Owner should see:** a measured answer naming which setting (or which drawn thing) costs the moon its frame rate, then a
+fix that keeps High smooth on the moon.
+Owner (2026-12-08): "Show the moon from the side past the edge, to see what it looks like from the side."
+**Owner should see:** screenshots from beyond the disc's rim at midplane height: the moon's edge in profile, both faces'
+relief and the 1 km of underlayment between them.
 
 **Owner should see:** a new world opens on the moon (both faces), its terrain up to 10 km high over a moon as big as the
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming

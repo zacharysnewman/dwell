@@ -351,7 +351,10 @@ export interface Scenario {
    * BIFACIAL_WORLD.md §6); default false.
    */
   portal: boolean;
-  /** The local world's type (`?world=`, local/world.ts `GENERATORS`); default `terrain`. */
+  /**
+   * The local world's type (`?world=`, local/world.ts `GENERATORS`); default `terrain` (the bench's
+   * spots and scenarios are the planet's), `moon` for the moon world.
+   */
   world: World;
   /**
    * Extra page parameters (e.g. `{"worldgen": "test:starter", "seed": "0", "at": "x,y,z"}`, as a
@@ -362,7 +365,7 @@ export interface Scenario {
 }
 
 /** The world types a scenario may open. */
-const WORLDS = ['terrain', 'flat', 'sandbox'] as const;
+const WORLDS = ['terrain', 'moon', 'flat', 'sandbox'] as const;
 type World = (typeof WORLDS)[number];
 
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
