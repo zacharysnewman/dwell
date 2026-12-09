@@ -1025,6 +1025,13 @@ What players pay the merchant with: "A currency" (earned by selling materials to
 The first purchase: "Starting currency" (every new player arrives with enough for a basic tool; after that it's earned by
 selling mined materials).
 Where the merchant is: "At the Pedestal" (in the Pedestal's 10 m bubble, arriving when it's woken).
+Crafting: "Merchant only" (no crafting in version 1; tools and gear come from the merchant).
+Inventory: "Survival on the moon" (the moon world plays in survival: players carry what they mine or buy, in limited
+slots; creative stays its own mode).
+Building: "Let's start with bought pieces only. We'll expand slowly on what you can build." (mined materials are for
+feeding and selling; every building piece comes from the merchant; the set grows slowly.)
+Version 1's goal: "Expand the oasis, explore, and defend."
+What threatens the oasis: "Decide later" (defend stays a goal; the threat gets its own design pass).
 
 **Owner should see:** a new world opens on the moon (both faces), its terrain up to 10 km high over a moon as big as the
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming
