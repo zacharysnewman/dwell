@@ -925,6 +925,13 @@ low or bloom low alone saves about 1 ms, Medium about 4. No steady drop on the M
 to the owner what the drops look like (a steady low fps or hitches) and where.
 **Owner should see:** a measured answer naming which setting (or which drawn thing) costs the moon its frame rate, then a
 fix that keeps High smooth on the moon.
+Owner (2026-12-10): "Can you table all this in a persistent way. We should figure out the migration to cloudflare, but I
+don't remember what we planned for that. I think I remember a generous free tier. I don't remember where builds are hosted,
+where CI work runs, where the code lives, etc. I feel like we might have been using it to allow for a real launcher too?
+Help me out." Written as [HOSTING.md](HOSTING.md): today's hosting table, the free tiers, the 2026-11-14 plan (revised:
+R2 rather than Pages, whose Free plan caps a site at about 90 builds), the owner's steps and the 2026-10-14 loader idea.
+**Owner should see:** one doc answering where the code, CI, builds, site and master live, and what the move still needs
+from them.
 Owner (2026-12-08): "Show the moon from the side past the edge, to see what it looks like from the side."
 **Owner should see:** screenshots from beyond the disc's rim at midplane height: the moon's edge in profile, both faces'
 relief and the 1 km of underlayment between them.

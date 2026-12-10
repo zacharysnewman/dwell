@@ -125,6 +125,7 @@
 {"path": "docs/GAMEPAD.md", "what": "Controller support: bindings and tunables as data, the play engine, menus by controller"}
 {"path": "docs/GLOSSARY.md", "what": "Dwell's vocabulary: face, midplane, chunk vs section vs cell, body, awakening, line, …"}
 {"path": "docs/HALF_HEIGHT_GRID.md", "what": "Phase 41 (ADR 0042): ½ m tall cells, stored cardinal ramps placed at generation"}
+{"path": "docs/HOSTING.md", "what": "Where everything lives (code, CI, releases, site, master, DNS), the free tiers, and the planned Cloudflare move"}
 {"path": "docs/IMPLEMENTATION_PLAN.md", "what": "The phased build plan: the Progress table and each open phase's deliverables and exit criteria"}
 {"path": "docs/ITEMS.md", "what": "The creative hotbar's items and placement rules as block data"}
 {"path": "docs/LIGHTS.md", "what": "Torches and dynamic lights (Phase 47)"}
