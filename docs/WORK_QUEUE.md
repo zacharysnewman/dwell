@@ -932,6 +932,10 @@ Help me out." Written as [HOSTING.md](HOSTING.md): today's hosting table, the fr
 R2 rather than Pages, whose Free plan caps a site at about 90 builds), the owner's steps and the 2026-10-14 loader idea.
 **Owner should see:** one doc answering where the code, CI, builds, site and master live, and what the move still needs
 from them.
+Owner (2026-12-10): "Can you create it as a plan artifact, keep the text minimal, use mermaid diagrams to express the
+current infrastructure and the new infra." Made: https://claude.ai/artifact/7sEB86XZBeJ4DPcnEiMpYQ (linked from HOSTING.md).
+**Owner should see:** a short plan page with two mermaid diagrams (today, planned), the steps by owner and the open
+decisions.
 Owner (2026-12-08): "Show the moon from the side past the edge, to see what it looks like from the side."
 **Owner should see:** screenshots from beyond the disc's rim at midplane height: the moon's edge in profile, both faces'
 relief and the 1 km of underlayment between them.

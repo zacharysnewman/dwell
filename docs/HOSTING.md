@@ -5,6 +5,9 @@ don't remember what we planned for that. ... I don't remember where builds are h
 lives, etc." This page is the one place that answers those: §1 what runs where today (keep it current: a change that
 moves any row updates it), §2 the free tiers we rely on, §3 the Cloudflare move as planned, §4 the "real launcher" idea.
 
+The plan as a page with diagrams (owner, 2026-12-10): https://claude.ai/artifact/7sEB86XZBeJ4DPcnEiMpYQ (keep it in step
+with §3).
+
 ## 1. Where everything lives today
 
 Checked 2026-12-10.
