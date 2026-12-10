@@ -928,6 +928,12 @@ fix that keeps High smooth on the moon.
 Owner (2026-12-08): "Show the moon from the side past the edge, to see what it looks like from the side."
 **Owner should see:** screenshots from beyond the disc's rim at midplane height: the moon's edge in profile, both faces'
 relief and the 1 km of underlayment between them.
+Owner (2026-12-10): "Make an artifact that shows the moon scale/shape width and height correctly scaled. I'd like to be able
+to drag rotate and zoom in out." (A 3D model page of the disc at true 1:1 scale: 100 km across, each face 0.5–16.5 km
+over the midplane, the relief approximated from moonworld.json.)
+Made: https://claude.ai/artifact/PE2MvqzdHD7FQq9DDRZ4Ef (three.js; relief is an illustration of the rules, not a seed).
+**Owner should see:** an artifact link with the moon disc in 3D at its true proportions, both faces, that drags to rotate
+and scrolls or pinches to zoom.
 Owner (2026-12-09), handing over another agent's "Localized Lunar Terraforming: Lore & Gameplay Systems Blueprint" (Pedestals
 with a Water Crystal and Super-Mass core, an oxygen meter tied to the gravity radius, water turning moon dust to tan soil,
 asteroid resources, corrupted plant creatures that become trees, a network of oases): "Can you turn this into a Claude
