@@ -920,6 +920,22 @@ level 1: 30 000 m/s before, 11.3 after). The flights that catch the moon or the 
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming
 goal and that every simulation system grows from zero.
 
+## A curved world, lit as a sphere (owner, 2026-12-10)
+
+Owner (2026-12-10): "For Unity there was a "curved world" shader, what would it take to make one for this game? It would
+need to apply to all distant LODs (farther than high detail) at least." Answered with what it takes (a vertex bend of
+the camera-relative position, drop = d²/2R past a start distance, so no seam at the LOD handover; culling, shadows and a
+CPU twin to match) and questions.
+Owner (2026-12-10): "Here's an additional unusual requirement I want to apply directional lighting like from the sun as if
+my world is spherical even though it's rendered on a flat plane with a curved shader. It would need to be accurate based
+on the position of the sun around our moon. Document this and the previous."
+Recorded as a proposal, [`proposals/CURVED_WORLD.md`](./proposals/CURVED_WORLD.md) (the bend §2, the light per place on
+a sphere §3, questions §5); not started. Moved here from FUTURE.md's "Visually curved world from ground".
+**Owner should see:** from the ground (more from a peak or in flight) the far terrain curves down to a horizon below eye
+level, with no seam or pop at the near/LOD handover; at sunrise and sunset the day/night line crosses the far terrain,
+far land on the sun's side lit while land beyond is still dark; a far place sees the sun at the height its spot on the
+moon's sphere gives, from the sun's real position around the moon.
+
 ## Cherry-picked next (owner, 2026-11-26)
 
 "We're going to cherry pick since we're low on tokens. Add the door and ladder recipes. Character painting. Inventory
