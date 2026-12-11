@@ -93,7 +93,14 @@ private repo's 2,000.
 | Cloudflare Workers Builds                                                         | no                                        | builds and deploys Workers only; Containers need the paid plan                                                                                          |
 | CI in a public repo that holds only releases                                      | no                                        | checks need the source in the repo that runs them; a public releases repo can host builds (Releases and Pages stay free there) but cannot test the code |
 | Release and Docs on every merge, the full CI on demand and before a minor         | yes (about 800 + a few full runs a month) | local checks before merge are already the rule (Merge before CI)                                                                                        |
-| A lean per-PR CI (format, clippy, unit tests) and the e2e browser suite on demand | likely, to be measured                    | e2e shards are most of the 52 minutes                                                                                                                   |
+| A quick per-PR CI (every job but the e2e browser suite) and the full CI on demand | yes, measured: about 1,450 a month        | below                                                                                                                                                   |
+
+**The quick CI, measured** (owner, 2026-12-11: "Measure the quick version"; the same 23 CI runs, billed minutes a job): Rust
+workspace 3.6, client test and build 3.5, client format/lint/typecheck 3.5, master 1.8, protocol 1.0, the summary job 1.0:
+**14.4 a run**; the four e2e shards are 37.3 of the 52. CI runs on PRs (11) and again on pushes to `main` (12, merges and
+release commits). A month (the week × 4.6): quick CI on PRs only ~730, Release ~600, Docs ~110: **~1,450 of 2,000**,
+leaving ~550 (about ten full runs). Quick CI on pushes too would be ~2,230: over. A busy month (twice the merges) would
+be over either way; over the limit, private runs stop until the month resets (no charge with a $0 spending limit).
 
 **Open decisions:**
 

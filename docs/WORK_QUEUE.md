@@ -941,6 +941,8 @@ does cloudflare have a solution for this within a free tier? Could we trigger CI
 releases?" Measured 2026-12-03 to 12-09: CI 52 billed min a run, Release 10, Docs 1; about 6,700 a month in all against
 a private repo's 2,000. Answer in HOSTING.md §3 "CI without a runner".
 **Owner should see:** a CI plan for a private repo that fits the free 2,000 minutes with no machine of theirs.
+Owner (2026-12-11): "Measure the quick version". Quick CI (no e2e) is 14.4 billed min a run; on PRs only, with
+Release and Docs, about 1,450 a month of 2,000 (HOSTING.md §3).
 Owner (2026-12-08): "Show the moon from the side past the edge, to see what it looks like from the side."
 **Owner should see:** screenshots from beyond the disc's rim at midplane height: the moon's edge in profile, both faces'
 relief and the 1 km of underlayment between them.
