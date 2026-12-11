@@ -84,6 +84,17 @@ cloudflare").
 | Name a machine for the self-hosted CI runner                                                                                                                             | open                                 |
 | Try the test address and say go                                                                                                                                          | after step 3                         |
 
+**CI without a runner (owner, 2026-12-11: "I don't have a computer to use for self hosted CI").** Billed minutes,
+2026-12-03 to 12-09 (60 runs): CI 52 a run (23 runs), Release 10 (13), Docs 1 (24): about 6,700 a month against a
+private repo's 2,000.
+
+| Option                                                                            | Fits free?                                | Notes                                                                                                                                                   |
+| --------------------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cloudflare Workers Builds                                                         | no                                        | builds and deploys Workers only; Containers need the paid plan                                                                                          |
+| CI in a public repo that holds only releases                                      | no                                        | checks need the source in the repo that runs them; a public releases repo can host builds (Releases and Pages stay free there) but cannot test the code |
+| Release and Docs on every merge, the full CI on demand and before a minor         | yes (about 800 + a few full runs a month) | local checks before merge are already the rule (Merge before CI)                                                                                        |
+| A lean per-PR CI (format, clippy, unit tests) and the e2e browser suite on demand | likely, to be measured                    | e2e shards are most of the 52 minutes                                                                                                                   |
+
 **Open decisions:**
 
 1. **Where builds live:** R2 + a Worker (recommended: every build, no file cap) or a Pages project (the 2026-11-14
