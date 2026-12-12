@@ -48,6 +48,8 @@ Starting with just springs as headwaters."
    Asked which invisible rain (the run-time top-up of river columns / also the map's rain that places and sizes rivers
    at creation) → "Both": rivers placed from springs alone (each spring's flow running downhill makes its river) and
    nothing topping them up while playing.
+   Asked which banks (all: valley cut, levees, lake rims / the valley cut only / soften) → "All of it": rivers run in
+   their channel on the natural ground; where the ground beside is lower, the water spills and spreads.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at
    a visible spring.
 
