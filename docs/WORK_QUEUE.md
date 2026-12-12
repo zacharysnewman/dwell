@@ -17,6 +17,37 @@ cannons only hold rules." The 2026-11-18 hold ("Put a hold on everything except 
 failures, the queued items and the owner's list of 2026-11-23 are all workable again. (The parked cold desert fix rides
 the deep-seas line, PR #1109.)
 
+## The moon rolled back; the planet the default again (owner, 2026-12-12)
+
+"I'm going to roll back our decisions about the moon. We had a really good start with the world as it was and I sort of
+decided to throw it away instead of resolve issues. I don't want to do that. So we're going to roll back the moon ideas.
+We'll mark that as abandoned for now and clean it up back to the normal world as default. One change I'm planning quickly
+after that version is disabling invisible rain, when we implement again, it'll be visible. Removing the harsh river banks.
+Starting with just springs as headwaters."
+
+1. **The rollback (first):** [The moon as the world](#the-moon-as-the-world-owner-2026-12-07) is **abandoned for now**
+   (its 0.77 line, the terraforming goal, the moon frame drops, the 3D moon artifact). The planet (`terrain`) is the
+   default world again and offered in the New world form. Scope being asked (one question at a time).
+   Asked how the moon world is rolled back (remove entirely / keep switched off / keep as an option) → "Remove it
+   entirely": the 0.77 moon commits reverted, a new line 0.78; 0.77 moon worlds open in 0.77 builds through the launcher;
+   the code kept as the `archive/moon-world` tag.
+   Asked about the planet's orbiting moon and sun and 0.77.2's flight (keep 0.77.2 / restore space travel / remove
+   them) → "Keep 0.77.2's flight": flight stays at the slider's speed; the orbiting moon and sun stay in the sky, out of
+   reach.
+   Built (2026-12-12, 0.78.0, a new compatibility line, branch `claude/moon-rollback`): the 0.77 moon-world commits
+   reverted (generator 200, `moonworld.json`, its gravity, sky, spawn, LOD and air test, the default `?world=` link and
+   the New world form's Moon), so new worlds and plain links open the planet (`terrain`) again; 0.77.2's flight kept;
+   the terraforming goal taken out of ARCHITECTURE.md and FUTURE.md; the code kept as the `archive/moon-world` tag.
+   The spawn test now checks the planet. Along the way: the native shell handles the Interact key (it no longer built).
+   **Owner should see:** a new build whose new worlds and plain `/dwell/` links open the planet as before 0.77, with no
+   moon world on offer.
+2. **Then, in the next version:**
+   - Invisible rain disabled; when rain comes back it is visible.
+   - The harsh river banks removed.
+   - Headwaters are springs only, to start.
+   **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at
+   a visible spring.
+
 ## Documentation overhaul and a project map (owner, 2026-12-03)
 
 The owner shared notes on game architecture documentation (ADRs, C4, arc42, RFCs, frame budgets, flows,
@@ -766,6 +797,8 @@ map (side and stacked near 0, falls' joins counted); then both in game to compar
 
 ## The moon as the world (owner, 2026-12-07)
 
+**Abandoned for now (owner, 2026-12-12):** rolled back; see [The moon rolled back](#the-moon-rolled-back-the-planet-the-default-again-owner-2026-12-12).
+
 "We'll just document the conceptual changes and make the functional changes:
 Functional
 - Higher highs and lows on the moon, still keeping 500m of underlayment per side.
@@ -915,6 +948,165 @@ Built (2026-12-08): far flight removed (`grids.json` `travel.farFlight`, `Player
 predictor's far speed). Red → green: `dwell-sim` `travel.rs` `flight_in_space_goes_the_sliders_speed` (150 km out at
 level 1: 30 000 m/s before, 11.3 after). The flights that catch the moon or the sun are `#[ignore]`d with the reason
 (`dwell-sim` `travel.rs`, `grids.rs`; `dwell-client` `game_local.rs`); the bench's `flyTo` moon trip can't arrive either.
+Owner (2026-12-08), on huge frame drops on the moon: "My guess is the vertical chunks. Or bifacial side. I notice lowering
+the render from high to medium seems to bring framerate up. So it seems like rendering is likely the cost?" Offered a bench
+pass (the moon at High, then each of Medium's cuts alone: shadows, SSAO, shafts, bloom, torch shadows, LOD memory): "Yes
+do it". Benched on an M1 at 1280×720 (steady, walking, flying 64 and 181 m/s): no drops, High 4–8.5 ms GPU. Owner: "I was
+running on a 64GB M3 Max MacBook Pro in Chrome." At a 16" Retina window (1728×1117 × 2) on the M1, walking at High: GPU frame p95 18.1 ms (Medium 14.1); the full-resolution
+post passes dominate (composite 11 ms, shafts 5.4, SSAO 4.6, sun shadows 3.2 while walking); any one of SSAO off, shafts
+low or bloom low alone saves about 1 ms, Medium about 4. No steady drop on the M3 Max expected from these: open question
+to the owner what the drops look like (a steady low fps or hitches) and where.
+**Owner should see:** a measured answer naming which setting (or which drawn thing) costs the moon its frame rate, then a
+fix that keeps High smooth on the moon.
+Owner (2026-12-10): "Can you table all this in a persistent way. We should figure out the migration to cloudflare, but I
+don't remember what we planned for that. I think I remember a generous free tier. I don't remember where builds are hosted,
+where CI work runs, where the code lives, etc. I feel like we might have been using it to allow for a real launcher too?
+Help me out." Written as [HOSTING.md](HOSTING.md): today's hosting table, the free tiers, the 2026-11-14 plan (revised:
+R2 rather than Pages, whose Free plan caps a site at about 90 builds), the owner's steps and the 2026-10-14 loader idea.
+**Owner should see:** one doc answering where the code, CI, builds, site and master live, and what the move still needs
+from them.
+Owner (2026-12-10): "Can you create it as a plan artifact, keep the text minimal, use mermaid diagrams to express the
+current infrastructure and the new infra." Made: https://claude.ai/artifact/7sEB86XZBeJ4DPcnEiMpYQ (linked from HOSTING.md).
+**Owner should see:** a short plan page with two mermaid diagrams (today, planned), the steps by owner and the open
+decisions.
+Owner (2026-12-11): "Hmmm, seems like it doesn't solve the CI problem. I don't have a computer to use for self hosted CI,
+does cloudflare have a solution for this within a free tier? Could we trigger CI in a public GitHub repo with just the
+releases?" Measured 2026-12-03 to 12-09: CI 52 billed min a run, Release 10, Docs 1; about 6,700 a month in all against
+a private repo's 2,000. Answer in HOSTING.md §3 "CI without a runner".
+**Owner should see:** a CI plan for a private repo that fits the free 2,000 minutes with no machine of theirs.
+Owner (2026-12-11): "Measure the quick version". Quick CI (no e2e) is 14.4 billed min a run; on PRs only, with
+Release and Docs, about 1,450 a month of 2,000 (HOSTING.md §3).
+Owner (2026-12-11): "I found out that Steam no longer allows app loaders. So our proposed pattern isn't going to work."
+The 2026-10-14 loader idea (HOSTING.md §4) is dropped for Steam; the web launcher and the Cloudflare move are unaffected.
+Asked how a Steam player opens a world locked to an older compatibility line, the owner chose (2026-12-12) "Steam beta
+branches": one Steam branch per line, picked in the game's Properties → Betas; the game names the branch an old world
+needs. Owner: "Let's do". Then: "This as planning only". Recorded in HOSTING.md §4; nothing built.
+**Owner should see:** HOSTING.md and the plan page no longer proposing a loader for Steam, and a decision on old worlds
+under Steam (beta branches, recorded).
+Owner (2026-12-08): "Show the moon from the side past the edge, to see what it looks like from the side."
+**Owner should see:** screenshots from beyond the disc's rim at midplane height: the moon's edge in profile, both faces'
+relief and the 1 km of underlayment between them.
+Owner (2026-12-10): "Make an artifact that shows the moon scale/shape width and height correctly scaled. I'd like to be able
+to drag rotate and zoom in out." (A 3D model page of the disc at true 1:1 scale: 100 km across, each face 0.5–16.5 km
+over the midplane, the relief approximated from moonworld.json.)
+Made: https://claude.ai/artifact/PE2MvqzdHD7FQq9DDRZ4Ef (three.js; relief is an illustration of the rules, not a seed).
+**Owner should see:** an artifact link with the moon disc in 3D at its true proportions, both faces, that drags to rotate
+and scrolls or pinches to zoom.
+Owner (2026-12-09), handing over another agent's "Localized Lunar Terraforming: Lore & Gameplay Systems Blueprint" (Pedestals
+with a Water Crystal and Super-Mass core, an oxygen meter tied to the gravity radius, water turning moon dust to tan soil,
+asteroid resources, corrupted plant creatures that become trees, a network of oases): "Can you turn this into a Claude
+doc. It's from another agent which may have added stuff so it's essentially "untrusted" from a design standpoint".
+Made as a Claude doc, marked an unreviewed draft: https://claude.ai/artifact/RXxzJAz15afjk9WtWt7R2b. Not adopted; each
+system needs the owner's yes.
+**Owner should see:** the blueprint as a Claude doc, every section kept, flagged as not yet approved design.
+Owner (2026-12-09): "Talk to me about it. Let's work through each section and evaluate each design decision to ensure
+we're on track." Section 1, asked whether the Super-Mass core really changes gravity: "Real gravity 1g inside, "upgrading"
+it increases its cylindrical radius". Read: inside an active oasis gravity is the planet's 1 g, outside the moon's ⅙; the
+field is a cylinder about the Pedestal (along the face's up), and each upgrade widens its radius.
+Section 1, the oasis size: "Let's start with 1km max radius, but this is a tentative decision we'll reevaluate after
+testing a built version." (A maxed oasis 2 km across; data, retuned after a playtest.)
+Section 1, where Pedestals come from: "Dormant, world-placed only" (generated sites, spaced so their 1 km oases stay
+apart, as the shrines are placed; players find and wake them; no player-built Pedestals).
+Section 2, outside breathable air: "Suit O2 drains, then damage" (a suit oxygen bar drains in vacuum or thin air and
+refills in breathable air; empty, the player takes suffocation damage until they die or get back).
+Owner (2026-12-09), correcting: "Oh I said cylindrical gravity area but I meant dome-like" (the 1 g field is a dome over
+the Pedestal, not a cylinder: its height grows with its radius, so its volume grows as the cube). On the vacuum: "Instead
+of "damage" from O2. You should start to black out (dark spotty vignette in vision, slowly grows) until you black out
+completely and start back at base "pedestal"." (No suffocation damage: an empty suit grows a dark, spotty vignette until
+the player blacks out and wakes at their base Pedestal.) And the review's aim: each decision should "mechanically make
+sense".
+Section 2, what a blackout costs and where you wake: "Free, nearest woken, may be consequences later, lost items, damaged
+gear, etc." (No cost for now; wake at the nearest woken Pedestal; penalties maybe later.)
+Section 2, the dome's shape: "True hemisphere (1×)" (as tall at its centre as its radius: 1 km for the 1 km tier; its
+volume ⅔πr³; ground near the rim can rise out of it).
+Section 3 (asked one rule at a time after the owner: "This is a lot of questions at once, how water, dust, plants, etc
+work inside vs outside."). Water past the dome's edge: "Boils off at the edge" (it vanishes in a steam puff; rivers end at
+the dome).
+Owner (2026-12-09): "Pedestals also replace shrines." (the resurrection shrines, docs/SHRINES.md: on the moon the woken
+Pedestals are where players respawn). "Instead of a hemisphere it may make more sense to just be a sphere." (the 1 g and
+air field is a sphere centred on the Pedestal, reaching underground too). Section 3, plants need CO2 (owner: "They need
+CO2. What are some ways or things that to generate that?"); offered a starter trickle from the Crystal, carbon asteroids,
+dry ice in dark craters, decay and fires: "I think we'll do dry ice and decay sustains. Ensure these are truly fleshed out
+before moving on from this section."
+Dry ice: "I do want to keep the dry ice simple"; where it is found: "Crater bottoms" (a dry-ice block on crater floors, no
+shadow rules).
+Dry ice, use: "Feed the Pedestal" (each block fed adds a fixed amount of CO2 to that oasis at once).
+Decay, the model: "Upkeep for CO2 needed by living plants, they effectively generate both CO2 and O2 at the same time.
+This means that you could still run low on O2 if there aren't enough plants, but existing plants won't die due to lack of
+CO2." (A living plant covers its own CO2 upkeep and makes O2; the oxygen level follows how many plants the oasis's air
+holds; plants never die of CO2 shortage.)
+What the oasis's CO2 (from dry ice) pays for: "Growth and dome upgrades" (each new plant that spreads or sprouts draws a
+one-time CO2 cost from the Pedestal's pool, and each Super-Mass tier needs a CO2 amount to fill its bigger sphere).
+Asked whether tan soil dries back to dust: "I think this is a broader question that touches on rain, the possibility of
+collapsing pedestal areas, soil, and soil wetness". Split into collapse, rain, wetness, soil; collapse first: "Decide
+later" (built as permanent progress for now, collapse revisited after a playtest).
+Rain: "Yes, once air is thick" (past an air level, clouds form inside the sphere and rain falls within it, wetting ground
+the rivers don't reach: the sky and clouds' return over terraformed areas).
+Wetness: "Spread needs wet soil" (each patch of soil has a wetness raised by nearby water and rain, slowly drying; plants
+spread only onto wet tan soil; existing plants never die of dryness while oases are permanent).
+Section 3 confirmed ("Move to section 4"); the plant order is settled with section 5. Section 4, what asteroids supply:
+"Crystal feed + Super-Mass" (two asteroid materials, one for the Water Crystal's tiers, one for the Super-Mass tiers; the
+draft's fertiliser role dropped).
+Where asteroids are: "Let's start with scattered on the surface with fresh impacts as a possible future feature." (asteroid
+nodes strewn over the surface, independent of craters; new impacts over time go to FUTURE).
+Asteroid types: "Two kinds of asteroid" (each one kind, readable at a glance: one for Crystal feed, one for Super-Mass).
+Mining: "A cluster of ore blocks" (each asteroid a half-buried lump of its own blocks, broken with a tool through block
+damage, each dropping its material; gone once mined).
+Supply: "Even scatter, no guarantee" (asteroids scattered evenly over the whole moon at a set density; some Pedestals
+richer than others).
+Section 5, whether trees come only from cleansing corrupted plant creatures: "No creatures for now" (the corrupted flora
+parked for later; trees spread by themselves after shrubs).
+Plant order: "So stages should be "moss" (what dirt with grass blocks are now). I think we need to develop this further
+there's a lot of assumptions around grass, leaves, and trees since these "growing" and "spawning" is all new territory."
+(The first stage is moss, today's grass-topped dirt block; how plants grow and spawn needs its own design pass.)
+Order: "Section 6 first" (the plant growth pass after the review). Section 6, the start: "At a dormant Pedestal" (a new
+player spawns beside a dormant Pedestal and wakes it first; until then blackouts return them to it).
+Waking: "Just reach and use it" (interact to wake it: a short animation, the sphere at tier 0; feeding grows it after).
+Suit refill: "Only in breathable air" (a new oasis drains the suit until its plants make the air breathable; work it in
+short trips). Noted to the owner: with free blackouts that keep items, running out of air is the quickest way home with a
+load (the blackout penalties left for later would close it).
+Suit capacity: "Suit capacity is 1 minute starting, also the pedestal should have a minimum amount of breathable air always
+in a small area around it, say 10m." (A full suit lasts 1 minute in vacuum to start; every woken Pedestal keeps a
+breathable bubble about 10 m round it whatever its oxygen, where the suit refills.)
+Range to the next Pedestal: "Nothing for now other than extending the current area's range" (no suit upgrades, tanks,
+outposts or movement gear for now: a player reaches further only by growing their oasis's sphere).
+Told the owner a 1-minute suit and a 1 km sphere leave ~850 m of vacuum to a Pedestal ~2 km away (unreachable): "One
+oasis for now" (the first version is one oasis per player; travel to other Pedestals and the network wait for range gear,
+a later phase).
+Multiplayer: "Shared, join a friend's" (a new player spawns at the server's woken oasis if one exists, else at a dormant
+Pedestal; everyone feeds and grows the same one).
+The start's reach (~150 m of suit at first): "Let's do no guarantee for now, but we'll likely do guaranteed
+distributions of some kind as a follow up (kinda like how age of empires has guaranteed resources nearby per player, but
+per pedestal in this case)." (Follow-up: guaranteed resources near each Pedestal.)
+**Owner should see (the review, 2026-12-09):** the Claude doc's "Decided" lists match these answers section by section; the
+plant growth design pass comes next.
+Owner (2026-12-09): "Rewrite the doc first and then we have a lot of holes to fill. There's no game loop yet because
+there's no way to get craft tools, etc yet." Rewritten as the current design (the loop as a diagram, sections 1-5, Holes
+to fill: tools and crafting, a survival inventory, feeding the Pedestal, plant growth, the numbers, building, version 1's
+goal, the suit's display, the sphere through the disc; Parked for later; the draft's lore kept as flavour).
+Holes, how a player gets their first tools: "I think we'll have a merchant with tools."
+What players pay the merchant with: "A currency" (earned by selling materials to the merchant, spent on tools).
+The first purchase: "Starting currency" (every new player arrives with enough for a basic tool; after that it's earned by
+selling mined materials).
+Where the merchant is: "At the Pedestal" (in the Pedestal's 10 m bubble, arriving when it's woken).
+Crafting: "Merchant only" (no crafting in version 1; tools and gear come from the merchant).
+Inventory: "Survival on the moon" (the moon world plays in survival: players carry what they mine or buy, in limited
+slots; creative stays its own mode).
+Building: "Let's start with bought pieces only. We'll expand slowly on what you can build." (mined materials are for
+feeding and selling; every building piece comes from the merchant; the set grows slowly.)
+Version 1's goal: "Expand the oasis, explore, and defend."
+What threatens the oasis: "Decide later" (defend stays a goal; the threat gets its own design pass).
+What exploring finds: "Resources only" (dry ice and the two asteroid kinds; reach grows with the sphere).
+The sphere through the disc: "Clip at the midplane" (a sphere's gravity and air stay on its Pedestal's own face).
+Feeding: "A Pedestal panel" (use the Pedestal to open a panel: CO2 pool, oxygen, both tiers, the next upgrade's cost;
+feed from the inventory and buy upgrades there).
+The sphere's edge: "A faint shimmer" (a barely-there shimmering shell where the sphere meets ground and sky, stronger
+up close; the sky inside turning blue as the air thickens).
+Owner (2026-12-09): "We'll likely need to adjust the starting state of the first pedestal, possibly a preexisting village
+or cave dwellings. Something like that." (The first Pedestal may start with a settlement already there.)
+Inhabited or abandoned: "We'll design more later but in theory it'll be a village with gray ruins out beyond the safe
+zone. The lore of it is that people settled here long ago and eventually everything slowly collapsed inward to where it is
+now. Some pedestals may have people most are completely abandoned."
 
 **Owner should see:** a new world opens on the moon (both faces), its terrain up to 10 km high over a moon as big as the
 planet was, generated much faster (the earth's generation off but kept in the code); the docs state the terraforming

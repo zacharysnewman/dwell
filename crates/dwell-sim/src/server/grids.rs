@@ -144,8 +144,6 @@ pub struct Grids {
     pub home: &'static GridDef,
     /// The home disc's radius (m).
     pub home_radius_m: f64,
-    /// The home disc's gravity × the planet's (the moon world's ⅙).
-    pub home_gravity_scale: f64,
     pub slots: Vec<GridSlot>,
     /// The moves between spaces since the last `Server::take_transfers` (player id, the move;
     /// `from`/`to` are grids.json indices).
@@ -161,16 +159,13 @@ impl Grids {
             rules: dwell_worldgen::grids::travel(),
             home: &all[0],
             home_radius_m: 0.0,
-            home_gravity_scale: 1.0,
             slots: Vec::new(),
             transfers: Vec::new(),
         }
     }
 
-    /// Every grid with a generator of its own that a world of generator `version` has
-    /// (`dwell_worldgen::world_has_grid`), its saved chunks put back.
+    /// Every grid with a generator of its own, its saved chunks put back.
     pub fn new(
-        version: u32,
         world_seed: u64,
         home_radius_m: f64,
         celestial: Celestial,
@@ -179,9 +174,6 @@ impl Grids {
         let all = dwell_worldgen::grids::grids();
         let mut slots = Vec::new();
         for (i, def) in all.iter().enumerate().skip(1) {
-            if !dwell_worldgen::world_has_grid(version, &def.name) {
-                continue;
-            }
             let (Some((generator, air)), Some(radius)) =
                 (grid_generator(def, world_seed), def.radius_m)
             else {
@@ -210,7 +202,6 @@ impl Grids {
             rules: dwell_worldgen::grids::travel(),
             home: &all[0],
             home_radius_m,
-            home_gravity_scale: dwell_worldgen::home_gravity_scale(version),
             slots,
             transfers: Vec::new(),
         }
@@ -229,7 +220,6 @@ impl Grids {
                 .iter()
                 .map(|s| (s.index, s.space.def, s.space.radius_m))
                 .collect(),
-            home_gravity_scale: self.home_gravity_scale,
         }
     }
 
@@ -479,7 +469,7 @@ impl Server {
             (&mut space.players, &mut space.physics),
             a.handle,
             (&mut self.players, &mut self.physics),
-            self.grids.home_gravity_scale as f32,
+            1.0,
             None,
             wp,
             wv,

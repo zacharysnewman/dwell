@@ -597,6 +597,7 @@ impl Harness {
             InputEvent::BuildMode => {
                 g.cycle_build_mode();
             }
+            InputEvent::Interact => println!("dwell-native: interact (no overlay in the harness)"),
         }
     }
 

@@ -49,6 +49,8 @@ threads and entry points.
   view depth, the passes, the tiers (High and Ultra) and the Settings toggle and strength.
 - `docs/SPYGLASS.md` — design for Phase 38 (ADR 0039): the spyglass zoom, its data file, and the
   LOD's detail inside the zoomed cone.
+- `docs/HOSTING.md` — where everything lives (code, CI, releases, the site, the master, DNS), the free tiers, and
+  the planned Cloudflare move (private repo, every build kept).
 - `docs/RELEASES.md` — Phase 6: builds as tagged releases loaded by a version launcher,
   version-locked worlds, the license, and the release procedure.
 - `docs/BIFACIAL_WORLD.md` — design for Phase 13: the disc's second face below the midplane, gravity

@@ -266,8 +266,7 @@ export function moreOptionsRoute(v: NewWorldValues): Record<string, string> {
   const worldgen = v.worldgen ?? '';
   return {
     seed: String(parseSeed(v.seed)),
-    // Always named: a link without one opens the moon world.
-    ...(worldgen === '' ? { world: v.type } : {}),
+    ...(worldgen === '' && v.type !== 'terrain' ? { world: v.type } : {}),
     ...(v.spawn ? { spawn: v.spawn } : {}),
     ...(worldgen ? { worldgen } : {}),
     ...skyOptions(worldgen, v.sky),
@@ -314,7 +313,7 @@ export class MainMenu {
   private formValues: () => NewWorldValues = () => ({
     name: '',
     seed: '',
-    type: 'moon',
+    type: 'terrain',
     mode: '',
     spawn: '',
   });

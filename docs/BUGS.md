@@ -8,6 +8,8 @@ pins it.
 
 ### 257. The moon from the ground: flat slabs and boxes hang in the air (smoke test, 2026-12-08)
 
+**Moot (2026-12-12):** the moon world was removed in 0.78.0 (the rollback, WORK_QUEUE); its own air test went with it.
+
 Found in the moon world's smoke test (branch `claude/moon-world`, 0.77.0): a new Moon world from the menu (Creative,
 Face A, 100 km) loads fast (the loading screen 0.47 s, 712 chunks, nothing waiting) and the player stands and walks, but
 from the ground (spawn (-526, 9045, 89)) large flat dark slabs and grey boxes cover much of the view, with shadows on or
