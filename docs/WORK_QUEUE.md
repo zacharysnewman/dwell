@@ -17,6 +17,26 @@ cannons only hold rules." The 2026-11-18 hold ("Put a hold on everything except 
 failures, the queued items and the owner's list of 2026-11-23 are all workable again. (The parked cold desert fix rides
 the deep-seas line, PR #1109.)
 
+## The moon rolled back; the planet the default again (owner, 2026-12-12)
+
+"I'm going to roll back our decisions about the moon. We had a really good start with the world as it was and I sort of
+decided to throw it away instead of resolve issues. I don't want to do that. So we're going to roll back the moon ideas.
+We'll mark that as abandoned for now and clean it up back to the normal world as default. One change I'm planning quickly
+after that version is disabling invisible rain, when we implement again, it'll be visible. Removing the harsh river banks.
+Starting with just springs as headwaters."
+
+1. **The rollback (first):** [The moon as the world](#the-moon-as-the-world-owner-2026-12-07) is **abandoned for now**
+   (its 0.77 line, the terraforming goal, the moon frame drops, the 3D moon artifact). The planet (`terrain`) is the
+   default world again and offered in the New world form. Scope being asked (one question at a time).
+   **Owner should see:** a new build whose new worlds and plain `/dwell/` links open the planet as before 0.77, with no
+   moon world on offer.
+2. **Then, in the next version:**
+   - Invisible rain disabled; when rain comes back it is visible.
+   - The harsh river banks removed.
+   - Headwaters are springs only, to start.
+   **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at
+   a visible spring.
+
 ## Documentation overhaul and a project map (owner, 2026-12-03)
 
 The owner shared notes on game architecture documentation (ADRs, C4, arc42, RFCs, frame budgets, flows,
@@ -765,6 +785,8 @@ Asked which drag (player / player keeping fall damage / everything) → "Player,
 map (side and stacked near 0, falls' joins counted); then both in game to compare.
 
 ## The moon as the world (owner, 2026-12-07)
+
+**Abandoned for now (owner, 2026-12-12):** rolled back; see [The moon rolled back](#the-moon-rolled-back-the-planet-the-default-again-owner-2026-12-12).
 
 "We'll just document the conceptual changes and make the functional changes:
 Functional
