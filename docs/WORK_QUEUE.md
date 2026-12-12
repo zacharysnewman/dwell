@@ -28,6 +28,9 @@ Starting with just springs as headwaters."
 1. **The rollback (first):** [The moon as the world](#the-moon-as-the-world-owner-2026-12-07) is **abandoned for now**
    (its 0.77 line, the terraforming goal, the moon frame drops, the 3D moon artifact). The planet (`terrain`) is the
    default world again and offered in the New world form. Scope being asked (one question at a time).
+   Asked how the moon world is rolled back (remove entirely / keep switched off / keep as an option) → "Remove it
+   entirely": the 0.77 moon commits reverted, a new line 0.78; 0.77 moon worlds open in 0.77 builds through the launcher;
+   the code kept as the `archive/moon-world` tag.
    **Owner should see:** a new build whose new worlds and plain `/dwell/` links open the planet as before 0.77, with no
    moon world on offer.
 2. **Then, in the next version:**
