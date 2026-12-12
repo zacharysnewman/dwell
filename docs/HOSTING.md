@@ -111,12 +111,20 @@ be over either way; over the limit, private runs stop until the month resets (no
 3. **The Worker request cap:** 100,000 requests a day covers testing and a small player base; past that, serve the
    files from R2's own public domain or a paid plan ($5 a month).
 
-## 4. A "real launcher": the loader idea (asked, not decided)
+## 4. A "real launcher": the loader idea (dropped for Steam)
 
-On 2026-10-14 a step past today's launcher was sketched and the questions drafted but **not asked**: a **loader**
+Owner, 2026-12-11: "I found out that Steam no longer allows app loaders. So our proposed pattern isn't going to work."
+The loader below fetched game builds at run time; a Steam build cannot, so the idea is **dropped for Steam**. What still
+stands: the web launcher at `/dwell/` (ADR 0014) and the Cloudflare move (§3), which serve the browser build only.
+
+**Open:** Steam ships one build, but worlds are locked to their compatibility line ([RELEASES.md](RELEASES.md)). How a
+Steam player opens an older line's world is undecided; the candidates are Steam beta branches (one per line, picked in
+the game's Properties), every line's runtime shipped inside the one Steam build, or worlds that upgrade to the newest
+line.
+
+The 2026-10-14 sketch, kept for the record: a **loader**
 that owns the menus (main menu, world list, server browser, settings) and fetches each game build at run time,
 instead of the version picker that hands over to a whole build directory. The drafted questions:
-
 | Question                                 | Recommended option then                                                                                  |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | What lives in the loader vs each release | the loader owns the menus; a release is only the game runtime                                            |
@@ -124,6 +132,4 @@ instead of the version picker that hands over to a whole build directory. The dr
 | How a fetched build runs                 | a Service Worker cache on the same origin (shared worlds and device key; offline once cached)            |
 | Electron and Capacitor                   | the same loader (iOS app review may restrict downloading code)                                           |
 
-The Cloudflare move (§3, builds in R2) is what makes this loader possible, which is likely the link remembered. Today's
-launcher (ADR 0014, [RELEASES.md](RELEASES.md)) already picks the right build per world and server; the loader is a
-separate decision, after the move.
+The Cloudflare move (§3, builds in R2) is what made this loader possible, which is likely the link remembered.
