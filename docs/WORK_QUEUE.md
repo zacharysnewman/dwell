@@ -945,9 +945,11 @@ Owner (2026-12-11): "Measure the quick version". Quick CI (no e2e) is 14.4 bille
 Release and Docs, about 1,450 a month of 2,000 (HOSTING.md §3).
 Owner (2026-12-11): "I found out that Steam no longer allows app loaders. So our proposed pattern isn't going to work."
 The 2026-10-14 loader idea (HOSTING.md §4) is dropped for Steam; the web launcher and the Cloudflare move are unaffected.
-Open: how a Steam player opens a world locked to an older compatibility line (HOSTING.md §4).
+Asked how a Steam player opens a world locked to an older compatibility line, the owner chose (2026-12-12) "Steam beta
+branches": one Steam branch per line, picked in the game's Properties → Betas; the game names the branch an old world
+needs. Owner: "Let's do". Then: "This as planning only". Recorded in HOSTING.md §4; nothing built.
 **Owner should see:** HOSTING.md and the plan page no longer proposing a loader for Steam, and a decision on old worlds
-under Steam.
+under Steam (beta branches, recorded).
 Owner (2026-12-08): "Show the moon from the side past the edge, to see what it looks like from the side."
 **Owner should see:** screenshots from beyond the disc's rim at midplane height: the moon's edge in profile, both faces'
 relief and the 1 km of underlayment between them.

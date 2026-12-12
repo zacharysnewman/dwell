@@ -117,10 +117,12 @@ Owner, 2026-12-11: "I found out that Steam no longer allows app loaders. So our 
 The loader below fetched game builds at run time; a Steam build cannot, so the idea is **dropped for Steam**. What still
 stands: the web launcher at `/dwell/` (ADR 0014) and the Cloudflare move (§3), which serve the browser build only.
 
-**Open:** Steam ships one build, but worlds are locked to their compatibility line ([RELEASES.md](RELEASES.md)). How a
-Steam player opens an older line's world is undecided; the candidates are Steam beta branches (one per line, picked in
-the game's Properties), every line's runtime shipped inside the one Steam build, or worlds that upgrade to the newest
-line.
+**Old worlds on Steam: beta branches** (owner, 2026-12-12). Steam ships one build, but worlds are locked to their
+compatibility line ([RELEASES.md](RELEASES.md)). Each line gets a Steam beta branch (e.g. `0.49`) holding its last
+build; the default branch is the newest line. A player opens an older world by picking its branch under the game's
+Properties → Betas, and the game, finding a world from another line, names the branch it needs. Rejected: every line's
+runtime in one build (the install grows each line) and worlds that upgrade forward (a converter per breaking change).
+Planning only (owner, 2026-12-12: "This as planning only"): nothing is built for it yet.
 
 The 2026-10-14 sketch, kept for the record: a **loader**
 that owns the menus (main menu, world list, server browser, settings) and fetches each game build at run time,
