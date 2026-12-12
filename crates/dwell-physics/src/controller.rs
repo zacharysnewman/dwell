@@ -621,9 +621,6 @@ pub struct Players {
     ring: [Vec3; RING_RAYS],
     /// The world's stamina and oxygen rules (its mode's abilities, ADR 0069): off by default.
     vitals: VitalsRules,
-    /// The gravity scale players spawn with ([`Players::set_spawn_gravity_scale`]): the space's
-    /// surface gravity × the config's (1; the moon world's home ⅙).
-    spawn_gravity_scale: f32,
 }
 
 impl Players {
@@ -641,14 +638,7 @@ impl Players {
             pushes: Vec::new(),
             ring: ring(),
             vitals: VitalsRules::default(),
-            spawn_gravity_scale: 1.0,
         }
-    }
-
-    /// The gravity scale players spawned from now on take (the space's: the moon world's home ⅙;
-    /// owner, 2026-12-08: "Yes it should be moon gravity default").
-    pub fn set_spawn_gravity_scale(&mut self, scale: f32) {
-        self.spawn_gravity_scale = scale;
     }
 
     /// The world's stamina and oxygen rules (ADR 0069): the server's from its mode, the client's
@@ -766,7 +756,7 @@ impl Players {
             touched: Vec::new(),
             wall_launch: 0.0,
             air_density: cfg.air.density,
-            gravity_scale: self.spawn_gravity_scale,
+            gravity_scale: 1.0,
         };
         if handle as usize == self.players.len() {
             self.players.push(Some(p));

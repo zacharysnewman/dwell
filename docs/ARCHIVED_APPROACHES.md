@@ -42,6 +42,14 @@ by the owner on 2026-10-21: "I think let's throw out the cel shaded ones they're
 PIXEL_ART_LOOK.md §8 keeps the measurements; the code is at `archive/cel-textures` (main 0.25.0,
 1b5eaf95).
 
+## The moon as the world — `archive/moon-world`
+
+0.77.0–0.77.2 (owner, 2026-12-07) made the moon the world: generator 200 (`GENERATOR_MOON`, `shared/worldgen/moonworld.json`:
+the home disc by the moon's cratered rules, -8 to +8 km over 500 m of rock), its 1/6 gravity, a black sky with no
+clouds or moon, and plain links opening it. Rolled back in 0.78.0 (owner, 2026-12-12: "We had a really good start with
+the world as it was and I sort of decided to throw it away instead of resolve issues"); abandoned for now. The tag is
+main at 0.77.2 (`1f3abd2da`); 0.77 moon worlds open in 0.77 builds through the launcher.
+
 ## Smaller experiments
 
 | Tag | Date | What it tried |

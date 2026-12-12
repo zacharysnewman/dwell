@@ -466,17 +466,15 @@ describe('scenarios', () => {
     );
     expect(s.steps[0]).toEqual({ do: 'repeat', times: 3, steps: body });
     expect(s.split).toBe('near');
-    expect(scenarioUrl('./', s)).toBe('./?local=1&seed=7&world=terrain');
+    expect(scenarioUrl('./', s)).toBe('./?local=1&seed=7');
     // A face-B scenario spawns its player on face B (BIFACIAL_WORLD.md §11).
     const [b] = parseScenarios(file([{ ...minimal, face: 'b' }]));
     expect(b.face).toBe('b');
-    expect(scenarioUrl('./', b)).toBe('./?local=1&seed=7&spawn=b&world=terrain');
+    expect(scenarioUrl('./', b)).toBe('./?local=1&seed=7&spawn=b');
     expect(() => parseScenarios(file([{ ...minimal, face: 'c' }]))).toThrow(/"a" or "b"/);
     // A scenario opens another world type by name (`?world=`); the terrain is the default.
     const [c] = parseScenarios(file([{ ...minimal, world: 'flat' }]));
     expect(scenarioUrl('./', c)).toBe('./?local=1&seed=7&world=flat');
-    const [m] = parseScenarios(file([{ ...minimal, world: 'moon' }]));
-    expect(scenarioUrl('./', m)).toBe('./?local=1&seed=7&world=moon');
     expect(() => parseScenarios(file([{ ...minimal, world: 'caves' }]))).toThrow(/one of terrain/);
     const repeat = (times: number, steps: unknown[]): unknown =>
       file([{ name: 'a', steps: [{ do: 'repeat', times, steps }] }]);

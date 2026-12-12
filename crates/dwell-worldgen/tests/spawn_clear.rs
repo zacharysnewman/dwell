@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 
 use dwell_protocol::world_size::WorldSize;
-use dwell_world::{CHUNK_SIZE, Chunk, ChunkCoord, ChunkGenerator, GENERATOR_MOON};
+use dwell_world::{CHUNK_SIZE, Chunk, ChunkCoord, ChunkGenerator, GENERATOR_TERRAIN};
 
 /// The standing player's height (`dwell-physics` `standing_height` 1.8 m), rounded up to cells.
 const BODY_M: f64 = 2.0;
@@ -52,32 +52,17 @@ fn assert_spawn_clear(version: u32, seed: u64, size: WorldSize) {
     }
     // Standing on something: a solid cell within a metre under the feet.
     let floor = (1..=(1.0 / dwell_world::CELL_H) as i32 + 1)
-        .find(|&d| solid(cell(&g, &mut cache, [x, feet - d, z])));
-    let Some(d) = floor else {
-        panic!("{ctx}: nothing solid under the feet");
-    };
-    // The world's air test (what the server and clients skip generating) must not call the chunks
-    // round the feet empty: one that does is never generated, so the player falls through it and
-    // only the distant terrain is drawn (BUGS.md #257).
-    let air = dwell_worldgen::air_test_for_sized(version, seed, size);
-    for y in [feet - d, feet] {
-        let c = dwell_world::chunk_of(x, y, z);
-        assert!(
-            !air(c) || !cache[&c].voxels().iter().any(|&v| solid(v)),
-            "{ctx}: the air test calls chunk {c:?} (row {y}) all air, but it holds the ground"
-        );
-    }
+        .any(|d| solid(cell(&g, &mut cache, [x, feet - d, z])));
+    assert!(floor, "{ctx}: nothing solid under the feet");
 }
-
-const SEEDS: [u64; 5] = [0, 1, 7, 42, 0xdead_beef];
 
 // face-a-only: every spawn is face A's.
 #[test]
-fn the_moon_worlds_spawn_is_on_its_ground_not_in_it() {
-    for seed in SEEDS {
-        assert_spawn_clear(GENERATOR_MOON, seed, WorldSize::DEFAULT);
+fn the_planets_spawn_is_on_its_ground_not_in_it() {
+    // Two seeds: each builds the planet's maps (~3 s).
+    for seed in [0, 7] {
+        assert_spawn_clear(GENERATOR_TERRAIN, seed, WorldSize::DEFAULT);
     }
-    assert_spawn_clear(GENERATOR_MOON, 7, WorldSize { radius_scale: 2 });
 }
 
 // face-a-only: every spawn is face A's.

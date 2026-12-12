@@ -34,6 +34,11 @@ Starting with just springs as headwaters."
    Asked about the planet's orbiting moon and sun and 0.77.2's flight (keep 0.77.2 / restore space travel / remove
    them) → "Keep 0.77.2's flight": flight stays at the slider's speed; the orbiting moon and sun stay in the sky, out of
    reach.
+   Built (2026-12-12, 0.78.0, a new compatibility line, branch `claude/moon-rollback`): the 0.77 moon-world commits
+   reverted (generator 200, `moonworld.json`, its gravity, sky, spawn, LOD and air test, the default `?world=` link and
+   the New world form's Moon), so new worlds and plain links open the planet (`terrain`) again; 0.77.2's flight kept;
+   the terraforming goal taken out of ARCHITECTURE.md and FUTURE.md; the code kept as the `archive/moon-world` tag.
+   The spawn test now checks the planet. Along the way: the native shell handles the Interact key (it no longer built).
    **Owner should see:** a new build whose new worlds and plain `/dwell/` links open the planet as before 0.77, with no
    moon world on offer.
 2. **Then, in the next version:**

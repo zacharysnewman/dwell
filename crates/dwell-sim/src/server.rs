@@ -1416,10 +1416,6 @@ impl Server {
         // Its collision's reach generates at most a few chunks a tick; the generation jobs bring
         // the rest first (priority 0, the owner's "the server never drops below 60fps").
         players.set_reach_generates(Some(REACH_GENERATES_PER_TICK));
-        // The home disc's gravity (the moon world's ⅙, `moonworld.json` `gravityScale`).
-        players.set_spawn_gravity_scale(
-            dwell_worldgen::home_gravity_scale(config.generator_version) as f32,
-        );
         let lod_threads = config
             .lod_threads
             .unwrap_or(usize::from(config.worldgen_threads > 0));
@@ -1698,7 +1694,6 @@ impl Server {
         server.share_grass_with_ecology();
         // The other grids (the moon), their edited chunks from the world file.
         server.grids = grids::Grids::new(
-            server.config.generator_version,
             server.config.world_seed,
             dwell_world::WorldBounds::of(server.config.world_size).radius() as f64,
             dwell_look::celestial::Celestial::for_world(&server.settings),

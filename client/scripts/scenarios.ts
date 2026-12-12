@@ -351,10 +351,7 @@ export interface Scenario {
    * BIFACIAL_WORLD.md §6); default false.
    */
   portal: boolean;
-  /**
-   * The local world's type (`?world=`, local/world.ts `GENERATORS`); default `terrain` (the bench's
-   * spots and scenarios are the planet's), `moon` for the moon world.
-   */
+  /** The local world's type (`?world=`, local/world.ts `GENERATORS`); default `terrain`. */
   world: World;
   /**
    * Extra page parameters (e.g. `{"worldgen": "test:starter", "seed": "0", "at": "x,y,z"}`, as a
@@ -365,7 +362,7 @@ export interface Scenario {
 }
 
 /** The world types a scenario may open. */
-const WORLDS = ['terrain', 'moon', 'flat', 'sandbox'] as const;
+const WORLDS = ['terrain', 'flat', 'sandbox'] as const;
 type World = (typeof WORLDS)[number];
 
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -1316,8 +1313,7 @@ export function scenarioUrl(
   const url = new URL(viewUrl(base, scenarioView(s)), 'http://x');
   if (s.portal) url.searchParams.set('spawn', s.face === 'b' ? 'portal-b' : 'portal');
   else if (s.face === 'b') url.searchParams.set('spawn', 'b');
-  // Always named: a plain link opens the moon world (owner, 2026-12-08), the bench's worlds the planet's.
-  url.searchParams.set('world', s.world);
+  if (s.world !== 'terrain') url.searchParams.set('world', s.world);
   for (const [k, v] of Object.entries(s.query ?? {})) url.searchParams.set(k, v);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   return `${base}${url.search}`;
