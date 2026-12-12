@@ -31,6 +31,9 @@ Starting with just springs as headwaters."
    Asked how the moon world is rolled back (remove entirely / keep switched off / keep as an option) → "Remove it
    entirely": the 0.77 moon commits reverted, a new line 0.78; 0.77 moon worlds open in 0.77 builds through the launcher;
    the code kept as the `archive/moon-world` tag.
+   Asked about the planet's orbiting moon and sun and 0.77.2's flight (keep 0.77.2 / restore space travel / remove
+   them) → "Keep 0.77.2's flight": flight stays at the slider's speed; the orbiting moon and sun stay in the sky, out of
+   reach.
    **Owner should see:** a new build whose new worlds and plain `/dwell/` links open the planet as before 0.77, with no
    moon world on offer.
 2. **Then, in the next version:**
