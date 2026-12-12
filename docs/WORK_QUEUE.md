@@ -50,6 +50,9 @@ Starting with just springs as headwaters."
    nothing topping them up while playing.
    Asked which banks (all: valley cut, levees, lake rims / the valley cut only / soften) → "All of it": rivers run in
    their channel on the natural ground; where the ground beside is lower, the water spills and spreads.
+   Asked where a new world's river water comes from (generated then live / springs only, rivers grow live / generated
+   and held) → "Springs only, rivers grow live": creation places springs and nothing else; rivers form as each spring's
+   water runs downhill, carving nothing.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at
    a visible spring.
 
