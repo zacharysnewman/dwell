@@ -82,6 +82,14 @@ Starting with just springs as headwaters."
    Q3, the rim's width → "We don't need it while oceans are pregenerated.": no bedrock rim for now (the sea is a held
    level); it returns if the seas ever fill from the rivers.
    Owner (2026-12-12): "Go". Building SPRING_RIVERS.md as 0.79 on `claude/springs-headwaters`.
+   Told the live water runs only within ~100 m of a player (the server's 3-chunk view), so springs alone leave far rivers
+   dry: "I think we're going to need a catch up system or low detail simulation or something like that. For example, if
+   I release a flood up river, then fly away from the river, not along it, to where the river ends, eventually I should
+   see the flood. Same for if I dammed a fully run river, and skipped the river to way down river, it should dry up
+   eventually whenever the water or lack of water reached it. This is a key part of our simulation and may require more
+   thought and design." **Build paused** on SPRING_RIVERS until the far water is designed.
+   **Owner should see (far water):** a flood released upriver reaching the river's end while the player is elsewhere,
+   arriving when the water would; a dammed river drying downstream when the missing water would have reached it.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at
    a visible spring.
 
