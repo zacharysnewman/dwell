@@ -652,6 +652,18 @@ pub fn inverse_aces(display: [f32; 3], exposure: f32) -> [f32; 3] {
 /// a level surface's.
 pub const GLINT_FLAT: [f32; 2] = [0.5, 0.8];
 
+/// The least up component (either way) of a water face's geometric normal that reflects (owner,
+/// 2026-12-13: "disable reflections on the sides of water columns. Just faces should have
+/// reflections"): tops and bottoms reflect the land, sky and clouds; a side (a column's wall, a
+/// step between levels) shows only its body and what is behind it.
+pub const WATER_SIDE_UP: f32 = 0.5;
+
+/// Whether a water face whose normal's up component is `up` reflects ([`WATER_SIDE_UP`]; the
+/// shader's `water_reflects`).
+pub fn face_reflects(up: f32) -> bool {
+    up.abs() > WATER_SIDE_UP
+}
+
 /// The share of the glint and sparkle a face whose normal's face-local up component is `up` gets
 /// ([`GLINT_FLAT`]; the shader's `glint_share`, the reference).
 pub fn glint_share(up: f32) -> f32 {
@@ -761,8 +773,8 @@ pub fn wgsl() -> String {
         c.depth_m as f32, c.gain as f32
     ));
     s.push_str(&format!(
-        "const GLINT_FLAT_LO: f32 = {:?};\nconst GLINT_FLAT_HI: f32 = {:?};\n",
-        GLINT_FLAT[0], GLINT_FLAT[1]
+                "const GLINT_FLAT_LO: f32 = {:?};\nconst GLINT_FLAT_HI: f32 = {:?};\nconst WATER_SIDE_UP: f32 = {:?};\n",
+        GLINT_FLAT[0], GLINT_FLAT[1], WATER_SIDE_UP
     ));
     for (name, bit) in DEBUG_SWITCHES {
         s.push_str(&format!(
@@ -794,6 +806,34 @@ mod tests {
             "a steep wedge: some"
         );
         assert!(glint_share(-1.0) == 0.0, "a face turned down");
+    }
+
+    // face-a-only: the up component is face-local, the same on either face.
+    #[test]
+    fn only_a_water_columns_top_and_bottom_reflect_not_its_sides() {
+        // Owner, 2026-12-13: "disable reflections on the sides of water columns. Just faces should
+        // have reflections." The scene tier's shader asks the same of the face's normal.
+        use super::face_reflects;
+        assert!(
+            face_reflects(1.0) && face_reflects(-1.0),
+            "a top and a bottom"
+        );
+        assert!(!face_reflects(0.0), "a side");
+        assert!(!face_reflects(0.3), "a steep step");
+        let src = crate::render::shaders::source(1);
+        let body = |name: &str| {
+            let at = src.find(name).expect(name);
+            &src[at..at + src[at..].find("\n}\n").unwrap()]
+        };
+        assert!(body("fn water_reflects(").contains("> WATER_SIDE_UP"));
+        for entry in ["fn water_fs(", "fn water_scene_fs("] {
+            assert!(
+                body(entry).contains("water_reflects(i)"),
+                "{entry} asks water_reflects"
+            );
+        }
+        // The sky and clouds are found only where a hit doesn't cover them.
+        assert!(body("fn water_scene_fs(").contains("if (!ssr_covers(hit, size))"));
     }
 
     #[test]

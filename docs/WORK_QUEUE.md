@@ -153,6 +153,17 @@ Starting with just springs as headwaters."
    view's GPU frame is 28.4 ms unthrottled; looking away at the forest 11.5; water Low 16.5. Each water term switched
    off alone: screen-space reflections −3.6 ms, glint −1.8, cloud reflection −1.5, caustics −1.4, under −1.2, the rest
    under 1 each; all terms off 19.5 (the water's own pass and the scene copy ~8 ms more). Leaf cards and grass: none.
+   Owner (2026-12-13), asked which way: "Optimize same look, additionally, disable reflections on the sides of water
+   columns. Just faces should have reflections. Check if water rendering or simulation is higher cost, is water not
+   settling? (we had an issue with water “fountaining” surging upward and never settling which seemed to cost a lot on
+   performance seemingly at random before)."
+   **Owner should see:** the pond on High at 60 fps on the M1 Air, looking the same (side by side shots), with no
+   reflections on the water's vertical sides.
+   Measured (current build, M1 Air, High, unthrottled): the pond with trees can't be made since 0.79.2 (no springs, a
+   new Living world has no trees). A plain lake (dam_playground_64's reservoir): 13.4 ms GPU (under 16.7), water
+   drawn flat 5.3, all water terms off 8.6, shadows off 10.7. Sides no longer reflect, and the sky and clouds are found
+   only where the land's reflection leaves them showing: a flood with steps 19.1 → 17.1 ms (HUD), the plain lake
+   unchanged. Next for the same look: the reflections (land, sky, clouds) at half resolution.
    Asked why real rivers don't have trees standing in them (answered: the water comes first and trees grow round it;
    only a sudden flood makes a drowned forest, of dead trees), the owner (2026-12-13): "That seems important that we're
    reversing the real order. And our goal is definitely that living system: Rivers and rain make grass, plants, and
