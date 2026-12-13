@@ -7,6 +7,7 @@ pub mod blasts;
 pub mod clock;
 pub mod creatures;
 pub mod entropy;
+pub mod farwater;
 pub mod felling;
 pub mod fixed_step;
 pub mod herds;

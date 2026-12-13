@@ -82,6 +82,23 @@ describe('test worlds (docs/DEV_TOOLS.md "Play a test world")', () => {
   });
 });
 
+describe("a world's Rivers (SPRING_RIVERS.md §10)", () => {
+  it('keeps a dry start on the entry and its copies; ready leaves none', () => {
+    const store = memoryStore();
+    const index = new WorldIndex(store);
+    const dry = index.create(
+      { name: 'Dry', type: 'terrain', seed: 7, rivers: 'dry' },
+      1000,
+      sequence(0.1),
+    );
+    expect(dry.rivers).toBe('dry');
+    expect(new WorldIndex(store).get(dry.id)?.rivers).toBe('dry');
+    expect(index.copy(dry, 2000, sequence(0.5)).rivers).toBe('dry');
+    const ready = index.create({ name: 'Ready', type: 'terrain', seed: 7 }, 1000, sequence(0.3));
+    expect('rivers' in ready).toBe(false);
+  });
+});
+
 describe('world index', () => {
   it('creates worlds with the type’s current generator, newest played first', () => {
     const index = new WorldIndex(memoryStore());

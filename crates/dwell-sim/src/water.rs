@@ -32,7 +32,9 @@ use std::sync::Arc;
 use dwell_blocks::StateId;
 use dwell_world::currents::ChunkCurrents;
 use dwell_world::hash::{HashMap, HashSet};
-use dwell_world::{CELL_H, ChunkCoord, FaceFrame, M, VoxelWorld, chunk_of, m_of_row, row_of_m};
+use dwell_world::{
+    CELL_H, CHUNK_SIZE, ChunkCoord, FaceFrame, M, VoxelWorld, chunk_of, m_of_row, row_of_m,
+};
 
 pub mod cells;
 pub mod host;
@@ -164,6 +166,22 @@ fn cell_kind(world: &Cells, c: [i32; 3]) -> Option<Kind> {
 /// The world cell of face `f`'s column (x, z) at local row `r`.
 fn cell(f: FaceFrame, x: i32, r: i32, z: i32) -> [i32; 3] {
     [x, f.row(r), z]
+}
+
+/// The far cell (face B, cell x, cell z) a chunk lies in: far cells are a column of terrain
+/// chunks (`flow.json` `farCellM` is the chunk's width).
+fn far_key(at: ChunkCoord) -> (bool, i32, i32) {
+    let f = FaceFrame::at_row(at.y * CHUNK_SIZE + CHUNK_SIZE / 2);
+    (f.is_b(), at.x, at.z)
+}
+
+/// The face frame of a far key's face.
+fn far_frame(b: bool) -> FaceFrame {
+    FaceFrame::of(if b {
+        dwell_world::Face::B
+    } else {
+        dwell_world::Face::A
+    })
 }
 
 /// The floor under face `f`'s column (x, z) for water at local height `at` (m): the top of the
@@ -557,6 +575,20 @@ pub struct Water {
     /// Cells edits changed since the last tick.
     touched: Vec<[i32; 3]>,
     runoff: Option<Runoff>,
+    /// The far water (SPRING_RIVERS.md §10): both faces' water over the whole disc on big cells,
+    /// when `flow.json` `farOn` is 1 and the world has a map.
+    pub far: Option<Box<crate::farwater::FarWater>>,
+    /// The far cells loaded world covers: (face B, cell x, cell z) → how many of its chunks are
+    /// loaded; the newly covered, to take their far water at the next step; and each edge's last
+    /// discharge (m²/s; E, W, S, N).
+    far_cover: HashMap<(bool, i32, i32), u32>,
+    far_new: Vec<(bool, i32, i32)>,
+    far_q: HashMap<(bool, i32, i32, u8), f32>,
+    /// Water a covered far cell owes its near columns (m³) and the level it pours to (m).
+    far_owed: HashMap<(bool, i32, i32), (f64, f64)>,
+    /// m³ the far water poured into the near and took from it (counts for tests).
+    pub far_in: f64,
+    pub far_out: f64,
     /// Held water's currents by the world map's rivers (G3b); none: held water is still.
     rivers: Option<RiverCurrent>,
     /// Generated rivers' flow, carried through the water as generated (§2b); none: still.
@@ -642,10 +674,17 @@ impl Water {
         let Some(terrain) = terrain else {
             return Self::new();
         };
+        let far = (FLOW.far_on == 1).then(|| {
+            Box::new(crate::farwater::FarWater::for_terrain(
+                terrain.local(dwell_world::Face::A),
+                terrain.local(dwell_world::Face::B),
+                FLOW.far_cell_m as f32,
+            ))
+        });
         let map = Arc::new(terrain);
         let rivers = map.clone();
         let flows = map.clone();
-        Self::with_runoff(Arc::new(move |f: FaceFrame, x, z| {
+        let mut water = Self::with_runoff(Arc::new(move |f: FaceFrame, x, z| {
             map.local(f.face).discharge_at(x, z)
         }))
         // Untouched rivers' currents (Phase 53 G3b).
@@ -655,7 +694,9 @@ impl Water {
         // ... and the flow they carry, which a dam backs up.
         .with_river_flow(Arc::new(move |f: FaceFrame, x, z| {
             flows.local(f.face).river_flow(x, z)
-        }))
+        }));
+        water.far = far;
+        water
     }
 
     /// Water with the world map's flow (kept for sources to come).
@@ -899,13 +940,32 @@ impl Water {
 
     /// A chunk's cells into the copy; `fresh`, its water is read at the next step.
     pub fn load(&mut self, at: ChunkCoord, cells: ChunkCells, fresh: bool) {
+        let new = !self.cells.contains(at);
         self.cells.insert(at, cells);
+        if new && self.far.is_some() {
+            let key = far_key(at);
+            let n = self.far_cover.entry(key).or_insert(0);
+            *n += 1;
+            if *n == 1 {
+                self.far_new.push(key);
+            }
+        }
         if fresh {
             self.loaded.push(at);
         }
     }
 
     pub fn unload(&mut self, at: ChunkCoord) {
+        if self.far.is_some() && self.cells.contains(at) {
+            let key = far_key(at);
+            if let Some(n) = self.far_cover.get_mut(&key) {
+                *n -= 1;
+                if *n == 0 {
+                    self.far_cover.remove(&key);
+                    self.far_uncover(key);
+                }
+            }
+        }
         self.cells.remove(at);
         self.loaded.retain(|&c| c != at);
     }
@@ -918,6 +978,282 @@ impl Water {
     }
 
     /// A kick to the water round a point, given at the next step ([`Wave`]).
+    /// A far cell's near columns (face-local x, z).
+    fn far_cols(cx: i32, cz: i32) -> Vec<(i32, i32)> {
+        let (xs, zs) = Self::far_span(cx, cz);
+        zs.flat_map(|z| xs.clone().map(move |x| (x, z))).collect()
+    }
+
+    /// A far cell's near columns: x and z ranges (face-local).
+    fn far_span(cx: i32, cz: i32) -> (std::ops::Range<i32>, std::ops::Range<i32>) {
+        (
+            cx * CHUNK_SIZE..(cx + 1) * CHUNK_SIZE,
+            cz * CHUNK_SIZE..(cz + 1) * CHUNK_SIZE,
+        )
+    }
+
+    /// A far cell uncovered (its last chunk unloaded): the near water there, summed and taken
+    /// from the near columns, goes to the far cell.
+    fn far_uncover(&mut self, (b, cx, cz): (bool, i32, i32)) {
+        let f = far_frame(b);
+        let (xs, zs) = Self::far_span(cx, cz);
+        let mut v = 0.0f64;
+        for z in zs {
+            for x in xs.clone() {
+                if let Some((c, l)) = self.find(f, x, z) {
+                    let k = &mut self.chunks[c];
+                    if !k.w.floor[l].is_nan() {
+                        v += f64::from(k.w.depth[l]);
+                        k.w.depth[l] = 0.0;
+                    }
+                }
+            }
+        }
+        if let Some(far) = self.far.as_mut() {
+            far.faces[usize::from(b)].uncover(i64::from(cx), i64::from(cz), v);
+        }
+    }
+
+    /// Adds `v` m³ to face `f`'s columns `cols` that open under `top` (m; made where the world
+    /// has a floor for them), spread evenly or, `fill_to`, by how far each lies under `top` (a
+    /// covered far cell's water poured to its level); returns what was added.
+    fn far_pour(
+        &mut self,
+        f: FaceFrame,
+        cols: &[(i32, i32)],
+        top: f64,
+        v: f64,
+        fill_to: bool,
+    ) -> f64 {
+        let mut got: Vec<((usize, usize), f64)> = Vec::new();
+        for &(x, z) in cols {
+            let have = self
+                .find(f, x, z)
+                .filter(|&(c, l)| !self.chunks[c].w.floor[l].is_nan());
+            let col = match have {
+                Some(col) => col,
+                None => {
+                    let Some(fl) = floor_at(&self.cells, f, x, z, top) else {
+                        continue;
+                    };
+                    let (c, l) = self.column(f, x, z);
+                    let k = &mut self.chunks[c];
+                    k.w.floor[l] = fl;
+                    k.w.depth[l] = 0.0;
+                    if k.r.floor[l].is_nan() {
+                        k.r.floor[l] = fl;
+                        k.r.depth[l] = 0.0;
+                        k.rest_moving = true;
+                    }
+                    (c, l)
+                }
+            };
+            let k = &self.chunks[col.0];
+            let w = if fill_to {
+                (top - f64::from(k.w.floor[col.1] + k.w.depth[col.1])).max(0.0)
+            } else {
+                1.0
+            };
+            if w > 0.0 {
+                got.push((col, w));
+            }
+        }
+        let total: f64 = got.iter().map(|g| g.1).sum();
+        if total <= 0.0 || v <= 0.0 {
+            return 0.0;
+        }
+        for ((c, l), w) in got {
+            self.chunks[c].w.depth[l] += (v * w / total) as f32;
+            self.free(c, l);
+        }
+        self.far_in += v;
+        v
+    }
+
+    /// Takes up to `v` m³ from face `f`'s wet columns `cols`, each by its share of their water;
+    /// returns what was taken.
+    fn far_take(&mut self, f: FaceFrame, cols: &[(i32, i32)], v: f64) -> f64 {
+        let wet: Vec<(usize, usize)> = cols
+            .iter()
+            .filter_map(|&(x, z)| self.find(f, x, z))
+            .filter(|&(c, l)| {
+                !self.chunks[c].w.floor[l].is_nan() && self.chunks[c].w.depth[l] > DRY
+            })
+            .collect();
+        let have: f64 = wet
+            .iter()
+            .map(|&(c, l)| f64::from(self.chunks[c].w.depth[l]))
+            .sum();
+        if have <= 0.0 || v <= 0.0 {
+            return 0.0;
+        }
+        let take = v.min(have);
+        let keep = (1.0 - take / have) as f32;
+        for (c, l) in wet {
+            self.chunks[c].w.depth[l] *= keep;
+            self.free(c, l);
+        }
+        self.far_out += take;
+        take
+    }
+
+    /// The near and far water's exchange for a water tick of `dt` s (SPRING_RIVERS.md §10): the
+    /// newly covered far cells hand their water to the near columns (less what those held when
+    /// they were last handed back), each edge between a covered and an uncovered far cell carries
+    /// the law's flow between the far cell and the near water along it, then the far water runs.
+    fn far_couple(&mut self, dt: f64) {
+        let Some(mut far) = self.far.take() else {
+            return;
+        };
+        // A new world's rivers, ready (or its springs only), before its first water runs.
+        far.start();
+        // Water a covered cell owes the near columns, poured where they now have room.
+        for (key, (v, level)) in std::mem::take(&mut self.far_owed) {
+            if !self.far_cover.contains_key(&key) {
+                // uncovered again first: back to the far cell
+                far.faces[usize::from(key.0)].add_volume(i64::from(key.1), i64::from(key.2), v);
+                continue;
+            }
+            let cols = Self::far_cols(key.1, key.2);
+            let put = self.far_pour(far_frame(key.0), &cols, level, v, true);
+            if put < v {
+                self.far_owed.insert(key, (v - put, level));
+            }
+        }
+        for key in std::mem::take(&mut self.far_new) {
+            if !self.far_cover.contains_key(&key) {
+                continue;
+            }
+            let (b, cx, cz) = key;
+            let g = &mut far.faces[usize::from(b)];
+            let (ground, depth) = g.cell(i64::from(cx), i64::from(cz));
+            let level = f64::from(ground + depth);
+            let far_v = g.cover(i64::from(cx), i64::from(cz));
+            let f = far_frame(b);
+            let cols = Self::far_cols(cx, cz);
+            // What the near water read from the reloaded blocks there (held or free).
+            let near_v: f64 = cols
+                .iter()
+                .filter_map(|&(x, z)| self.find(f, x, z))
+                .filter(|&(c, l)| !self.chunks[c].w.floor[l].is_nan())
+                .map(|(c, l)| f64::from(self.chunks[c].w.depth[l]))
+                .sum();
+            let delta = far_v - near_v;
+            if delta > 0.0 {
+                let put = self.far_pour(f, &cols, level, delta, true);
+                if put < delta {
+                    // nowhere (yet) under the far level to pour it: owed, poured at a later step
+                    self.far_owed.insert(key, (delta - put, level));
+                }
+            } else if delta < 0.0 {
+                self.far_take(f, &cols, -delta);
+            }
+        }
+        let covered: Vec<(bool, i32, i32)> = self.far_cover.keys().copied().collect();
+        let p = far.faces[0].params;
+        let area = far.faces[0].area();
+        for (b, cx, cz) in covered {
+            let f = far_frame(b);
+            for (d, (dx, dz)) in [(1, 0), (-1, 0), (0, 1), (0, -1)].into_iter().enumerate() {
+                let (ux, uz) = (cx + dx, cz + dz);
+                if self.far_cover.contains_key(&(b, ux, uz)) {
+                    continue;
+                }
+                let g = &mut far.faces[usize::from(b)];
+                let (ug, ud) = g.cell(i64::from(ux), i64::from(uz));
+                if ug >= crate::farwater::WALL || g.is_sea(i64::from(ux), i64::from(uz)) {
+                    continue; // outside the disc, or the sea (the near water's held sea meets it)
+                }
+                // The near columns along this side.
+                let (xs, zs) = Self::far_span(cx, cz);
+                let cols: Vec<(i32, i32)> = match d {
+                    0 => zs.map(|z| (xs.end - 1, z)).collect(),
+                    1 => zs.map(|z| (xs.start, z)).collect(),
+                    2 => xs.map(|x| (x, zs.end - 1)).collect(),
+                    _ => xs.map(|x| (x, zs.start)).collect(),
+                };
+                let open: Vec<(f32, f32)> = cols
+                    .iter()
+                    .filter_map(|&(x, z)| self.find(f, x, z))
+                    .map(|(c, l)| (self.chunks[c].w.floor[l], self.chunks[c].w.depth[l]))
+                    .filter(|(fl, _)| !fl.is_nan())
+                    .collect();
+                let (eu, near_floor, near_level) = if open.is_empty() {
+                    if ud <= 0.0 {
+                        continue; // dry on both sides as far as anyone knows
+                    }
+                    (ug + ud, ug, ug)
+                } else {
+                    let n = open.len() as f32;
+                    let fl = open.iter().map(|o| o.0).sum::<f32>() / n;
+                    let lv = open.iter().map(|o| o.0 + o.1).sum::<f32>() / n;
+                    (ug + ud, fl, lv)
+                };
+                let key = (b, cx, cz, d as u8);
+                let q0 = self.far_q.get(&key).copied().unwrap_or(0.0);
+                let q = crate::watergrid::face_flow(
+                    p,
+                    eu,
+                    near_level,
+                    ug.max(near_floor),
+                    q0,
+                    dt as f32,
+                );
+                let v = f64::from(q) * f64::from(p.cell) * dt;
+                let moved = if v > 0.0 {
+                    let v = v.min(f64::from(ud) * area);
+                    let put = self.far_pour(f, &cols, f64::from(eu), v, false);
+                    far.faces[usize::from(b)].add_volume(i64::from(ux), i64::from(uz), -put);
+                    put
+                } else if v < 0.0 {
+                    let taken = self.far_take(f, &cols, -v);
+                    far.faces[usize::from(b)].add_volume(i64::from(ux), i64::from(uz), taken);
+                    -taken
+                } else {
+                    0.0
+                };
+                let scaled = if v != 0.0 {
+                    q * (moved / v) as f32
+                } else {
+                    0.0
+                };
+                self.far_q.insert(key, scaled);
+            }
+        }
+        // The springs in covered cells pour into the near columns round them (2 m), made on the
+        // ground where they are; a spring whose ground isn't loaded yet waits.
+        for b in [false, true] {
+            let f = far_frame(b);
+            for k in 0..far.springs[usize::from(b)].len() {
+                let s = far.springs[usize::from(b)][k];
+                let key = (b, s.cell.0 as i32, s.cell.1 as i32);
+                if !self.far_cover.contains_key(&key) {
+                    continue;
+                }
+                let (x0, z0) = (s.x.floor() as i32, s.z.floor() as i32);
+                let cols: Vec<(i32, i32)> = (-2..=2)
+                    .flat_map(|dz| (-2..=2).map(move |dx| (x0 + dx, z0 + dz)))
+                    .filter(|&(x, z)| {
+                        (f64::from(x) + 0.5 - s.x).hypot(f64::from(z) + 0.5 - s.z) <= 2.0
+                    })
+                    .collect();
+                let v = f64::from(s.rate) * dt;
+                let put = self.far_pour(f, &cols, f64::from(s.ground) + 2.0, v, false);
+                self.far_in -= put; // a spring's water, not the far water's
+                far.faces[usize::from(b)].brought += put;
+            }
+        }
+        far.step(dt);
+        self.far = Some(far);
+    }
+
+    /// A new world's far water starts dry (springs only) rather than with its rivers ready.
+    pub fn set_dry_start(&mut self, dry: bool) {
+        if let Some(far) = self.far.as_mut() {
+            far.start_dry = dry;
+        }
+    }
+
     /// The springs and sinks, replacing any before (`Source`).
     pub fn set_sources(&mut self, sources: Vec<Source>) {
         self.sources = sources;
@@ -1106,12 +1442,15 @@ impl Water {
         self.scan();
         self.apply_touched();
         self.grow_ring();
+        if self.far.is_some() {
+            self.far_couple(dt);
+        }
         self.apply_waves();
         let sources = self.source_columns();
         self.cost.prep_ms += host::elapsed_ms(t0);
         let t0 = host::now();
         // substeps, each as long as the deepest awake water allows; at most the step budget's
-        // worth over the awake columns (water runs on game time: a tick is seconds of water, and
+        // worth over the awake columns (a tick can be seconds of water at a high water speed, and
         // much water awake must not take a thread longer than a tick)
         let mut left = dt;
         let mut n = 0;
@@ -2647,6 +2986,10 @@ impl Water {
             }
             out.extend_from_slice(&k.owed.to_le_bytes());
         }
+        // The far water after the chunks (older records end there; older builds stop reading).
+        if let Some(far) = &self.far {
+            far.save(&mut out);
+        }
         out
     }
 
@@ -2709,6 +3052,10 @@ impl Water {
             k.awake = true;
             k.calm_t = -1.0;
             k.rel_rate = owed / self.cfg.release_s;
+        }
+        if let Some(far) = self.far.as_mut() {
+            let mut at = r.at;
+            let _ = far.restore(r.b, &mut at);
         }
         Some(n)
     }

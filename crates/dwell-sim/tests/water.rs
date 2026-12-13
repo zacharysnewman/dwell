@@ -27,6 +27,8 @@ fn breaking_a_lakes_wall_drains_its_top_row_and_clients_see_it() {
     // `water::tests`.
     let mut f = Fixture::new(flat());
     join_streaming(&mut f, 1);
+    // Written for water on the game clock (72 water s a real s before 0.79).
+    f.server.set_water_speed(72.0);
     f.server.step();
     f.take_all();
     // A walled lake four rows deep in front of the player (x −2–2, z 3–8), its near wall at z 2.
@@ -179,6 +181,8 @@ fn a_lake_cut_open_drains_on_after_its_player_leaves() {
     // drains on (its chunks kept loaded, not evicted) and settles. Red before: it waited as left.
     let mut f = Fixture::new(flat());
     join_streaming(&mut f, 1);
+    // Written for water on the game clock (72 water s a real s before 0.79).
+    f.server.set_water_speed(72.0);
     f.server.step();
     f.take_all();
     let stone = dwell_blocks::require("dwell:stone");
@@ -243,6 +247,7 @@ fn a_lake_cut_open_drains_on_after_its_player_leaves() {
 /// WATER_SURFACE_GRID.md §2b: red without it, 1049 cells changed on seed 0); a ramp at the water's
 /// edge may take its flooded state.
 #[test]
+#[ignore = "rivers and lakes are not carved since 0.79 (terrain.json rivers.carve and lakes.carve 0, docs/proposals/SPRING_RIVERS.md)"]
 fn a_block_set_in_a_generated_rivers_bed_changes_nothing_else() {
     // face-a-only: the generated world's face A; the water's both faces are tested in
     // `water::tests`.
@@ -396,6 +401,7 @@ fn a_block_set_in_a_generated_rivers_bed_changes_nothing_else() {
 }
 
 #[test]
+#[ignore = "rivers and lakes are not carved since 0.79 (terrain.json rivers.carve and lakes.carve 0, docs/proposals/SPRING_RIVERS.md)"]
 fn an_untouched_rivers_water_has_its_maps_current() {
     // face-a-only: the generated world's face A; the water's both faces are tested in
     // `water::tests`. Phase 53 G3b: held river water runs as the world map's river does, so a
@@ -479,6 +485,7 @@ fn seed0_river_row(x: i32, z: i32) -> i32 {
 /// up; with the map's river driving it (WATER_SURFACE_GRID.md §2b), the water behind the wall
 /// rises by the river's discharge.
 #[test]
+#[ignore = "rivers and lakes are not carved since 0.79 (terrain.json rivers.carve and lakes.carve 0, docs/proposals/SPRING_RIVERS.md)"]
 fn a_dam_across_a_generated_flat_reach_backs_the_river_up() {
     // face-a-only: the generated world's face A; the water's both faces are tested in
     // `water::tests` (`a_dam_across_a_flat_river_backs_it_up_by_the_maps_flow`).
@@ -619,6 +626,7 @@ fn dam_seed0_river(
 /// seed 0's river by z 7380, below a drawn step, a wall overtopped and raised 2 m kept water
 /// standing on its top and pouring off it (red: 20 cells of water over the raised top).
 #[test]
+#[ignore = "rivers and lakes are not carved since 0.79 (terrain.json rivers.carve and lakes.carve 0, docs/proposals/SPRING_RIVERS.md)"]
 fn water_on_a_raised_dam_across_seed0s_river_drains() {
     // face-a-only: the generated world's face A; both faces in `water::tests`
     // (`water_on_a_raised_dam_drains_and_the_river_settles`).
@@ -711,6 +719,7 @@ dwell_world::both_faces!(
 /// water chunks asleep. Red before: the reach kept its water (its rest layer's springs refilled
 /// it), awake.
 #[test]
+#[ignore = "rivers and lakes are not carved since 0.79 (terrain.json rivers.carve and lakes.carve 0, docs/proposals/SPRING_RIVERS.md)"]
 fn the_river_below_a_dam_across_seed0s_river_dries_to_the_next_inflow() {
     // face-a-only: the generated world's face A; both faces in `water::tests`
     // (`the_river_below_a_dam_dries_completely`, `a_hollow_below_a_dam_keeps_its_water_still`).

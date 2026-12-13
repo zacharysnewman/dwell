@@ -265,6 +265,8 @@ fn a_wooden_raft_floats_and_a_stone_one_sinks() {
     // water's 1000) floats with about 70 % of it under; one of stone (2400) sinks to the bottom.
     let mut f = Fixture::new(flat());
     join_streaming(&mut f, 1);
+    // Written for water on the game clock (72 water s a real s before 0.79).
+    f.server.set_water_speed(72.0);
     f.server.step();
     f.take_all();
     // A pool 12 × 12, four rows (2 m) deep, full of water, its surface level with the ground.

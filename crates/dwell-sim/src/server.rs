@@ -411,6 +411,10 @@ pub struct ServerConfig {
     /// (`CELESTIAL`, its clock and moon's phase); None (the default and starter worlds), today's sky.
     /// A name not there is the `default` preset. A saved world keeps its own.
     pub sky: Option<String>,
+    /// A new world's rivers start dry: its springs only, the far water filling them in real time
+    /// (the New world form's Rivers, SPRING_RIVERS.md §10); false: ready at its start. A saved
+    /// world's water is its own.
+    pub dry_start: bool,
     /// A new world's size (`dwell_protocol::world_size`, BIG_MAP.md M0): saved with it and sent at
     /// join (`WorldSettings` tag `WORLD_SIZE`). A saved world keeps its own; one saved before sizes
     /// is the default, today's. The generators don't read it yet (BIG_MAP.md M1–M2): only the
@@ -435,6 +439,13 @@ pub struct ServerConfig {
     /// with the world, which keeps its own. A world saved before it (no `grass_growth` table) has
     /// none: its meadows stay as they are.
     pub grass: bool,
+}
+
+/// The water time (s) `ticks` server ticks run: real time × the world's water speed (owner,
+/// 2026-12-12: "Let's try real time"; until 0.79 it ran on the game clock, 72x real time with the
+/// 20-minute day).
+pub fn water_run_s(ticks: u32, water_speed: f32) -> f64 {
+    f64::from(ticks) / f64::from(SIM_HZ) * f64::from(water_speed)
 }
 
 /// A new world's settings: this build's clock (`shared/look/daynight.json`), `water_speed` and the
@@ -532,6 +543,7 @@ impl Default for ServerConfig {
             water: crate::water::host::Placement::Inline,
             mode: dwell_protocol::modes::DEFAULT_MODE.into(),
             sky: None,
+            dry_start: false,
             world_size: dwell_protocol::world_size::WorldSize::DEFAULT,
             one_hit_breaks: false,
             placed_blocks_fall: true,
@@ -1487,11 +1499,13 @@ impl Server {
                     // its worker makes its own (`In::Init`)
                     crate::water::Water::new()
                 } else {
-                    crate::water::Water::for_world(
+                    let mut w = crate::water::Water::for_world(
                         config.generator_version,
                         config.world_seed,
                         config.generator_override.is_none(),
-                    )
+                    );
+                    w.set_dry_start(config.dry_start);
+                    w
                 },
             ),
             water_link: WaterLink {
@@ -1500,6 +1514,7 @@ impl Server {
                         generator_version: config.generator_version,
                         world_seed: config.world_seed,
                         map: config.generator_override.is_none(),
+                        dry: config.dry_start,
                     }]
                 } else {
                     Vec::new()
@@ -5726,8 +5741,7 @@ impl Server {
         if !self.tick.is_multiple_of(every) {
             return;
         }
-        let game = 86_400.0 / self.settings.clock.day_length_s();
-        let dt = f64::from(every) / f64::from(SIM_HZ) * game * f64::from(self.settings.water_speed);
+        let dt = water_run_s(every, self.settings.water_speed);
         let bodies: Vec<[f64; 3]> = self
             .sessions
             .values()
@@ -5832,6 +5846,12 @@ impl Server {
 
     pub fn world_settings(&self) -> WorldSettings {
         self.settings
+    }
+
+    /// Sets the world's water speed (water seconds a real second; 1 is real time, 0.79): tests
+    /// written for the game clock's water run at its speed (`86 400 / day length`, 72 by default).
+    pub fn set_water_speed(&mut self, speed: f32) {
+        self.settings.water_speed = speed;
     }
 
     /// The host changes the world's game mode (ADR 0065; a name not in `shared/modes/modes.json`
@@ -7406,6 +7426,21 @@ fn sapling_planted(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // face-a-only: a clock, nothing that depends on which way is up.
+    #[test]
+    fn water_runs_on_real_time_times_the_water_speed() {
+        // One real second of ticks at speed 1 is one water second (the game clock gave 72).
+        let second = SIM_HZ;
+        assert!((water_run_s(second, 1.0) - 1.0).abs() < 1e-9);
+        assert!((water_run_s(second, 72.0) - 72.0).abs() < 1e-9);
+        assert!(
+            (water_run_s(crate::water::FLOW.tick_every, 1.0)
+                - f64::from(crate::water::FLOW.tick_every) / f64::from(SIM_HZ))
+            .abs()
+                < 1e-12
+        );
+    }
 
     dwell_world::both_faces!(
         fn the_respawn_centre_is_the_body_centres_chunk_on_either_face(f: FaceFrame) {

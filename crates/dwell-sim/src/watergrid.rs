@@ -44,6 +44,8 @@ pub struct Grid {
     /// Springs (column, the depth it is held at: an infinite source) and sinks (columns whose
     /// water is taken).
     pub sources: Vec<(usize, f32)>,
+    /// Springs that pour a rate (column, m³/s): SPRING_RIVERS.md's head springs on the far grid.
+    pub springs: Vec<(usize, f32)>,
     pub sinks: Vec<usize>,
     pub params: Params,
     /// m³ brought in and taken out so far.
@@ -53,6 +55,34 @@ pub struct Grid {
     next_x: Vec<f32>,
     next_z: Vec<f32>,
     scale: Vec<f32>,
+    /// `step_tiles`' tiles holding water (built on its first step).
+    tile_wet: Vec<bool>,
+    /// `step_tiles`' sink columns as a mask (built on its first step), so a world's sea costs
+    /// only where water reaches it.
+    sink_mask: Vec<bool>,
+}
+
+/// `Grid::step_tiles`' tile size (columns a side).
+pub const TILE: usize = 32;
+
+/// The law across one face: the new discharge per metre of width (m²/s) from surface `ea` to `eb`
+/// over a bed at `bed`, from `q` last step (the far grid, `farwater.rs`, shares it).
+pub fn face_flow(p: Params, ea: f32, eb: f32, bed: f32, q: f32, dt: f32) -> f32 {
+    let h = ea.max(eb) - bed;
+    if h <= DRY {
+        return 0.0;
+    }
+    let slope = (eb - ea) / p.cell;
+    // Friction: h^(7/3) as h²·∛h (powf is the step's dearest call).
+    let friction = if q == 0.0 {
+        1.0
+    } else {
+        1.0 + p.g * dt * p.manning * p.manning * q.abs() / (h * h * fast_cbrt(h))
+    };
+    let q = (q - p.g * h * dt * slope) / friction;
+    // No faster than critical flow over the face (a weir passes no more).
+    let limit = h * (p.g * h).sqrt();
+    q.clamp(-limit, limit)
 }
 
 /// ∛x for x > 0 to about 1e-4 relative: a bit estimate and two Newton steps (libm's cbrt was
@@ -76,6 +106,7 @@ impl Grid {
             qx: vec![0.0; w * h],
             qz: vec![0.0; w * h],
             sources: Vec::new(),
+            springs: Vec::new(),
             sinks: Vec::new(),
             params: Params::default(),
             brought: 0.0,
@@ -83,6 +114,8 @@ impl Grid {
             next_x: vec![0.0; w * h],
             next_z: vec![0.0; w * h],
             scale: vec![1.0; w * h],
+            tile_wet: Vec::new(),
+            sink_mask: Vec::new(),
         }
     }
 
@@ -109,24 +142,14 @@ impl Grid {
 
     /// The new discharge across the face from `a` to `b` (m²/s), from `q` last step.
     fn face(&self, a: usize, b: usize, q: f32, dt: f32) -> f32 {
-        let p = self.params;
-        let (ea, eb) = (self.surface(a), self.surface(b));
-        let bed = self.ground[a].max(self.ground[b]);
-        let h = ea.max(eb) - bed;
-        if h <= DRY {
-            return 0.0;
-        }
-        let slope = (eb - ea) / p.cell;
-        // Friction: h^(7/3) as h²·∛h (powf is the step's dearest call).
-        let friction = if q == 0.0 {
-            1.0
-        } else {
-            1.0 + p.g * dt * p.manning * p.manning * q.abs() / (h * h * fast_cbrt(h))
-        };
-        let q = (q - p.g * h * dt * slope) / friction;
-        // No faster than critical flow over the face (a weir passes no more).
-        let limit = h * (p.g * h).sqrt();
-        q.clamp(-limit, limit)
+        face_flow(
+            self.params,
+            self.surface(a),
+            self.surface(b),
+            self.ground[a].max(self.ground[b]),
+            q,
+            dt,
+        )
     }
 
     /// One step of `dt` seconds (at most `max_step()`).
@@ -140,6 +163,11 @@ impl Grid {
                 self.brought += f64::from((held - self.depth[i]) * area);
                 self.depth[i] = held;
             }
+        }
+        for k in 0..self.springs.len() {
+            let (i, rate) = self.springs[k];
+            self.brought += f64::from(rate * dt);
+            self.depth[i] += rate * dt / area;
         }
         let mut qx = std::mem::take(&mut self.next_x);
         let mut qz = std::mem::take(&mut self.next_z);
@@ -216,6 +244,174 @@ impl Grid {
         }
     }
 
+    /// [`Grid::step`] over only the tiles of `TILE` × `TILE` columns that hold water and their
+    /// neighbours (and the springs'), for a grid over a whole world that is mostly dry (the far
+    /// water, SPRING_RIVERS.md §10): the same law, dry country costs nothing. Returns the deepest
+    /// water it saw (m), for the next step's [`Grid::step_limit`]. The same results as `step`
+    /// wherever water can reach in one step.
+    pub fn step_tiles(&mut self, dt: f32) -> f32 {
+        let w = self.w;
+        let h = self.h;
+        let area = self.params.cell * self.params.cell;
+        let width = self.params.cell;
+        let (tw, th) = (w.div_ceil(TILE), h.div_ceil(TILE));
+        if self.sink_mask.len() != w * h {
+            self.sink_mask = vec![false; w * h];
+            for &i in &self.sinks {
+                self.sink_mask[i] = true;
+            }
+        }
+        if self.tile_wet.len() != tw * th {
+            self.tile_wet = (0..tw * th)
+                .map(|t| {
+                    let (tx, tz) = (t % tw, t / tw);
+                    (tz * TILE..((tz + 1) * TILE).min(h)).any(|z| {
+                        (tx * TILE..((tx + 1) * TILE).min(w)).any(|x| self.depth[z * w + x] > 0.0)
+                    })
+                })
+                .collect();
+        }
+        for k in 0..self.sources.len() {
+            let (i, held) = self.sources[k];
+            if self.depth[i] < held {
+                self.brought += f64::from((held - self.depth[i]) * area);
+                self.depth[i] = held;
+            }
+            self.tile_wet[(i / w / TILE) * tw + (i % w) / TILE] = true;
+        }
+        for k in 0..self.springs.len() {
+            let (i, rate) = self.springs[k];
+            self.brought += f64::from(rate * dt);
+            self.depth[i] += rate * dt / area;
+            self.tile_wet[(i / w / TILE) * tw + (i % w) / TILE] = true;
+        }
+        // The active tiles: wet ones and their eight neighbours.
+        let mut active = vec![false; tw * th];
+        for tz in 0..th {
+            for tx in 0..tw {
+                if self.tile_wet[tz * tw + tx] {
+                    for nz in tz.saturating_sub(1)..(tz + 2).min(th) {
+                        for nx in tx.saturating_sub(1)..(tx + 2).min(tw) {
+                            active[nz * tw + nx] = true;
+                        }
+                    }
+                }
+            }
+        }
+        let tiles: Vec<(usize, usize, usize, usize)> = (0..tw * th)
+            .filter(|&t| active[t])
+            .map(|t| {
+                let (tx, tz) = (t % tw, t / tw);
+                (
+                    tx * TILE,
+                    ((tx + 1) * TILE).min(w),
+                    tz * TILE,
+                    ((tz + 1) * TILE).min(h),
+                )
+            })
+            .collect();
+        let mut qx = std::mem::take(&mut self.next_x);
+        let mut qz = std::mem::take(&mut self.next_z);
+        let mut scale = std::mem::take(&mut self.scale);
+        for &(x0, x1, z0, z1) in &tiles {
+            for z in z0..z1 {
+                for x in x0..x1 {
+                    let i = z * w + x;
+                    qx[i] = if x + 1 < w && (self.depth[i] > 0.0 || self.depth[i + 1] > 0.0) {
+                        self.face(i, i + 1, self.qx[i], dt)
+                    } else {
+                        0.0
+                    };
+                    qz[i] = if z + 1 < h && (self.depth[i] > 0.0 || self.depth[i + w] > 0.0) {
+                        self.face(i, i + w, self.qz[i], dt)
+                    } else {
+                        0.0
+                    };
+                }
+            }
+        }
+        for &(x0, x1, z0, z1) in &tiles {
+            for z in z0..z1 {
+                for x in x0..x1 {
+                    let i = z * w + x;
+                    let mut out = qx[i].max(0.0) + qz[i].max(0.0);
+                    if x > 0 {
+                        out += (-qx[i - 1]).max(0.0);
+                    }
+                    if z > 0 {
+                        out += (-qz[i - w]).max(0.0);
+                    }
+                    let out = out * width * dt;
+                    let have = self.depth[i] * area;
+                    scale[i] = if out > have { have / out } else { 1.0 };
+                }
+            }
+        }
+        for &(x0, x1, z0, z1) in &tiles {
+            for z in z0..z1 {
+                for x in x0..x1 {
+                    let i = z * w + x;
+                    if qx[i] > 0.0 {
+                        qx[i] *= scale[i];
+                    } else if x + 1 < w {
+                        qx[i] *= scale[i + 1];
+                    }
+                    if qz[i] > 0.0 {
+                        qz[i] *= scale[i];
+                    } else if z + 1 < h {
+                        qz[i] *= scale[i + w];
+                    }
+                }
+            }
+        }
+        let k = width * dt / area;
+        let mut deepest = 0.01f32;
+        for &(x0, x1, z0, z1) in &tiles {
+            let mut wet = false;
+            for z in z0..z1 {
+                for x in x0..x1 {
+                    let i = z * w + x;
+                    let mut net = -qx[i] - qz[i];
+                    if x > 0 {
+                        net += qx[i - 1];
+                    }
+                    if z > 0 {
+                        net += qz[i - w];
+                    }
+                    let mut d = (self.depth[i] + net * k).max(0.0);
+                    if self.sink_mask[i] {
+                        self.taken += f64::from(d * area);
+                        d = 0.0;
+                    }
+                    self.depth[i] = d;
+                    wet |= d > 0.0;
+                    deepest = deepest.max(d);
+                }
+            }
+            self.tile_wet[(z0 / TILE) * tw + x0 / TILE] = wet;
+        }
+        // Tiles not stepped keep their flows (all zero: they and their neighbours are dry).
+        for &(x0, x1, z0, z1) in &tiles {
+            for z in z0..z1 {
+                for x in x0..x1 {
+                    let i = z * w + x;
+                    self.qx[i] = qx[i];
+                    self.qz[i] = qz[i];
+                }
+            }
+        }
+        self.next_x = qx;
+        self.next_z = qz;
+        self.scale = scale;
+        deepest
+    }
+
+    /// The longest stable step (s) with `deepest` m the deepest water: [`Grid::max_step`]'s CFL
+    /// limit without scanning the grid.
+    pub fn step_limit(&self, deepest: f32) -> f32 {
+        0.7 * self.params.cell / (self.params.g * deepest.max(0.01)).sqrt()
+    }
+
     /// The flow speed in column `i` (m/s): the mean discharge of its faces over its depth.
     pub fn speed(&self, i: usize) -> f32 {
         let d = self.depth[i].max(0.05);
@@ -270,6 +466,54 @@ mod tests {
             let rel = (fast_cbrt(x) - x.cbrt()).abs() / x.cbrt();
             assert!(rel < 1e-3, "∛{x}: {} vs {}", fast_cbrt(x), x.cbrt());
         }
+    }
+
+    #[test]
+    fn a_rate_spring_pours_its_rate_and_conserves_water() {
+        let mut g = valley(64, 16, 0.02, 0.0);
+        g.sources.clear();
+        let head = g.at(0, 8);
+        g.springs.push((head, 2.0));
+        for _ in 0..2000 {
+            g.step(0.05);
+        }
+        assert!(
+            (g.brought - 2.0 * 100.0).abs() < 0.01,
+            "brought {} m³",
+            g.brought
+        );
+        let balance = g.stored() + g.taken - g.brought;
+        assert!(
+            balance.abs() < 1e-3 * g.brought,
+            "unbalanced by {balance} m³"
+        );
+    }
+
+    #[test]
+    fn stepping_the_wet_tiles_matches_stepping_every_column() {
+        let mut a = valley(100, 70, 0.02, 0.0);
+        a.sources.clear();
+        let head = a.at(0, 35);
+        a.springs.push((head, 2.0));
+        let mut b = a.clone();
+        for _ in 0..3000 {
+            a.step(0.05);
+            b.step_tiles(0.05);
+        }
+        assert!(a.brought > 100.0);
+        let diff = a
+            .depth
+            .iter()
+            .zip(&b.depth)
+            .map(|(x, y)| (x - y).abs())
+            .fold(0.0, f32::max);
+        assert!(diff < 1e-6, "depths differ by up to {diff} m");
+        assert!(
+            (a.taken - b.taken).abs() < 1e-3,
+            "{} vs {}",
+            a.taken,
+            b.taken
+        );
     }
 
     #[test]

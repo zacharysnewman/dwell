@@ -226,6 +226,7 @@ mod tests {
     dwell_world::both_faces!(
         /// WORLD_SCALE.md §3.1: the lakes' index answers as the scan of every lake did, on each
         /// face's map (seeds 0, 1 and 7).
+        #[ignore = "rivers and lakes are not carved since 0.79 (terrain.json rivers.carve and lakes.carve 0, docs/proposals/SPRING_RIVERS.md)"]
         fn the_lake_index_matches_a_scan_of_every_lake(f: dwell_world::FaceFrame) {
             let mut hits = 0;
             for seed in [0u64, 1, 7] {

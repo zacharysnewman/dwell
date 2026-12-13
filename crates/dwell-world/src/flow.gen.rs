@@ -34,6 +34,8 @@ pub const FLOW: FlowData = FlowData {
     spring_reach_m: 10.0,
     spring_min_m3s: 0.0625,
     spring_max_m3s: 256.0,
+    far_on: 1,
+    far_cell_m: 32.0,
     liquids: &[
         LiquidFlow { block: "dwell:water", manning: 0.03, weir: 1.7, running: "dwell:running_water" },
     ],

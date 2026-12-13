@@ -1978,3 +1978,213 @@ dwell_world::both_faces!(
         assert!(all > rated * 2.0, "unrated {all} m³ vs rated {rated} m³");
     }
 );
+
+/// The near and far water together (SPRING_RIVERS.md §10): a stone floor loaded over the far
+/// cells x −1..=1 (chunks), z −1..=1; the far grid's ground flat at the floor beyond, walls past
+/// x −4..8, z −4..8, no sea.
+fn far_scene(f: FaceFrame) -> Scene {
+    let mut s = Scene::new(f);
+    let stone = require("dwell:stone");
+    s.fill([-32, -6, -32], [63, -1, 63], stone);
+    s.fill([-32, 0, -32], [63, 12, 63], M.air);
+    let floor = m_of_row(BASE) as f32;
+    let ground = move |cx: i64, cz: i64| {
+        if (-4..8).contains(&cx) && (-4..8).contains(&cz) {
+            floor
+        } else {
+            crate::farwater::WALL
+        }
+    };
+    let grid = || crate::farwater::FarGrid::new(32.0, -1.0e9, Box::new(ground));
+    s.water.far = Some(Box::new(crate::farwater::FarWater::new([grid(), grid()])));
+    s
+}
+
+fn far_total(s: &Scene) -> f64 {
+    s.water.free_volume() + s.water.held().1 + s.water.far.as_ref().map_or(0.0, |f| f.stored())
+}
+
+dwell_world::both_faces!(
+    fn far_water_beside_the_loaded_world_flows_into_it(f: FaceFrame) {
+        let mut s = far_scene(f);
+        s.run(1);
+        // A metre of water on the far cell east of the loaded world (x 64..96, z 0..32).
+        let fi = usize::from(f.is_b());
+        s.water.far.as_mut().unwrap().faces[fi].set_depth(2, 0, 1.0);
+        let start = far_total(&s);
+        s.run(120);
+        assert!(
+            s.water.far_in > 10.0,
+            "the far water poured {} m³ into the near",
+            s.water.far_in
+        );
+        assert!(
+            s.water.free_volume() > 10.0,
+            "the near water holds {} m³",
+            s.water.free_volume()
+        );
+        assert!(s.level(63, 10).is_some(), "the near edge column is wet");
+        let end = far_total(&s);
+        assert!(
+            (end - start).abs() < 1e-3 * start,
+            "{start} m³ then {end} m³"
+        );
+    }
+);
+
+dwell_world::both_faces!(
+    fn near_water_at_the_loaded_edge_flows_out_to_the_far_water(f: FaceFrame) {
+        let mut s = far_scene(f);
+        s.run(1);
+        let cols: Vec<(i32, i32)> = (56..64)
+            .flat_map(|x| (8..24).map(move |z| (x, z)))
+            .collect();
+        let top = m_of_row(BASE) + 2.0;
+        let put = s.water.far_pour(f, &cols, top, 128.0, false);
+        assert!((put - 128.0).abs() < 1e-6, "poured {put}");
+        let start = far_total(&s);
+        s.run(120);
+        assert!(
+            s.water.far_out > 10.0,
+            "the near water gave {} m³ to the far",
+            s.water.far_out
+        );
+        let fi = usize::from(f.is_b());
+        let (_, d) = s.water.far.as_mut().unwrap().faces[fi].cell(2, 0);
+        assert!(d > 0.0, "the far cell beside the edge is wet: {d} m");
+        let end = far_total(&s);
+        assert!(
+            (end - start).abs() < 1e-3 * start,
+            "{start} m³ then {end} m³"
+        );
+    }
+);
+
+dwell_world::both_faces!(
+    fn unloading_a_chunk_column_hands_its_water_to_the_far_cell(f: FaceFrame) {
+        let mut s = far_scene(f);
+        s.run(1);
+        let cols: Vec<(i32, i32)> = (40..48)
+            .flat_map(|x| (8..16).map(move |z| (x, z)))
+            .collect();
+        let top = m_of_row(BASE) + 1.0;
+        s.water.far_pour(f, &cols, top, 32.0, false);
+        let start = far_total(&s);
+        // Unload every chunk of the column x 32..64, z 0..32.
+        let mut chunks: Vec<ChunkCoord> = Vec::new();
+        for r in -6..=12 {
+            let c = chunk_of(32, s.cell(32, r, 0)[1], 0);
+            if !chunks.contains(&c) {
+                chunks.push(c);
+            }
+        }
+        for c in chunks {
+            s.water.unload(c);
+        }
+        let fi = usize::from(f.is_b());
+        let far = s.water.far.as_mut().unwrap();
+        let (_, d) = far.faces[fi].cell(1, 0);
+        assert!(
+            (f64::from(d) * 1024.0 - 32.0).abs() < 1e-3,
+            "the far cell took {} m³",
+            f64::from(d) * 1024.0
+        );
+        let end = far_total(&s);
+        assert!(
+            (end - start).abs() < 1e-6 * start.max(1.0),
+            "{start} m³ then {end} m³"
+        );
+    }
+);
+
+dwell_world::both_faces!(
+    fn a_reloaded_chunk_column_takes_only_what_the_far_water_gained_meanwhile(f: FaceFrame) {
+        let mut s = far_scene(f);
+        s.run(1);
+        let cols: Vec<(i32, i32)> = (40..48)
+            .flat_map(|x| (8..16).map(move |z| (x, z)))
+            .collect();
+        s.water
+            .far_pour(f, &cols, m_of_row(BASE) + 1.0, 32.0, false);
+        s.run(30);
+        let mut chunks: Vec<ChunkCoord> = Vec::new();
+        for r in -6..=12 {
+            let c = chunk_of(32, s.cell(32, r, 0)[1], 0);
+            if !chunks.contains(&c) {
+                chunks.push(c);
+            }
+        }
+        for &c in &chunks {
+            s.water.unload(c);
+            s.water.mirror.forget(c);
+        }
+        // While it is unloaded a flood brings the far cell 100 m³ more.
+        let fi = usize::from(f.is_b());
+        s.water.far.as_mut().unwrap().faces[fi].add_volume(1, 0, 100.0);
+        let start = far_total(&s);
+        // Reloaded (with the water its blocks were drawn with): only the 100 m³ is poured.
+        s.run(2);
+        let poured = s.water.far_in;
+        assert!(
+            poured >= 100.0 - 1e-6,
+            "the far water poured {poured} m³ (the flood's 100 at least)"
+        );
+        let end = far_total(&s);
+        // The blocks hold the water as drawn (in fill steps), so the reloaded water is within a
+        // few per cent of what was handed back.
+        assert!(
+            (end - start).abs() < 0.05 * start,
+            "{start} m³ then {end} m³"
+        );
+    }
+);
+
+dwell_world::both_faces!(
+    fn the_far_water_is_saved_with_the_world(f: FaceFrame) {
+        let mut s = far_scene(f);
+        s.run(1);
+        let fi = usize::from(f.is_b());
+        s.water.far.as_mut().unwrap().faces[fi].set_depth(5, 3, 0.7);
+        s.run(20);
+        let bytes = s.water.save(|_| 0);
+        let before = s.water.far.as_ref().unwrap().stored();
+        assert!(before > 100.0, "far water to save: {before} m³");
+        let mut back = far_scene(f);
+        back.water.restore(&bytes, |_| 0).expect("the record");
+        let after = back.water.far.as_ref().unwrap().stored();
+        assert!(
+            (after - before).abs() < 1e-6 * before,
+            "{before} m³ saved, {after} restored"
+        );
+        // Without far water the same record still restores its chunks (an older build reads it).
+        let mut plain = Scene::new(f);
+        assert!(plain.water.restore(&bytes, |_| 0).is_some());
+    }
+);
+
+dwell_world::both_faces!(
+    fn a_spring_in_loaded_world_pours_into_the_near_water(f: FaceFrame) {
+        let mut s = far_scene(f);
+        s.run(1);
+        let floor = m_of_row(BASE) as f32;
+        let b = f.is_b();
+        s.water
+            .far
+            .as_mut()
+            .unwrap()
+            .add_spring(b, 40.5, 8.5, 0.5, floor);
+        s.run(60);
+        let far = s.water.far.as_ref().unwrap();
+        let brought = far.faces[usize::from(b)].brought;
+        assert!(
+            (brought - 30.0).abs() < 0.5,
+            "0.5 m³/s for 60 s: {brought} m³"
+        );
+        assert!(s.level(40, 8).is_some(), "the spring's column is wet");
+        let total = far_total(&s);
+        assert!(
+            (total - brought).abs() < 1e-3 * brought,
+            "{brought} m³ brought, {total} held"
+        );
+    }
+);

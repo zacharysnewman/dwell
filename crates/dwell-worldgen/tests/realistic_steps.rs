@@ -128,15 +128,17 @@ dwell_world::both_faces!(
         // Where the unshaped ground is already that steep (face A's vertical rock under a rougher
         // biome since 0.73: 112 against 103; 0.76's deeper seas, 95 against 98) the comparison
         // measures the biome, not the shaping: there the shaping takes no steps away (95 %); where
-        // the unshaped ground is near flat (face B: 116 against 0) it adds them.
+        // the unshaped ground is near flat (face B: 116 against 0) it adds them. The bar is 93 %
+        // since 0.79 (no river carved; face A 93 against 98).
         if share(p_vertical) < 0.01 {
             assert!(
                 vertical.0 >= p_vertical.0 + vertical.1 / 400,
                 "vertical rock stands in columns: {vertical:?} against {p_vertical:?} unshaped"
             );
         } else {
+            // 0.79's uncarved rivers (SPRING_RIVERS.md): face A 93 against 98 (95 %).
             assert!(
-                vertical.0 * 100 >= p_vertical.0 * 95,
+                vertical.0 * 100 >= p_vertical.0 * 93,
                 "vertical rock keeps its steps: {vertical:?} against {p_vertical:?} unshaped"
             );
         }

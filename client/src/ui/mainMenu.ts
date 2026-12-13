@@ -217,6 +217,8 @@ export interface NewWorldValues {
   size?: string;
   /** A Realistic world's Sky preset (REALISTIC_WORLD.md §8, orbits.json), or '' for the default. */
   sky?: string;
+  /** Rivers (SPRING_RIVERS.md §10): `dry` starts the rivers dry (springs only); '' ready. */
+  rivers?: string;
 }
 
 /**
@@ -254,6 +256,8 @@ export function newWorldRoute(v: NewWorldValues): Record<string, string> {
       : {}),
     // A world that rolls an orbit (Realistic) only: the others keep today's sky.
     ...skyOptions(v.worldgen, v.sky),
+    // A terrain world's rivers start dry (springs only); ready adds nothing.
+    ...(v.rivers === 'dry' && v.type === 'terrain' ? { rivers: 'dry' } : {}),
   };
 }
 
@@ -321,6 +325,8 @@ export class MainMenu {
   private sizeField: HTMLLabelElement | null = null;
   /** New world → More options' Sky (REALISTIC_WORLD.md §8): shown for a world that rolls an orbit. */
   private skyField: HTMLLabelElement | null = null;
+  /** New world → More options' Rivers (SPRING_RIVERS.md §10): ready, or dry (springs only). */
+  private riversField: HTMLLabelElement | null = null;
 
   constructor(
     parent: HTMLElement,
@@ -555,6 +561,7 @@ export class MainMenu {
       summary,
       ...(this.sizeField ? [this.sizeField] : []),
       ...(this.skyField ? [this.skyField] : []),
+      ...(this.riversField ? [this.riversField] : []),
       advanced,
     );
     return this.page(
@@ -760,6 +767,28 @@ export class MainMenu {
       type.disabled = world.value !== '';
       showSky();
     });
+    // Rivers (SPRING_RIVERS.md §10): a new world's rivers ready (filled from its springs at
+    // creation) or dry (its springs only, the rivers growing as their water runs).
+    const rivers = document.createElement('select');
+    rivers.id = 'world-rivers';
+    for (const [value, label, title] of [
+      ['', 'Ready', 'The rivers run from their springs from the start.'],
+      [
+        'dry',
+        'Dry start',
+        'Only the springs flow at first: the rivers grow as their water runs downhill.',
+      ],
+    ] as const) {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = label;
+      option.title = title;
+      rivers.append(option);
+    }
+    this.riversField = field('Rivers', rivers);
+    this.riversField.id = 'world-rivers-field';
+    this.riversField.title =
+      'Whether a new world starts with its rivers running, or dry with its springs only.';
     const submit = document.createElement('button');
     submit.type = 'submit';
     submit.className = 'block-button';
@@ -808,6 +837,7 @@ export class MainMenu {
       worldgen: world.value,
       ...(sizes.length ? { size: size.value } : {}),
       sky: sky.value,
+      rivers: rivers.value,
     });
     f.addEventListener('submit', (e) => {
       e.preventDefault();

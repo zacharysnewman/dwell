@@ -183,7 +183,7 @@ now, or later allow a few stacked water layers in the columns that have overhang
 - **Open: deep still water's slosh is barely damped** (BUGS.md #41b): a stirred 3.5 m basin sloshes
   ±1 cm, past the 5 mm sleep band, for 30 water minutes (`stirred_deep_water_settles`, ignored).
 - **A tick keeps to a budget** (0.49.7, BUGS.md #33): water runs on game time, so a water tick is
-  seconds of water; with much water awake (a dammed river) its substeps took 50 ms of the server's
+  seconds of water (on the game clock then; real time since 0.79); with much water awake (a dammed river) its substeps took 50 ms of the server's
   thread a tick and the game stopped and started. A tick now takes at most `stepBudget`
   column-substeps (`flow.json`); past it the water runs slower than game time, and its own clock
   slows with it so it isn't taken for calm.

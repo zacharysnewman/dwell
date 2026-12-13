@@ -45,6 +45,89 @@ Starting with just springs as headwaters."
    - Invisible rain disabled; when rain comes back it is visible.
    - The harsh river banks removed.
    - Headwaters are springs only, to start.
+   Asked which invisible rain (the run-time top-up of river columns / also the map's rain that places and sizes rivers
+   at creation) → "Both": rivers placed from springs alone (each spring's flow running downhill makes its river) and
+   nothing topping them up while playing.
+   Asked which banks (all: valley cut, levees, lake rims / the valley cut only / soften) → "All of it": rivers run in
+   their channel on the natural ground; where the ground beside is lower, the water spills and spreads.
+   Asked where a new world's river water comes from (generated then live / springs only, rivers grow live / generated
+   and held) → "Springs only, rivers grow live": creation places springs and nothing else; rivers form as each spring's
+   water runs downhill, carving nothing.
+   Asked where springs go (today's river heads / highlands by a data rule / a few near spawn) → "At today's river
+   heads": the map's runoff network is kept only to choose the spots, a spring at each river head sized to the river it
+   fed; it puts no water anywhere itself.
+   Asked about the sea and generated lakes (keep the sea, drop the lakes / keep both / neither) → "Keep the sea, drop
+   the lakes", then corrected: "Sorry, no oceans either". No generated water at all: only springs; low ground stays dry
+   until rivers reach it. The owner noted an existing design for rivers from springs only: G1 (WATER_SURFACE_GRID.md,
+   decided 2026-12-03); these answers go further (heads only, live growth, no banks, no generated lakes or sea).
+   Owner (2026-12-12): "We need to have an edge of bedrock around the world up to "sea level"". A bedrock rim round
+   the disc's edge, its top at sea level, so water that reaches the edge pools instead of pouring off.
+   Told the sea floor becomes a dry basin closed by the rim: "So oceans fill" (from the rivers, over time).
+   Told filling the basins from springs could take months or years of play: "Let's fill up the seas then for now". The
+   seas are generated full (up to sea level, held in by the bedrock rim); lakes are still not generated; rivers still
+   grow live from springs.
+   Owner (2026-12-12), on writing it up from G1: "Yes, that sounds good. Is our water simulation built that you could
+   actually run it at high speed before loading the map so no rendering cost just simulation?" Answered: the water runs
+   on the server with no rendering, but only in generated chunks and too slowly for the whole world (one face all
+   awake took ~1,500 water s to balance); G1's fill-and-spill (each spring's flow routed downhill in one pass, seconds)
+   is the fast way, then the live water settles it. In the write-up.
+   Asked how rivers start given the fast pre-pass (pre-pass, rivers ready / grow live / both as a world option) →
+   "Both, as a world option": the fill-and-spill from the springs by default; a New world setting starts from dry
+   springs to watch the rivers grow.
+   Written up: [proposals/SPRING_RIVERS.md](proposals/SPRING_RIVERS.md), for the owner to read before "go".
+   SPRING_RIVERS.md §8, one at a time. Q1, a spring's rate (the river's flow at its mouth / the head's own flow / a
+   data value) → "The river's flow at its mouth": each river's mouth discharge shared among the heads that feed it.
+   Q2, flat ground (cut a shallow bed / let it spread / erosion later) → "Erosion later": no cutting now, flat ground
+   gets wide shallow water; later flowing water erodes its own bed as a live system.
+   Q3, the rim's width → "We don't need it while oceans are pregenerated.": no bedrock rim for now (the sea is a held
+   level); it returns if the seas ever fill from the rivers.
+   Owner (2026-12-12): "Go". Building SPRING_RIVERS.md as 0.79 on `claude/springs-headwaters`.
+   Told the live water runs only within ~100 m of a player (the server's 3-chunk view), so springs alone leave far rivers
+   dry: "I think we're going to need a catch up system or low detail simulation or something like that. For example, if
+   I release a flood up river, then fly away from the river, not along it, to where the river ends, eventually I should
+   see the flood. Same for if I dammed a fully run river, and skipped the river to way down river, it should dry up
+   eventually whenever the water or lack of water reached it. This is a key part of our simulation and may require more
+   thought and design." **Build paused** on SPRING_RIVERS until the far water is designed.
+   Told G0's finding (no valleys: the coarse map leaves 15–47 m ridges across a river's course, so a river ponds behind
+   each): "I think no valleys, natural filled ponds allowed, soon erosion will carve rivers more naturally." No valleys;
+   rivers fill ponds behind the ridges and overflow; erosion comes later.
+   Far water, Q1, the model (a coarse grid over the whole world / a river network / catch-up on load) → "A coarse grid,
+   whole world": the same law on big columns (16–32 m) built from the terrain's heights, running always and sleeping
+   where still; near players the fine grid takes over and hands its flows back at the edge.
+   Q2, draw far water (yes / not for now) → "Not drawn for now": the coarse grid only simulates; drawing later.
+   Q3, time while the world is closed (time stops / catch up on reopen) → "No, time stops": the water resumes as it was.
+   The far water written up: [SPRING_RIVERS.md §10](proposals/SPRING_RIVERS.md#10-far-water-the-coarse-grid-design),
+   steps F1–F3, for the owner's go.
+   Owner (2026-12-12): "Let's also keep the catchup on load in mind as a possibility depending on how far water
+   performs." Catch-up on load stays the fallback if F1's measurements show the coarse grid too costly.
+   Owner (2026-12-12): "Go" on F1 (the far grid alone, headless, seed 0, measured).
+   F1 measured (SPRING_RIVERS.md §11): dry start takes months (median 174 days at real time to reach the sea through
+   3,160 ponds); ready (ponds pre-filled) gives a river network with 71 km² of water on seed 0's face A, at 23 ms a
+   water second on one core at 32 m; the ready fill still needs each pond's flow head.
+   Asked whether to keep the dry start given F1's months → "I want to ensure it works correctly from dry so I think we
+   keep it anyway, even if we do a super fast simulation of it on first load." Dry start kept; the ready fill must be
+   what the dry run settles to (checked on fixtures), whether computed in one pass or by a fast run.
+   Owner (2026-12-12): "Go" on F2 (the near/far coupling, loading and unloading, saving).
+   Correction (2026-12-12): F1's times are water time, which runs 72× real time (the game clock): dry start is a median
+   ~2.4 days of play, not months; and the ready state's 23 ms a water second is ~1.7 s of CPU a real second, too
+   costly as it stands (sleeping calm tiles to measure next). F2a (the sparse far grid, `farwater.rs`) built.
+   Owner (2026-12-12), asked "Are you saying you sped up water time? That doesn't seem right?": no, water has run on
+   the game clock since Phase 53 (72 water seconds a real second). Asked which clock (real time / game clock / in
+   between) → "Let's try real time and we may want to increase it, once we have a build." Water time becomes real time
+   × the world's water speed (default 1).
+   Built: water on real time (`water_run_s`, tests). Owner: "Calm tiles sleeping seems like a reasonable optimization
+   though, I thought we were doing this already?" (the near water's chunks sleep; the new far grid's tiles don't yet):
+   75 % of the far tiles are calm after six water hours; F2b gives them the near water's sleep.
+   F2 built (SPRING_RIVERS.md §12), off until F3: the sparse far grid, run in the water, coupled to the near water at the
+   loaded edges, covering and uncovering with loads and unloads, saved with the world; tests conserve the water on
+   both faces. Far tiles sleep (12.7 ms a water second on seed 0's ready state, from 22–27). Open: a dam's ground in
+   the far grid.
+   Owner (2026-12-12): "Continue" (far tiles' sleep, then F3).
+   Built (2026-12-12, 0.79.0, a new compatibility line): no carving; springs at the river heads; water on real time;
+   the far water on (coupled, sleeping, saved); the ready fill at a new world's start; New world → Rivers (Ready, Dry
+   start). SPRING_RIVERS.md §§12–13.
+   **Owner should see (far water):** a flood released upriver reaching the river's end while the player is elsewhere,
+   arriving when the water would; a dammed river drying downstream when the missing water would have reached it.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at
    a visible spring.
 

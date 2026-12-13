@@ -286,6 +286,7 @@ async function start(
   sky?: string,
   spawnGrid?: string,
   off?: string,
+  dryStart = false,
 ): Promise<void> {
   // The world file (§6.4): the chosen world's (by default one per generator and seed), in OPFS.
   // Without it the world lives in memory only (no OPFS, or the world is open in another tab).
@@ -331,6 +332,7 @@ async function start(
       sky,
       spawnGrid,
       off,
+      dryStart,
     );
     stage('spawn', 'end');
     jobs?.postMessage({
@@ -443,6 +445,7 @@ scope.onmessage = (e) => {
       msg.sky,
       msg.spawnGrid,
       msg.off,
+      msg.dryStart,
     );
   else handle(msg);
 };

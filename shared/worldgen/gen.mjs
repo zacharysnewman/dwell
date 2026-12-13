@@ -1053,6 +1053,8 @@ function biomeFields(t) {
     ["river_lod_width", rf(r.lodWidth)],
     ["river_lod_min_share", rf(r.lodMinShare)],
     ["river_lod_max_cell", `${r.lodMaxCell}`],
+    ["river_carve", `${r.carve === 1}`],
+    ["lake_carve", `${l.carve === 1}`],
     ["mouth_reach", rf(m.reach)],
     ["estuary_widen", rf(m.estuaryWiden)],
     ["estuary_deepen", rf(m.estuaryDeepen)],

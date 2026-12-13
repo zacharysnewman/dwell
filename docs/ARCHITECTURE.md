@@ -2657,7 +2657,7 @@ lives in side files. Chunk and LOD blobs are the protocol's palette + RLE compre
 | `tree_growth` | **[built, 0.52.60]** One record (key 0), rewritten each save: the trees' growth records (`dwell_worldgen::growth::Records::to_bytes`, version 1: per tree its anchor, face, species by name, seed, stage, the world day it reached it, turn, planter, variant, stopped; ADR 0079). Optional: a world without it grows its trees from their drawn stages, older builds leave it; an unreadable record is kept, not overwritten |
 | `ecology` | **[built]** One record (key 0), rewritten each save: the far ecology (docs/ECOLOGY.md §6; `dwell-sim` `server/ecology.rs`, version 1: the world's `enabled` switch and `speed`, then each face's `Ecosystem::to_bytes`: its seed, day, forage grid, species by name, groups). Optional: a world without it starts a fresh ecology from its seed and catches up its days; older builds leave it; an unreadable record is kept, not overwritten |
 | `cuts` | **[built, 0.50.34; ignored since 2026-11-15: no build cuts wood, the record is neither read nor written]** One record (key 0), rewritten each save by older builds: the axes' cuts in wood cells (`dwell_protocol::chopping::Cuts::to_bytes`, version 1: each cell, then per side its notch and two kerfs as f32; ADR 0067; then, when any cell has bites, u8 1 and each cell's bites, WORK_QUEUE item 26: an older build can't read such a record and keeps it unread, an older record loads with no bites). Optional: older builds leave it; an unreadable record is kept, not overwritten |
-| `water` | **[built, 0.48.2]** The water surface grid's free water (§6.7, WATER_SURFACE_GRID.md): one LZ4 record of `Water::save` (`DWG1`): each water chunk with free columns, their floors, depths and flows (and the rest layer's), and what the chunk owes; held water is found again from the blocks. An older basin record (`DWW5`) is ignored |
+| `water` | **[built, 0.48.2]** The water surface grid's free water (§6.7, WATER_SURFACE_GRID.md): one LZ4 record of `Water::save` (`DWG1`): each water chunk with free columns, their floors, depths and flows (and the rest layer's), and what the chunk owes; held water is found again from the blocks; then (0.79) the far water's wet tiles, both faces (`FARW`: depths and flows). An older basin record (`DWW5`) is ignored |
 | `tree_tombstones` | **[planned, Phase 30]** Per chunk: the sparse set of chopped procedural tree ids `(chunk, procedural index)` and the pruned node sets of partly cut ones (§6.3 tree growth) |
 | `growers` | **[planned, Phase 30]** Player-planted trees, keyed by the chunk holding the root: structure, variant seed, root, planted world time, pruned nodes |
 
@@ -3865,7 +3865,24 @@ flies high above the disc and the whole disc is drawn by the time it arrives.
 
 ### 6.7 Water **[in progress]**
 
-> Status: Built: the runtime grid, currents, the grid off the tick thread. Planned: the generation fill (G1), pools (G2b), the rest of the data (G4).
+> Status: Built: the runtime grid, currents, the grid off the tick thread, the far water and springs (0.79). Planned: pools (G2b), the rest of the data (G4), a dam's ground in the far water.
+
+**Rivers from springs and the far water** **[built, 0.79]** ([`proposals/SPRING_RIVERS.md`](./proposals/SPRING_RIVERS.md); owner,
+2026-12-12): no river or lake is carved or generated (`terrain.json` `rivers.carve`, `lakes.carve` 0); the world map's
+rivers only place a **spring** at each head (`farwater.rs` `head_springs`: each river system's mouth discharge shared
+among its heads by what each adds). Water runs on **real time** × the world's water speed (`server::water_run_s`; the
+game clock until 0.79). The **far water** (`farwater.rs`, `flow.json` `farOn`, `farCellM` 32) is each face's water
+over the whole disc on 32 m cells (a column of terrain chunks) by the same law (`watergrid::face_flow`), in 32 × 32
+tiles made only where water has been, ground from `ground_without_water`; tiles sleep by the near grid's rule (their
+edges' flows and springs on an account). A far cell is **covered** while any chunk of its column is loaded: its law
+stops, the near grid is the truth there; each water tick every covered/uncovered edge carries the law's flow between
+the far cell and the near water's mean level along it (poured into or taken from the near edge columns, conserved);
+a newly covered cell pours its water less what the near grid read from the reloaded blocks; an uncovered cell takes
+the near water there; edges on the sea exchange nothing; a covered cell's spring is poured by the near grid. A new
+world's first water step runs the **ready fill** (`FarGrid::ready_fill`: a priority flood from the sea, the springs'
+flow routed down, each pond on a way to its spill plus its critical-flow head, the rest at Manning's normal depth;
+seed 0: 4.7 s natively) unless it **starts dry** (`ServerConfig::dry_start`, the New world form's Rivers, `&rivers=dry`).
+The far water is saved after the near record (`FARW`).
 
 [ADR 0060](./adr/0060-water-surface-grid.md), [`WATER_SURFACE_GRID.md`](./WATER_SURFACE_GRID.md). Water is
 a **surface grid**: a depth on each 1 m column of ground, moving to its four neighbours across their
@@ -3936,7 +3953,7 @@ and Uses it (`SpringAdjust`): the server (`server/springs.rs`) doubles or halves
   depth. A film out of the rest still falling is never calm, so a draining bed doesn't sleep wet. Substeps by the CFL of the deepest awake
   water (0.7), at most `maxSubsteps` a water tick. Inline (on the server's thread) at most
   `stepBudget` (40,000) column-substeps over the awake columns (at least one substep): water runs on
-  game time (a water tick of 0.1 s is 7.2 s of water at the default day), and much water awake took
+  real time × the world's water speed (0.79; it ran on the game clock before, a 0.1 s tick 7.2 s of water), and much water awake took
   the server's thread longer than a tick (BUGS.md #33); past the budget the rest of the tick's water
   time is lost, its clock with it (the calm windows count only the time simulated, so slowed water
   isn't taken for calm). On its own thread (G5, below) the time not run is owed instead.

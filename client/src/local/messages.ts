@@ -22,6 +22,11 @@ export type ToWorker =
       mode?: string;
       /** A new world's Sky preset (REALISTIC_WORLD.md §8); a saved world keeps its orbit. */
       sky?: string;
+      /**
+       * A new world's rivers start dry, springs only (docs/proposals/SPRING_RIVERS.md §10); else
+       * ready. A saved world's water is its own.
+       */
+      dryStart?: boolean;
       /** The world's maps (faces A and B, ADR 0049), installed before the world starts. */
       maps?: Uint8Array[];
       /**

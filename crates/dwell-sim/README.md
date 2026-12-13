@@ -18,7 +18,8 @@ One tick thread; the worldgen pool and the water grid on their own threads nativ
 
 - `server.rs` / `server/`: `Server`, the tick and sessions
 - `fixed_step.rs`, `clock.rs`
-- `watergrid.rs`, `water/`: the water grid
+- `watergrid.rs`, `water/`: the water grid; `farwater.rs`: the far water (the whole disc on 32 m cells, springs,
+  the ready fill)
 - `felling.rs`, `blasts.rs`, `lava.rs`, `creatures.rs`, `herds.rs`
 - `lod_propagation.rs`
 

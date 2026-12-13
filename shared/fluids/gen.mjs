@@ -43,6 +43,8 @@ export const FLOW_RANGES = {
   springReachM: [1, 64, false],
   springMinM3s: [0.0001, 10, false],
   springMaxM3s: [0.01, 100000, false],
+  farOn: [0, 1, true],
+  farCellM: [8, 256, false],
 };
 
 /** The registry's blocks (name → liquid?), from shared/blocks/dwell.json. */

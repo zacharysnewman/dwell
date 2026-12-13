@@ -520,6 +520,7 @@ dwell_world::both_faces!(
     /// without filling low areas". A river valley's banks are steep, so the cliffs' slope mask put
     /// walls along them, raised above the water or sunk below it. The cliffs keep off the water:
     /// within 8 m of a river channel's edge or a lake's shore the ground is the plain terrain's.
+    #[ignore = "rivers and lakes are not carved since 0.79 (terrain.json rivers.carve and lakes.carve 0, docs/proposals/SPRING_RIVERS.md)"]
     fn cliffs_keep_off_the_rivers(f: FaceFrame) {
         let (mut near, mut moved) = (0usize, Vec::new());
         river_columns(7, f, 10, |p, c, x, z| {
@@ -575,6 +576,7 @@ dwell_world::both_faces!(
 );
 
 #[test]
+#[ignore = "rivers and lakes are not carved since 0.79 (terrain.json rivers.carve and lakes.carve 0, docs/proposals/SPRING_RIVERS.md)"]
 fn cliffs_keep_off_the_river_at_the_report() {
     // face-a-only: the owner's report, seed 3764472973 face A near (-3794, 240, -5614) (0.34.0).
     let plain = BifacialTerrain::height_field(3_764_472_973);

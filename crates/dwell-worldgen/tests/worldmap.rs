@@ -115,6 +115,7 @@ fn fixture(seed: u64) -> WorldMap {
 }
 
 #[test]
+#[ignore = "rivers and lakes are not carved since 0.79 (terrain.json rivers.carve and lakes.carve 0, docs/proposals/SPRING_RIVERS.md)"]
 fn a_river_added_by_data_alone_is_carved_with_water_at_its_level() {
     // face-a-only: a fixture map of one face; the faces' code is one (the parity test).
     let g = TerrainGenerator::with_map(3, Arc::new(fixture(3)));
@@ -150,6 +151,7 @@ fn a_river_added_by_data_alone_is_carved_with_water_at_its_level() {
 }
 
 #[test]
+#[ignore = "rivers and lakes are not carved since 0.79 (terrain.json rivers.carve and lakes.carve 0, docs/proposals/SPRING_RIVERS.md)"]
 fn a_rivers_flow_is_read_where_its_water_lies() {
     // face-a-only: a fixture map of one face; the faces' code is one (the parity test).
     // The water flow's runoff (docs/WATER_FLOW.md §2.1): the map river's discharge in its
@@ -170,6 +172,7 @@ fn a_rivers_flow_is_read_where_its_water_lies() {
 }
 
 #[test]
+#[ignore = "rivers and lakes are not carved since 0.79 (terrain.json rivers.carve and lakes.carve 0, docs/proposals/SPRING_RIVERS.md)"]
 fn a_rivers_course_is_read_along_it_and_on_to_where_it_ends() {
     // face-a-only: a fixture map of one face; the faces' code is one (the parity test).
     // Changes carried down the map's rivers (docs/WATER_FLOW.md §6, W2d): a column in the fixture
@@ -231,6 +234,7 @@ fn every_river_of_a_generated_map_goes_on_to_an_end() {
 }
 
 #[test]
+#[ignore = "rivers and lakes are not carved since 0.79 (terrain.json rivers.carve and lakes.carve 0, docs/proposals/SPRING_RIVERS.md)"]
 fn ramps_beside_a_rivers_water_hold_it() {
     // face-a-only: a fixture map of one face; the faces' code is one (the parity test).
     // Owner, 2026-11-03 (docs/BUGS.md 18): a ramp on a bank beside the water at its row stood dry,
@@ -344,6 +348,7 @@ fn leaks(g: &TerrainGenerator, x: i32, z: i32, c: &Column) -> usize {
 both_faces!(
     /// Rivers (WORLD_GENERATION.md §3.3): along every river's course the water's surface never
     /// rises downstream, and no river or lake water stands open beside lower dry ground.
+    #[ignore = "rivers and lakes are not carved since 0.79 (terrain.json rivers.carve and lakes.carve 0, docs/proposals/SPRING_RIVERS.md)"]
     fn rivers_fall_downstream_and_hold_their_water(f: FaceFrame) {
         let terrain = BifacialTerrain::new(7);
         let g = terrain.local(f.face);

@@ -1270,12 +1270,12 @@ impl Scene {
             .collect()
     }
 
-    /// How much faster than game time the water runs in this scene's world, given the world's day
-    /// length (s): None keeps the world's own.
+    /// The water speed this scene's world runs at, given the world's day length (s): the world's
+    /// own (real time, None) or the game clock's (`86 400 / day`, the water as it ran until 0.79).
     pub fn water_speed(&self, day_length_s: f64) -> Option<f64> {
         match self.water_clock {
-            WaterClock::Game => None,
-            WaterClock::Real => Some(day_length_s / 86_400.0),
+            WaterClock::Game => Some(86_400.0 / day_length_s),
+            WaterClock::Real => None,
         }
     }
 }
@@ -1520,8 +1520,9 @@ mod tests {
     #[test]
     fn the_water_clock_runs_real_time_or_the_worlds() {
         let s = Scene::parse(&fixture("a")).unwrap();
-        assert_eq!(s.water_speed(1200.0), Some(1200.0 / 86_400.0));
+        // Real time is the world's own clock now (0.79): no change.
+        assert_eq!(s.water_speed(1200.0), None);
         let g = Scene::parse(&with(|v| v["waterClock"] = "game".into())).unwrap();
-        assert_eq!(g.water_speed(1200.0), None);
+        assert_eq!(g.water_speed(1200.0), Some(86_400.0 / 1200.0));
     }
 }

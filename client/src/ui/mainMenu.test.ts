@@ -196,3 +196,12 @@ describe('New world → More options', () => {
     expect(moreOptionsRoute({ ...form, seed: 'hello' }).seed).toMatch(/^\d+$/);
   });
 });
+
+describe("New world → More options' Rivers (SPRING_RIVERS.md §10)", () => {
+  it('carries a dry start for a terrain world, and nothing for ready or other types', () => {
+    const base = { name: 'Dry', seed: '7', type: 'terrain', mode: '', spawn: '' };
+    expect(newWorldRoute({ ...base, rivers: 'dry' })).toMatchObject({ rivers: 'dry' });
+    expect(newWorldRoute({ ...base, rivers: '' })).not.toHaveProperty('rivers');
+    expect(newWorldRoute({ ...base, type: 'flat', rivers: 'dry' })).not.toHaveProperty('rivers');
+  });
+});
