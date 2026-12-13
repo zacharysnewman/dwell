@@ -71,6 +71,10 @@ Starting with just springs as headwaters."
    on the server with no rendering, but only in generated chunks and too slowly for the whole world (one face all
    awake took ~1,500 water s to balance); G1's fill-and-spill (each spring's flow routed downhill in one pass, seconds)
    is the fast way, then the live water settles it. In the write-up.
+   Asked how rivers start given the fast pre-pass (pre-pass, rivers ready / grow live / both as a world option) →
+   "Both, as a world option": the fill-and-spill from the springs by default; a New world setting starts from dry
+   springs to watch the rivers grow.
+   Written up: [proposals/SPRING_RIVERS.md](proposals/SPRING_RIVERS.md), for the owner to read before "go".
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at
    a visible spring.
 

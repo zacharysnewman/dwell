@@ -157,6 +157,7 @@
 {"path": "docs/explosives/", "what": "Explosives design assets", "docs": ["docs/EXPLOSIVES.md"]}
 {"path": "docs/proposals/", "what": "Investigated but not adopted plans, each with open questions; README lists them"}
 {"path": "docs/proposals/README.md", "what": "The open proposals and their status"}
+{"path": "docs/proposals/SPRING_RIVERS.md", "what": "Rivers from springs only: no rain, no banks, head springs, no lakes, seas full inside a bedrock rim; ready or dry start"}
 {"path": "docs/prototypes/", "what": "Saved design prototypes (Adaptive Block Lab, Shape Playground, …) with published links"}
 {"path": "docs/reference/", "what": "External references kept for implementation"}
 {"path": "docs/templates/", "what": "Templates for new docs (the design doc template)"}
