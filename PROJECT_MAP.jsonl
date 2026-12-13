@@ -208,6 +208,7 @@
 {"path": "shared/ui/", "what": "HUD parts, layout, map layers and markers, menu backgrounds", "docs": ["docs/MAP_MARKERS.md"]}
 {"path": "shared/version/", "what": "The compatibility line (line.json), site retention, version vectors", "docs": ["docs/RELEASES.md"]}
 {"path": "shared/vitals/", "what": "Stamina and oxygen tunables", "docs": ["docs/adr/0069-stamina-and-oxygen.md"]}
+{"path": "shared/weather/", "what": "The weather's rules data (weather.json → dwell-look weather.gen.rs): rain and snow from the weather field over the climate, soil, melt, evaporation"}
 {"path": "shared/worldgen/", "what": "Terrain data: biomes, climate, decorations, shrines, golden outputs", "docs": ["docs/ARCHITECTURE.md#63-terrain-generation-in-progress"]}
 {"path": "tools/", "what": "Repo tools: the WASI test runner and the docs checks"}
 {"path": "tools/docs/", "what": "Docs checks: links, the project map, data files page, the architecture-change check", "docs": ["docs/DOCS.md"]}

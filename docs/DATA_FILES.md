@@ -7,7 +7,7 @@ holds (the first sentence of its `$comment`), the generator that validates it an
 generated files, and the code that reads it directly. Fixtures and golden outputs are left out.
 Regenerate with `node tools/docs/datafiles.mjs`; CI fails when this page is stale.
 
-37 folders, 152 files.
+38 folders, 153 files.
 
 ## `shared/blocks/`
 
@@ -412,6 +412,15 @@ Regenerate with `node tools/docs/datafiles.mjs`; CI fails when this page is stal
 | File | What | Read directly by |
 | --- | --- | --- |
 | `vitals.json` | Stamina and oxygen (docs/adr/0069-stamina-and-oxygen.md), in a mode with the `stamina` and `oxygen` abilities (adventure). stamina: `regenUnderWater` (optional… | — |
+
+## `shared/weather/`
+
+- Generators: `shared/weather/gen.mjs`
+- Generated: `crates/dwell-look/src/weather.gen.rs`
+
+| File | What | Read directly by |
+| --- | --- | --- |
+| `weather.json` | Weather as the water's source (docs/proposals/LIVING_WORLD.md, owner 2026-12-13: storms over the climate map, rain and snow, no springs) | — |
 
 ## `shared/worldgen/`
 
