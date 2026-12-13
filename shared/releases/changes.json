@@ -2,6 +2,15 @@
   "$comment": "What changed in each build (docs/RELEASES.md §3): a few short lines per version, newest first, shown on the launcher's version page and in the main menu's Versions page. Every release needs its entry: a client test fails when client/package.json's version has none, and the release script refuses to publish without one. Earlier entries were drafted from the merged pull requests' titles (2026-10-28).",
   "versions": [
     {
+      "version": "0.79.0",
+      "changes": [
+        "A new compatibility line: rivers come from springs. No hidden rain feeds them and no river or lake is carved into the land; each river starts at a spring and runs over the natural ground, filling the hollows it meets into ponds.",
+        "Water is simulated across the whole world, not just near you: a flood or a dam upriver reaches the river's end in its own time, even while you are far away.",
+        "New worlds start with their rivers already running. New world → More options → Rivers: Dry start begins with the springs only, and the rivers grow as their water runs downhill.",
+        "Water now flows at real speed (it ran 72 times faster on the game clock before)."
+      ]
+    },
+    {
       "version": "0.78.0",
       "changes": [
         "A new compatibility line: the planet is the world again. New worlds and plain links open the planet as before 0.77, with its rivers, biomes, forests and sky.",
@@ -22,7 +31,17 @@
         "The moon world has the moon's gravity: you fall slowly and jump about six times as high."
       ]
     },
-    {"version": "0.77.0", "changes": ["A new compatibility line: the moon is the world. New worlds are a moon as big as the planet was, shaped like the real moon: highlands and lowlands from -8 km to +8 km over 500 m of solid rock.", "Real moon craters: deep bowls, and big craters with flat floors, terraced walls and a central peak, one or two giant ones a world.", "The moon's sky is black with stars, day and night, with no clouds, and no moon hangs over it.", "You always spawn standing on the ground, and the moon's hills are all there up close.", "Moon worlds generate much faster: the planet's maps aren't built. The planet's worlds still open, but new ones can't be made.", "The goal ahead: terraforming the moon, its water, air, rain and life built up from nothing."]},
+    {
+      "version": "0.77.0",
+      "changes": [
+        "A new compatibility line: the moon is the world. New worlds are a moon as big as the planet was, shaped like the real moon: highlands and lowlands from -8 km to +8 km over 500 m of solid rock.",
+        "Real moon craters: deep bowls, and big craters with flat floors, terraced walls and a central peak, one or two giant ones a world.",
+        "The moon's sky is black with stars, day and night, with no clouds, and no moon hangs over it.",
+        "You always spawn standing on the ground, and the moon's hills are all there up close.",
+        "Moon worlds generate much faster: the planet's maps aren't built. The planet's worlds still open, but new ones can't be made.",
+        "The goal ahead: terraforming the moon, its water, air, rain and life built up from nothing."
+      ]
+    },
     {
       "version": "0.76.86",
       "changes": [
@@ -101,9 +120,7 @@
     },
     {
       "version": "0.76.74",
-      "changes": [
-        "Fixed: water no longer flickers against walls it touches."
-      ]
+      "changes": ["Fixed: water no longer flickers against walls it touches."]
     },
     {
       "version": "0.76.73",
@@ -119,9 +136,7 @@
     },
     {
       "version": "0.76.71",
-      "changes": [
-        "Fixed the build after the water-roar switch."
-      ]
+      "changes": ["Fixed the build after the water-roar switch."]
     },
     {
       "version": "0.76.70",
@@ -554,9 +569,7 @@
     },
     {
       "version": "0.76.3",
-      "changes": [
-        "Behind the scenes: an automated check fixed"
-      ]
+      "changes": ["Behind the scenes: an automated check fixed"]
     },
     {
       "version": "0.76.2",
@@ -624,15 +637,11 @@
     },
     {
       "version": "0.75.14",
-      "changes": [
-        "Cannons fire angled up 5 degrees, as ship guns were set"
-      ]
+      "changes": ["Cannons fire angled up 5 degrees, as ship guns were set"]
     },
     {
       "version": "0.75.13",
-      "changes": [
-        "A torch on a raft burns: its flame and light ride with it"
-      ]
+      "changes": ["A torch on a raft burns: its flame and light ride with it"]
     },
     {
       "version": "0.75.12",
@@ -786,15 +795,11 @@
     },
     {
       "version": "0.73.15",
-      "changes": [
-        "The pieces that fly off a hit are half their size"
-      ]
+      "changes": ["The pieces that fly off a hit are half their size"]
     },
     {
       "version": "0.73.14",
-      "changes": [
-        "Leaves break in one hit again, with anything"
-      ]
+      "changes": ["Leaves break in one hit again, with anything"]
     },
     {
       "version": "0.73.13",
@@ -841,9 +846,7 @@
     },
     {
       "version": "0.73.6",
-      "changes": [
-        "Test-only: a broken test name fixed"
-      ]
+      "changes": ["Test-only: a broken test name fixed"]
     },
     {
       "version": "0.73.5",
@@ -865,9 +868,7 @@
     },
     {
       "version": "0.73.2",
-      "changes": [
-        "Test-only: a terrain check follows the 0.73 climate"
-      ]
+      "changes": ["Test-only: a terrain check follows the 0.73 climate"]
     },
     {
       "version": "0.73.1",
@@ -1409,9 +1410,7 @@
     },
     {
       "version": "0.66.1",
-      "changes": [
-        "Falls hurt from 5 m and are deadly at 15 m"
-      ]
+      "changes": ["Falls hurt from 5 m and are deadly at 15 m"]
     },
     {
       "version": "0.66.0",
@@ -1421,9 +1420,7 @@
     },
     {
       "version": "0.65.4",
-      "changes": [
-        "Villagers' eyes sit where they should"
-      ]
+      "changes": ["Villagers' eyes sit where they should"]
     },
     {
       "version": "0.65.3",
@@ -1439,9 +1436,7 @@
     },
     {
       "version": "0.65.1",
-      "changes": [
-        "Behind the scenes: the model painter can pick faces"
-      ]
+      "changes": ["Behind the scenes: the model painter can pick faces"]
     },
     {
       "version": "0.65.0",
@@ -1479,9 +1474,7 @@
     },
     {
       "version": "0.63.21",
-      "changes": [
-        "Sliding and the out-of-stamina breath are a little quieter"
-      ]
+      "changes": ["Sliding and the out-of-stamina breath are a little quieter"]
     },
     {
       "version": "0.63.20",
@@ -1512,9 +1505,7 @@
     },
     {
       "version": "0.63.16",
-      "changes": [
-        "Running out of stamina plays a single human sigh"
-      ]
+      "changes": ["Running out of stamina plays a single human sigh"]
     },
     {
       "version": "0.63.15",
@@ -1681,9 +1672,7 @@
     },
     {
       "version": "0.61.1",
-      "changes": [
-        "Behind the scenes: test fixes"
-      ]
+      "changes": ["Behind the scenes: test fixes"]
     },
     {
       "version": "0.61.0",
@@ -1740,9 +1729,7 @@
     },
     {
       "version": "0.60.12",
-      "changes": [
-        "Behind the scenes: test fixes."
-      ]
+      "changes": ["Behind the scenes: test fixes."]
     },
     {
       "version": "0.60.11",
@@ -1884,9 +1871,7 @@
     },
     {
       "version": "0.58.8",
-      "changes": [
-        "Four more calm themes, one of them for nights only"
-      ]
+      "changes": ["Four more calm themes, one of them for nights only"]
     },
     {
       "version": "0.58.7",
@@ -1915,9 +1900,7 @@
     },
     {
       "version": "0.58.4",
-      "changes": [
-        "Behind the scenes: a test tool for the moon"
-      ]
+      "changes": ["Behind the scenes: a test tool for the moon"]
     },
     {
       "version": "0.58.3",
@@ -1937,9 +1920,7 @@
     },
     {
       "version": "0.58.1",
-      "changes": [
-        "The music is now four calm themes chosen for day and night"
-      ]
+      "changes": ["The music is now four calm themes chosen for day and night"]
     },
     {
       "version": "0.58.0",
@@ -1949,9 +1930,9 @@
         "Each shrine faces out from its hillside, and every new world's spawn is at a shrine",
         "The map shows the shrines in ground you have explored; its new filters hide or show the shrines and each kind of marker",
         "New compatibility line: worlds from 0.57 open in 0.57 builds"
-        ]
-      },
-      {
+      ]
+    },
+    {
       "version": "0.57.4",
       "changes": [
         "Map markers: click the big map (M) to place one, with an icon, a colour and a short label; drag to move, click to edit or delete",
@@ -1962,9 +1943,7 @@
     },
     {
       "version": "0.57.3",
-      "changes": [
-        "Behind the scenes: a test fix"
-      ]
+      "changes": ["Behind the scenes: a test fix"]
     },
     {
       "version": "0.57.2",
@@ -1991,9 +1970,7 @@
     },
     {
       "version": "0.56.4",
-      "changes": [
-        "Behind the scenes: a test fix"
-      ]
+      "changes": ["Behind the scenes: a test fix"]
     },
     {
       "version": "0.56.3",
@@ -2074,9 +2051,7 @@
     },
     {
       "version": "0.55.13",
-      "changes": [
-        "Behind the scenes: one-command showcase re-records"
-      ]
+      "changes": ["Behind the scenes: one-command showcase re-records"]
     },
     {
       "version": "0.55.12",
@@ -2124,9 +2099,7 @@
     },
     {
       "version": "0.55.5",
-      "changes": [
-        "Distant trees keep their leaves again"
-      ]
+      "changes": ["Distant trees keep their leaves again"]
     },
     {
       "version": "0.55.4",
@@ -2145,9 +2118,7 @@
     },
     {
       "version": "0.55.2",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.55.1",
@@ -2169,9 +2140,7 @@
     },
     {
       "version": "0.54.216",
-      "changes": [
-        "Behind the scenes: bug notes"
-      ]
+      "changes": ["Behind the scenes: bug notes"]
     },
     {
       "version": "0.54.215",
@@ -2195,15 +2164,11 @@
     },
     {
       "version": "0.54.212",
-      "changes": [
-        "Behind the scenes: bug notes"
-      ]
+      "changes": ["Behind the scenes: bug notes"]
     },
     {
       "version": "0.54.211",
-      "changes": [
-        "Behind the scenes: bug notes"
-      ]
+      "changes": ["Behind the scenes: bug notes"]
     },
     {
       "version": "0.54.210",
@@ -2213,9 +2178,7 @@
     },
     {
       "version": "0.54.209",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.208",
@@ -2231,9 +2194,7 @@
     },
     {
       "version": "0.54.206",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.205",
@@ -2243,21 +2204,15 @@
     },
     {
       "version": "0.54.204",
-      "changes": [
-        "Behind the scenes: bug notes"
-      ]
+      "changes": ["Behind the scenes: bug notes"]
     },
     {
       "version": "0.54.203",
-      "changes": [
-        "Behind the scenes: a test type fix that unblocks releases"
-      ]
+      "changes": ["Behind the scenes: a test type fix that unblocks releases"]
     },
     {
       "version": "0.54.202",
-      "changes": [
-        "Behind the scenes: bug notes"
-      ]
+      "changes": ["Behind the scenes: bug notes"]
     },
     {
       "version": "0.54.201",
@@ -2281,45 +2236,31 @@
     },
     {
       "version": "0.54.198",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.197",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.196",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.195",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.194",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.193",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.192",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.191",
@@ -2329,15 +2270,11 @@
     },
     {
       "version": "0.54.190",
-      "changes": [
-        "Behind the scenes: tool links"
-      ]
+      "changes": ["Behind the scenes: tool links"]
     },
     {
       "version": "0.54.189",
-      "changes": [
-        "Behind the scenes: a model part painter tool"
-      ]
+      "changes": ["Behind the scenes: a model part painter tool"]
     },
     {
       "version": "0.54.188",
@@ -2348,33 +2285,23 @@
     },
     {
       "version": "0.54.187",
-      "changes": [
-        "Behind the scenes: cloud research notes"
-      ]
+      "changes": ["Behind the scenes: cloud research notes"]
     },
     {
       "version": "0.54.186",
-      "changes": [
-        "Behind the scenes: bug notes"
-      ]
+      "changes": ["Behind the scenes: bug notes"]
     },
     {
       "version": "0.54.185",
-      "changes": [
-        "Behind the scenes: bug notes"
-      ]
+      "changes": ["Behind the scenes: bug notes"]
     },
     {
       "version": "0.54.184",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.183",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.182",
@@ -2406,15 +2333,11 @@
     },
     {
       "version": "0.54.178",
-      "changes": [
-        "Behind the scenes: a both-faces fix for leaf cards"
-      ]
+      "changes": ["Behind the scenes: a both-faces fix for leaf cards"]
     },
     {
       "version": "0.54.177",
-      "changes": [
-        "Behind the scenes: bug notes"
-      ]
+      "changes": ["Behind the scenes: bug notes"]
     },
     {
       "version": "0.54.176",
@@ -2432,9 +2355,7 @@
     },
     {
       "version": "0.54.174",
-      "changes": [
-        "Behind the scenes: bug notes"
-      ]
+      "changes": ["Behind the scenes: bug notes"]
     },
     {
       "version": "0.54.173",
@@ -2445,21 +2366,15 @@
     },
     {
       "version": "0.54.172",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.171",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.170",
-      "changes": [
-        "Behind the scenes: bug notes"
-      ]
+      "changes": ["Behind the scenes: bug notes"]
     },
     {
       "version": "0.54.169",
@@ -2470,9 +2385,7 @@
     },
     {
       "version": "0.54.168",
-      "changes": [
-        "Behind the scenes: test fixes"
-      ]
+      "changes": ["Behind the scenes: test fixes"]
     },
     {
       "version": "0.54.167",
@@ -2483,9 +2396,7 @@
     },
     {
       "version": "0.54.166",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.165",
@@ -2495,9 +2406,7 @@
     },
     {
       "version": "0.54.164",
-      "changes": [
-        "Behind the scenes: bug notes"
-      ]
+      "changes": ["Behind the scenes: bug notes"]
     },
     {
       "version": "0.54.163",
@@ -2507,33 +2416,23 @@
     },
     {
       "version": "0.54.162",
-      "changes": [
-        "Behind the scenes: bug notes"
-      ]
+      "changes": ["Behind the scenes: bug notes"]
     },
     {
       "version": "0.54.161",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.160",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.159",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.158",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.157",
@@ -2544,15 +2443,11 @@
     },
     {
       "version": "0.54.156",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.155",
-      "changes": [
-        "Behind the scenes: the native perf harness builds again"
-      ]
+      "changes": ["Behind the scenes: the native perf harness builds again"]
     },
     {
       "version": "0.54.154",
@@ -2579,33 +2474,23 @@
     },
     {
       "version": "0.54.151",
-      "changes": [
-        "Behind the scenes: bug notes"
-      ]
+      "changes": ["Behind the scenes: bug notes"]
     },
     {
       "version": "0.54.150",
-      "changes": [
-        "Behind the scenes: bug notes"
-      ]
+      "changes": ["Behind the scenes: bug notes"]
     },
     {
       "version": "0.54.149",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.148",
-      "changes": [
-        "Behind the scenes: bug notes"
-      ]
+      "changes": ["Behind the scenes: bug notes"]
     },
     {
       "version": "0.54.147",
-      "changes": [
-        "Behind the scenes: bug notes"
-      ]
+      "changes": ["Behind the scenes: bug notes"]
     },
     {
       "version": "0.54.146",
@@ -2615,15 +2500,11 @@
     },
     {
       "version": "0.54.145",
-      "changes": [
-        "Behind the scenes: bug notes"
-      ]
+      "changes": ["Behind the scenes: bug notes"]
     },
     {
       "version": "0.54.144",
-      "changes": [
-        "Behind the scenes: bug notes"
-      ]
+      "changes": ["Behind the scenes: bug notes"]
     },
     {
       "version": "0.54.143",
@@ -2634,15 +2515,11 @@
     },
     {
       "version": "0.54.142",
-      "changes": [
-        "Behind the scenes: bug notes"
-      ]
+      "changes": ["Behind the scenes: bug notes"]
     },
     {
       "version": "0.54.141",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.140",
@@ -2654,9 +2531,7 @@
     },
     {
       "version": "0.54.139",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.138",
@@ -2681,21 +2556,15 @@
     },
     {
       "version": "0.54.135",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.134",
-      "changes": [
-        "Behind the scenes: bug notes"
-      ]
+      "changes": ["Behind the scenes: bug notes"]
     },
     {
       "version": "0.54.133",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.132",
@@ -2706,9 +2575,7 @@
     },
     {
       "version": "0.54.131",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.130",
@@ -2733,15 +2600,11 @@
     },
     {
       "version": "0.54.127",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.126",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.125",
@@ -2787,21 +2650,15 @@
     },
     {
       "version": "0.54.119",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.118",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.117",
-      "changes": [
-        "Behind the scenes: a fix for the two-faces code check"
-      ]
+      "changes": ["Behind the scenes: a fix for the two-faces code check"]
     },
     {
       "version": "0.54.116",
@@ -2829,15 +2686,11 @@
     },
     {
       "version": "0.54.113",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.112",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.111",
@@ -2850,51 +2703,35 @@
     },
     {
       "version": "0.54.110",
-      "changes": [
-        "Behind the scenes: recording notes"
-      ]
+      "changes": ["Behind the scenes: recording notes"]
     },
     {
       "version": "0.54.109",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.108",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.107",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.106",
-      "changes": [
-        "Behind the scenes: work queue and recording skill notes"
-      ]
+      "changes": ["Behind the scenes: work queue and recording skill notes"]
     },
     {
       "version": "0.54.105",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.104",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.103",
-      "changes": [
-        "Behind the scenes: work queue and recording skill notes"
-      ]
+      "changes": ["Behind the scenes: work queue and recording skill notes"]
     },
     {
       "version": "0.54.102",
@@ -2907,39 +2744,27 @@
     },
     {
       "version": "0.54.101",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.100",
-      "changes": [
-        "Behind the scenes: recording skill update"
-      ]
+      "changes": ["Behind the scenes: recording skill update"]
     },
     {
       "version": "0.54.99",
-      "changes": [
-        "Behind the scenes: a recording skill for showcase videos"
-      ]
+      "changes": ["Behind the scenes: a recording skill for showcase videos"]
     },
     {
       "version": "0.54.98",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.97",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.96",
-      "changes": [
-        "Behind the scenes: bug notes"
-      ]
+      "changes": ["Behind the scenes: bug notes"]
     },
     {
       "version": "0.54.95",
@@ -2992,9 +2817,7 @@
     },
     {
       "version": "0.54.88",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.87",
@@ -3006,27 +2829,19 @@
     },
     {
       "version": "0.54.86",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.85",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.84",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.83",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.82",
@@ -3044,9 +2859,7 @@
     },
     {
       "version": "0.54.80",
-      "changes": [
-        "Behind the scenes: work queue answers"
-      ]
+      "changes": ["Behind the scenes: work queue answers"]
     },
     {
       "version": "0.54.79",
@@ -3056,21 +2869,15 @@
     },
     {
       "version": "0.54.78",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.77",
-      "changes": [
-        "Behind the scenes: work queue order"
-      ]
+      "changes": ["Behind the scenes: work queue order"]
     },
     {
       "version": "0.54.76",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.75",
@@ -3082,21 +2889,15 @@
     },
     {
       "version": "0.54.74",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.73",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.72",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.71",
@@ -3113,27 +2914,19 @@
     },
     {
       "version": "0.54.69",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.68",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.67",
-      "changes": [
-        "Behind the scenes: design notes"
-      ]
+      "changes": ["Behind the scenes: design notes"]
     },
     {
       "version": "0.54.66",
-      "changes": [
-        "Behind the scenes: design answers"
-      ]
+      "changes": ["Behind the scenes: design answers"]
     },
     {
       "version": "0.54.65",
@@ -3179,27 +2972,19 @@
     },
     {
       "version": "0.54.59",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.58",
-      "changes": [
-        "Behind the scenes: design answers"
-      ]
+      "changes": ["Behind the scenes: design answers"]
     },
     {
       "version": "0.54.57",
-      "changes": [
-        "Behind the scenes: moon design answers"
-      ]
+      "changes": ["Behind the scenes: moon design answers"]
     },
     {
       "version": "0.54.56",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.55",
@@ -3215,9 +3000,7 @@
     },
     {
       "version": "0.54.53",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.52",
@@ -3234,9 +3017,7 @@
     },
     {
       "version": "0.54.50",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.49",
@@ -3283,45 +3064,31 @@
     },
     {
       "version": "0.54.43",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.42",
-      "changes": [
-        "Behind the scenes: moon design answers"
-      ]
+      "changes": ["Behind the scenes: moon design answers"]
     },
     {
       "version": "0.54.41",
-      "changes": [
-        "Behind the scenes: a fix for the structures data check"
-      ]
+      "changes": ["Behind the scenes: a fix for the structures data check"]
     },
     {
       "version": "0.54.40",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.39",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.38",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.37",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.36",
@@ -3339,33 +3106,23 @@
     },
     {
       "version": "0.54.34",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.33",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.32",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.31",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.30",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.29",
@@ -3470,9 +3227,7 @@
     },
     {
       "version": "0.54.14",
-      "changes": [
-        "Behind the scenes: notes on running cloud sessions"
-      ]
+      "changes": ["Behind the scenes: notes on running cloud sessions"]
     },
     {
       "version": "0.54.13",
@@ -3483,21 +3238,15 @@
     },
     {
       "version": "0.54.12",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.11",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.10",
-      "changes": [
-        "Behind the scenes: work queue and bug notes"
-      ]
+      "changes": ["Behind the scenes: work queue and bug notes"]
     },
     {
       "version": "0.54.9",
@@ -3522,15 +3271,11 @@
     },
     {
       "version": "0.54.6",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.5",
-      "changes": [
-        "Behind the scenes: a test fix for the axe timings"
-      ]
+      "changes": ["Behind the scenes: a test fix for the axe timings"]
     },
     {
       "version": "0.54.4",
@@ -3547,15 +3292,11 @@
     },
     {
       "version": "0.54.2",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.1",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.54.0",
@@ -3581,15 +3322,11 @@
     },
     {
       "version": "0.53.4",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.53.3",
-      "changes": [
-        "Behind the scenes: a fix for the two-faces code check"
-      ]
+      "changes": ["Behind the scenes: a fix for the two-faces code check"]
     },
     {
       "version": "0.53.2",
@@ -3600,9 +3337,7 @@
     },
     {
       "version": "0.53.1",
-      "changes": [
-        "Behind the scenes: work queue notes"
-      ]
+      "changes": ["Behind the scenes: work queue notes"]
     },
     {
       "version": "0.53.0",
@@ -3639,9 +3374,7 @@
     },
     {
       "version": "0.52.113",
-      "changes": [
-        "Behind the scenes: work queue notes on the axe swing"
-      ]
+      "changes": ["Behind the scenes: work queue notes on the axe swing"]
     },
     {
       "version": "0.52.112",

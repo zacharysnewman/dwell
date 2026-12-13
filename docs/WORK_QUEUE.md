@@ -123,6 +123,9 @@ Starting with just springs as headwaters."
    both faces. Far tiles sleep (12.7 ms a water second on seed 0's ready state, from 22–27). Open: a dam's ground in
    the far grid.
    Owner (2026-12-12): "Continue" (far tiles' sleep, then F3).
+   Built (2026-12-12, 0.79.0, a new compatibility line): no carving; springs at the river heads; water on real time;
+   the far water on (coupled, sleeping, saved); the ready fill at a new world's start; New world → Rivers (Ready, Dry
+   start). SPRING_RIVERS.md §§12–13.
    **Owner should see (far water):** a flood released upriver reaching the river's end while the player is elsewhere,
    arriving when the water would; a dammed river drying downstream when the missing water would have reached it.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at

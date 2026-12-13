@@ -5,6 +5,15 @@ generation to ongoing flows". A map of how water is made and kept moving, with t
 part. Details: [WATER_SURFACE_GRID.md](WATER_SURFACE_GRID.md) (ADR 0060), [WATER_RENDERING.md](WATER_RENDERING.md),
 ARCHITECTURE.md §6.7.
 
+> **Since 0.79 (owner, 2026-12-12; [proposals/SPRING_RIVERS.md](proposals/SPRING_RIVERS.md)):** rivers come from
+> springs. The map's hydrology below still runs, but only to place a spring at each river head and size it (the
+> river system's mouth discharge shared among its heads); its rain puts no water anywhere. No channel, valley,
+> levee or lake is carved (`terrain.json` `rivers.carve`, `lakes.carve` 0), so §§ on carving, banks and the rest
+> layer's per-column supply describe the switched-off system. Water runs on real time. The far water
+> (`dwell-sim` `farwater.rs`) carries every face's water over the whole disc on 32 m cells, coupled to the near
+> grid at the loaded world's edges; a new world's rivers are filled at its start (or it starts dry: New world →
+> Rivers). ARCHITECTURE.md §6.7 has the parts.
+
 ## 1. Generation: the world map's hydrology
 
 Data: `shared/worldgen/hydrology.json`, per world map.

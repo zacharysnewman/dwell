@@ -241,4 +241,7 @@ a test).
   the way: the first step after water is put in must be limited by its depth (`FarGrid::deepest`), or the deep ponds
   slosh by metres. **Seed 0:** both faces' fill 4.7 s natively, 1.45 billion m³, 2,136 tiles (87 MB); the first water
   minute 54.6 ms a water second (before tiles sleep). In the browser the ground is sampled on one thread.
+- **F3d, the option:** New world → More options → Rivers (Ready, Dry start) rides as `&rivers=dry`, kept on the world's
+  entry (`WorldMeta.rivers`), to `ServerConfig::dry_start` and the water's `Init` (`FarWater.start_dry`).
+- **F3e, on (0.79.0):** `flow.json` `farOn` 1; the server's integration tests pass with it on.
 
