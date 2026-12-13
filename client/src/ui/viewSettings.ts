@@ -13,17 +13,22 @@ export function sanitizeExposure(value: unknown): number {
     : DEFAULT_EXPOSURE;
 }
 
-/** The sky's clouds (dwell-look's clouds.rs): Low the flat deck; Medium and High the volume (CLOUDS.md §8). */
-export const CLOUD_QUALITIES = ['off', 'low', 'medium', 'high'] as const;
+/**
+ * The sky's clouds (dwell-look's clouds.rs): Low, the flat 2D deck, or off. The volumetric clouds
+ * (clouds.json `tiers` medium and high, CLOUDS.md §8) are rolled back (owner, 2026-12-13: "Our 3D
+ * clouds look pretty bad right now … let's roll those back and just have 2D clouds in all
+ * performance settings").
+ */
+export const CLOUD_QUALITIES = ['off', 'low'] as const;
 export type CloudQuality = (typeof CLOUD_QUALITIES)[number];
 
-/** Medium on desktops (High, the half-resolution volume, is opt-in: over its GPU budget seen from
- * above, docs/CLOUDS.md §8.3), Low on phones (the GPU time a phone can spare). */
-export function defaultClouds(mobile: boolean): CloudQuality {
-  return mobile ? 'low' : 'medium';
+/** The 2D deck everywhere (desktops and phones). */
+export function defaultClouds(_mobile: boolean): CloudQuality {
+  return 'low';
 }
 
-/** A stored Clouds setting; anything else (missing, unknown) takes the device's default. */
+/** A stored Clouds setting; a volumetric one (`medium`, `high`, before 0.79.1) or anything else
+ * (missing, unknown) takes the device's default. */
 export function sanitizeClouds(value: unknown, mobile: boolean): CloudQuality {
   return CLOUD_QUALITIES.find((q) => q === value) ?? defaultClouds(mobile);
 }

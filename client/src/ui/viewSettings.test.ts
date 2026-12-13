@@ -28,7 +28,7 @@ describe('exposure', () => {
 
 describe('clouds setting', () => {
   it('defaults to Medium on desktops and Low on phones', () => {
-    expect(defaultClouds(false)).toBe('medium');
+    expect(defaultClouds(false)).toBe('low');
     expect(defaultClouds(true)).toBe('low');
   });
 
@@ -38,10 +38,13 @@ describe('clouds setting', () => {
       expect(sanitizeClouds(q, true)).toBe(q);
     }
     for (const bad of [null, undefined, 'ultra', 2, { q: 'low' }]) {
-      expect(sanitizeClouds(bad, false)).toBe('medium');
+      expect(sanitizeClouds(bad, false)).toBe('low');
       expect(sanitizeClouds(bad, true)).toBe('low');
     }
-    expect(CLOUD_QUALITIES).toEqual(['off', 'low', 'medium', 'high']);
+    expect(CLOUD_QUALITIES).toEqual(['off', 'low']);
+    // The rolled-back volumetric levels (owner, 2026-12-13) read as the 2D deck.
+    expect(sanitizeClouds('medium', false)).toBe('low');
+    expect(sanitizeClouds('high', false)).toBe('low');
   });
 });
 

@@ -3440,10 +3440,10 @@ chunks), keeps the last selection (`LodSystem::update`; ~1 ms a frame standing s
   `face`) and samples another part of the noise. Clients draw the clouds as visuals only: they go
   over no network and don't affect the simulation. The Clouds setting: Off, Low (3 octaves, no
   self-shadow) or High (5 octaves and the self-shadow). Measured GPU cost: see §7.4.
-  **Volumetric clouds [in progress, 2026-11-11]** (`CLOUDS.md` §8, ADR 0034's amendment): the
-  setting is Off / Low / Medium / High, each tier data (`clouds.json` `tiers`: march steps, light
-  samples, resolution divisor, history blend; 0 steps is the 2D deck: Low). On Medium (desktops'
-  default, ¼ resolution) and High (opt-in, ½) a **clouds pass** before the composite ray-marches a
+  **Volumetric clouds [rolled back, 2026-12-13: every preset draws the 2D deck; the setting is Off or On]** (`CLOUDS.md` §8, ADR 0034's amendment): the
+  setting is Off / Low (owner, 2026-12-13: only the 2D deck, on every preset; Medium and High, below, are kept but
+  unreachable), each tier data (`clouds.json` `tiers`: march steps, light samples, resolution divisor, history
+  blend; 0 steps is the 2D deck: Low). On Medium (¼ resolution) and High (½) a **clouds pass** before the composite ray-marches a
   layer between `volume.baseM` and `topM` (`clouds_fs` → `dwell_cloud_march`, jittered per pixel and
   frame by a baked blue-noise tile, early exit at 98 % opacity) into a reduced `rgba16float` buffer
   (premultiplied colour, cover) and an `rgba16float` scene span and first-cloud distance; a **resolve**

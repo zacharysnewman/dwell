@@ -43,7 +43,7 @@ export function slotOfKey(code: string): number | null {
 export function nextRamp(ramps: readonly string[], ramp: string, step = 1): string {
   const i = ramps.indexOf(ramp);
   const n = ramps.length;
-  return ramps[(((i < 0 ? 0 : i) + step) % n + n) % n] ?? ramp;
+  return ramps[((((i < 0 ? 0 : i) + step) % n) + n) % n] ?? ramp;
 }
 
 /** The painter's keys move the camera, but C is the palette's (not down). */
@@ -289,7 +289,13 @@ export class CharacterPainter {
       }
       if (edge(3)) {
         const ramp = this.slots()[this.slot] ?? '';
-        this.client.paintSlot(this.slot, nextRamp(this.ramps.map(([n]) => n), ramp));
+        this.client.paintSlot(
+          this.slot,
+          nextRamp(
+            this.ramps.map(([n]) => n),
+            ramp,
+          ),
+        );
         this.refresh();
       }
       if (edge(6)) this.act('fill');

@@ -169,6 +169,8 @@ Starting with just springs as headwaters."
    climate map; the storms may drive the clouds shown.
    **Separate request (2026-12-13): the 3D (volumetric) clouds rolled back, 2D clouds in every performance setting.**
    **Owner should see:** the 2D clouds on every preset (Low to Ultra), no volumetric clouds anywhere.
+   Built (2026-12-13): the Clouds setting is Off or On (the 2D deck) on every preset; a stored Medium or High reads as
+   On; the volume's code kept, unreachable (CLOUDS.md §8).
    **Owner should see (far water):** a flood released upriver reaching the river's end while the player is elsewhere,
    arriving when the water would; a dammed river drying downstream when the missing water would have reached it.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at

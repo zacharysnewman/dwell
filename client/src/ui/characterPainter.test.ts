@@ -12,7 +12,15 @@ import {
 
 /** A fake client recording the painter's calls. */
 function fake(): PainterClient & { calls: string[]; slots: string[] } {
-  const slots = ['skin_fair', 'hair_brown', 'heartwood', 'wool_green', 'flint', 'wool_red', 'brass'];
+  const slots = [
+    'skin_fair',
+    'hair_brown',
+    'heartwood',
+    'wool_green',
+    'flint',
+    'wool_red',
+    'brass',
+  ];
   const calls: string[] = [];
   return {
     calls,
@@ -50,7 +58,10 @@ describe('the Character painter (owner, 2026-11-26)', () => {
     const p = new CharacterPainter(
       document,
       client,
-      [['wool_blue', '#4166ad'], ['skin_deep', '#6b4334']],
+      [
+        ['wool_blue', '#4166ad'],
+        ['skin_deep', '#6b4334'],
+      ],
       { setItem: (k, v) => store.set(k, v) },
       { lock: () => (locks += 1), unlock: () => undefined, closed: () => undefined },
     );
@@ -83,11 +94,17 @@ describe('the Character painter (owner, 2026-11-26)', () => {
 
   it('turns the camera the way the mouse moves (owner: "inverted left/right")', () => {
     const client = fake();
-    const p = new CharacterPainter(document, client, [], { setItem: () => undefined }, {
-      lock: () => undefined,
-      unlock: () => undefined,
-      closed: () => undefined,
-    });
+    const p = new CharacterPainter(
+      document,
+      client,
+      [],
+      { setItem: () => undefined },
+      {
+        lock: () => undefined,
+        unlock: () => undefined,
+        closed: () => undefined,
+      },
+    );
     p.enter();
     p.mouse(10, 0);
     p.frame(16, null);
