@@ -565,7 +565,7 @@ fn weather_run(seed: u64, hours: f64) {
             held,
             off,
             land as f64 * 13.0 / 1000.0,
-            tiles as f64 * 40.0 / 1000.0,
+            tiles as f64 * 21.0 / 1000.0,
             1e3 * wall / done
         );
     }
