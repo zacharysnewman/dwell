@@ -183,3 +183,8 @@ a test).
 - **Not yet:** an hour after the ready fill, nothing reached the sea either: a full pond must rise a little over its
   spill level to pass a flow on, and over a big pond that rise is a lot of water. The ready fill must set each pond
   and reach at the level its flow needs (G1's fill already planned this), not only to its spill.
+- **Dry start kept** (owner, after these numbers): "I want to ensure it works correctly from dry so I think we keep it
+  anyway, even if we do a super fast simulation of it on first load." So the ready fill is defined as what the dry run
+  settles to: tests run small fixtures from dry to steady and compare with the one-pass fill. A literal fast run of
+  seed 0 from dry is ~6 months of water time (~100 hours at today's 23 ms a water second), so first load uses the
+  one-pass fill unless the grid gets far faster.

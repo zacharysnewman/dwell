@@ -104,6 +104,9 @@ Starting with just springs as headwaters."
    F1 measured (SPRING_RIVERS.md §11): dry start takes months (median 174 days at real time to reach the sea through
    3,160 ponds); ready (ponds pre-filled) gives a river network with 71 km² of water on seed 0's face A, at 23 ms a
    water second on one core at 32 m; the ready fill still needs each pond's flow head.
+   Asked whether to keep the dry start given F1's months → "I want to ensure it works correctly from dry so I think we
+   keep it anyway, even if we do a super fast simulation of it on first load." Dry start kept; the ready fill must be
+   what the dry run settles to (checked on fixtures), whether computed in one pass or by a fast run.
    **Owner should see (far water):** a flood released upriver reaching the river's end while the player is elsewhere,
    arriving when the water would; a dammed river drying downstream when the missing water would have reached it.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at
