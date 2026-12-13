@@ -29,10 +29,6 @@ struct Tile {
     depth: Box<[f32; TA]>,
     qx: Box<[f32; TA]>,
     qz: Box<[f32; TA]>,
-    /// This step's flows and scales (scratch).
-    nqx: Box<[f32; TA]>,
-    nqz: Box<[f32; TA]>,
-    scale: Box<[f32; TA]>,
     /// Covered by loaded world (the near water's).
     cov: Box<[bool; TA]>,
     wet: bool,
@@ -152,6 +148,14 @@ impl Weather {
     }
 }
 
+/// A step's working arrays for one active tile: its new flows and the scale on what it sends
+/// (`FarGrid::step`), kept in a pool the size of the most tiles active at once, not in every tile.
+struct Scratch {
+    nqx: Box<[f32; TA]>,
+    nqz: Box<[f32; TA]>,
+    scale: Box<[f32; TA]>,
+}
+
 /// One face's far water.
 pub struct FarGrid {
     pub params: Params,
@@ -172,6 +176,10 @@ pub struct FarGrid {
     pub wake_band: f32,
     /// The face's weather, when it has one.
     pub weather: Option<Weather>,
+    /// The step's working arrays, one per active tile (`slot`: each tile's, `u32::MAX` when not
+    /// active this step).
+    scratch: Vec<Scratch>,
+    slot: Vec<u32>,
 }
 
 fn split(c: i64) -> (i64, usize) {
@@ -196,6 +204,8 @@ impl FarGrid {
             calm_s: f32::INFINITY,
             wake_band: 0.05,
             weather: None,
+            scratch: Vec::new(),
+            slot: Vec::new(),
         }
     }
 
@@ -389,9 +399,6 @@ impl FarGrid {
             depth: z(),
             qx: z(),
             qz: z(),
-            nqx: z(),
-            nqz: z(),
-            scale: Box::new([1.0; TA]),
             cov: Box::new([false; TA]),
             wet: false,
             asleep: false,
@@ -866,6 +873,19 @@ impl FarGrid {
                     .map(|(dx, dz)| self.index.get(&(tx + dx, tz + dz)).copied())
             })
             .collect();
+        // Each active tile's working arrays.
+        while self.scratch.len() < active.len() {
+            let z = || Box::new([0.0f32; TA]);
+            self.scratch.push(Scratch {
+                nqx: z(),
+                nqz: z(),
+                scale: z(),
+            });
+        }
+        self.slot.resize(self.tiles.len(), u32::MAX);
+        for (i, &t) in active.iter().enumerate() {
+            self.slot[t] = i as u32;
+        }
         let p = self.params;
         // The cell east (+x) and south (+z) of l in tile t, west and north likewise.
         let east = |t: usize, nb: &[Option<usize>; 4], l: usize| {
@@ -899,7 +919,7 @@ impl FarGrid {
         let mut bx = [0.0f32; TA];
         let mut bz = [0.0f32; TA];
         // The law on every +x and +z face.
-        for (&t, nb) in active.iter().zip(&nbs) {
+        for (i, (&t, nb)) in active.iter().zip(&nbs).enumerate() {
             let tiles = &self.tiles;
             let tile = &tiles[t];
             let face = |n: Option<(usize, usize)>, l: usize, q: f32| -> f32 {
@@ -929,53 +949,66 @@ impl FarGrid {
                     face(so, l, tile.qz[l])
                 };
             }
-            self.tiles[t].nqx.copy_from_slice(&bx);
-            self.tiles[t].nqz.copy_from_slice(&bz);
+            self.scratch[i].nqx.copy_from_slice(&bx);
+            self.scratch[i].nqz.copy_from_slice(&bz);
         }
+        // A neighbour's working value: its slot's this step, `none` if it isn't active.
+        let (slot, scratch) = (&self.slot, &self.scratch);
+        let nq = |a: usize, b: usize, x: bool| match slot[a] {
+            u32::MAX => 0.0,
+            s => {
+                let s = &scratch[s as usize];
+                if x { s.nqx[b] } else { s.nqz[b] }
+            }
+        };
         // No cell sends more than it holds.
-        for (&t, nb) in active.iter().zip(&nbs) {
-            let tiles = &self.tiles;
-            let tile = &tiles[t];
+        let mut scales: Vec<f32> = Vec::new();
+        for (i, (&t, nb)) in active.iter().zip(&nbs).enumerate() {
+            let tile = &self.tiles[t];
+            let own = &scratch[i];
             if tile.asleep {
-                self.tiles[t].scale.fill(1.0);
+                scales.extend(std::iter::repeat_n(1.0, TA));
                 continue;
             }
             for l in 0..TA {
-                let w = west(t, nb, l).map_or(0.0, |(a, b)| tiles[a].nqx[b]);
-                let n = north(t, nb, l).map_or(0.0, |(a, b)| tiles[a].nqz[b]);
+                let w = west(t, nb, l).map_or(0.0, |(a, b)| nq(a, b, true));
+                let n = north(t, nb, l).map_or(0.0, |(a, b)| nq(a, b, false));
                 let out =
-                    (tile.nqx[l].max(0.0) + tile.nqz[l].max(0.0) + (-w).max(0.0) + (-n).max(0.0))
+                    (own.nqx[l].max(0.0) + own.nqz[l].max(0.0) + (-w).max(0.0) + (-n).max(0.0))
                         * width
                         * dt;
                 let have = tile.depth[l] * area;
-                bx[l] = if out > have { have / out } else { 1.0 };
+                scales.push(if out > have { have / out } else { 1.0 });
             }
-            self.tiles[t].scale.copy_from_slice(&bx);
         }
-        for (&t, nb) in active.iter().zip(&nbs) {
-            let tiles = &self.tiles;
-            let tile = &tiles[t];
+        for (i, chunk) in scales.chunks(TA).enumerate() {
+            self.scratch[i].scale.copy_from_slice(chunk);
+        }
+        let (slot, scratch) = (&self.slot, &self.scratch);
+        let sc = |a: usize, b: usize| match slot[a] {
+            u32::MAX => 1.0,
+            s => scratch[s as usize].scale[b],
+        };
+        for (i, (&t, nb)) in active.iter().zip(&nbs).enumerate() {
+            let own = &scratch[i];
             for l in 0..TA {
-                let (qx, qz) = (tile.nqx[l], tile.nqz[l]);
+                let (qx, qz) = (own.nqx[l], own.nqz[l]);
                 bx[l] = if qx > 0.0 {
-                    qx * tile.scale[l]
+                    qx * own.scale[l]
                 } else {
-                    qx * east(t, nb, l).map_or(1.0, |(a, b)| tiles[a].scale[b])
+                    qx * east(t, nb, l).map_or(1.0, |(a, b)| sc(a, b))
                 };
                 bz[l] = if qz > 0.0 {
-                    qz * tile.scale[l]
+                    qz * own.scale[l]
                 } else {
-                    qz * south(t, nb, l).map_or(1.0, |(a, b)| tiles[a].scale[b])
+                    qz * south(t, nb, l).map_or(1.0, |(a, b)| sc(a, b))
                 };
             }
-            // The scaled flows go into nqx/nqz (no one reads the scale's inputs again), then qx.
-            self.tiles[t].nqx.copy_from_slice(&bx);
-            self.tiles[t].nqz.copy_from_slice(&bz);
+            self.tiles[t].qx.copy_from_slice(&bx);
+            self.tiles[t].qz.copy_from_slice(&bz);
         }
         for &t in &active {
-            let tile = &mut self.tiles[t];
-            std::mem::swap(&mut tile.qx, &mut tile.nqx);
-            std::mem::swap(&mut tile.qz, &mut tile.nqz);
+            self.slot[t] = u32::MAX;
         }
         let k = width * dt / area;
         let mut deepest = 0.01f32;
