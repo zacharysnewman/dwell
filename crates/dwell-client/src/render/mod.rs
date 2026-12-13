@@ -2047,6 +2047,9 @@ pub struct Renderer {
     /// The adapter's kind (`clouds_for`): a CPU adapter draws no clouds.
     adapter: wgpu::DeviceType,
     cloud_coverage: f64,
+    /// The storms' cover over the eye (LIVING_WORLD.md), used unless the coverage was set by hand.
+    storm_cover: Option<f64>,
+    cover_by_hand: bool,
     /// The world's radius (m, its size's: `WorldSize::world_radius_m`): the clouds stop at its rim
     /// (`cloud_disc`, BUGS.md #101) and the atmosphere's limb fades out past it (BUGS.md #102).
     world_radius_m: f64,
@@ -2968,6 +2971,8 @@ impl Renderer {
             warmup: pipeline::Warmup::default(),
             adapter: wgpu::DeviceType::Other,
             cloud_coverage: CLOUDS.shape.coverage,
+            storm_cover: None,
+            cover_by_hand: false,
             world_radius_m: dwell_protocol::world::WORLD_RADIUS as f64,
             cloud_extinction: 0.0,
             cloud_seconds: 0.0,
@@ -3438,7 +3443,16 @@ impl Renderer {
     }
     /// The clouds' coverage, 0 (clear) to 1 (overcast): the data's by default; a weather system's
     /// to set.
+    /// The deck's coverage now: the storms' over the eye, unless set by hand.
+    fn coverage_now(&self) -> f64 {
+        match self.storm_cover {
+            Some(c) if !self.cover_by_hand => c,
+            _ => self.cloud_coverage,
+        }
+    }
+
     pub fn set_cloud_coverage(&mut self, coverage: f64) {
+        self.cover_by_hand = true;
         self.cloud_coverage = coverage.clamp(0.0, 1.0);
     }
     /// The world's radius (m; its size's, at the join): where the clouds and the limb stop.
@@ -4262,7 +4276,7 @@ impl Renderer {
             self.face,
             self.cloud_seconds,
             self.clouds_now(),
-            self.cloud_coverage,
+            self.coverage_now(),
         );
         // No cloud to be in past the rim (BUGS.md #101).
         clouds[2][0] *= rim_cover(disc, [0.0, 0.0]) as f32;
@@ -4280,7 +4294,7 @@ impl Renderer {
             self.face.other(),
             self.cloud_seconds,
             self.clouds_now(),
-            self.cloud_coverage,
+            self.coverage_now(),
         );
         put(&other[0]);
         put(&other[1]);
@@ -7571,6 +7585,9 @@ impl crate::game::Scene for Renderer {
     }
     fn set_precip(&mut self, rate: f64, snow: bool) {
         self.flames.precip = (rate, snow);
+    }
+    fn set_storm_cover(&mut self, cover: Option<f64>) {
+        self.storm_cover = cover.map(|c| c.clamp(0.0, 1.0));
     }
     fn set_day(&mut self, day: &DayState, seconds: f64) {
         Renderer::set_day(self, day, seconds);

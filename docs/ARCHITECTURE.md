@@ -3894,7 +3894,7 @@ slope, temperature), stepped every `stepS`: rain into the snowpack or the soil, 
 excess running off into the far water (or, on covered cells, poured into the near water); saved with the far water.
 Clients draw what falls at the eye by the same rules (`game::precip_at`; `weather::fallers`, the particle pass's kind
 13). The **Living** world (`shared/worldgen/worlds/living.json`, the New world form's default) is the default terrain
-made bare. Not yet: wet ground and snow cover drawn, the 2D clouds following the storms.
+made bare. The 2D deck's coverage over the eye follows the storms (`weather::storm_cover`: `coverDry` in dry air to `coverRain` where it rains; a coverage set by hand wins). Not yet: wet ground and snow cover drawn, distant clouds matching distant storms.
 
 [ADR 0060](./adr/0060-water-surface-grid.md), [`WATER_SURFACE_GRID.md`](./WATER_SURFACE_GRID.md). Water is
 a **surface grid**: a depth on each 1 m column of ground, moving to its four neighbours across their

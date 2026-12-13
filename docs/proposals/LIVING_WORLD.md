@@ -86,5 +86,5 @@ moisture that lasts long enough (enough wet time before it dries) lets a plant t
   within the first 10 minutes; after an hour 43 million m³ fallen, 7 million in soil and snow, 16.5 million run off,
   155,000 cells wet; **30 ms a water second** (~3 % of a core); memory 47 MB of land tiles and 120 MB of water tiles
   (heavy for the browser: the water tiles' scratch arrays are the place to cut).
-- **Not yet:** R1e, what's drawn (rain and snow falling, wet ground, snow cover); the 2D clouds following the storms.
+- **R1e (part):** rain and snow drawn at the eye by the same rules (0.79.2); the 2D clouds' cover over the eye follows the storms (overcast where it rains). **Not yet:** wet ground and snow cover drawn; distant clouds matching distant storms; the water tiles' memory.
 

@@ -145,13 +145,14 @@ impl Default for EffectSettings {
 /// [`TerrainRenderer`]'s: each chunk's and section's meshes; the rest is the camera, players,
 /// outline, lines and stats.
 /// What falls at `eye` (world m) at storm clock `storm` s (the server's weather rules,
-/// `dwell_sim::farwater::weather_for`): the rate (m of water a second) and whether as snow.
+/// `dwell_sim::farwater::weather_for`): the rate (m of water a second), whether as snow, and the
+/// sky's cloud cover there (`weather::storm_cover`).
 pub fn precip_at(
     terrain: &dwell_worldgen::BifacialTerrain,
     world_seed: u64,
     eye: [f64; 3],
     storm: f64,
-) -> (f64, bool) {
+) -> (f64, bool, f64) {
     let face = FaceFrame::at_height(eye[1]);
     let local = terrain.local(face.face);
     let clouds = &dwell_look::clouds::CLOUDS;
@@ -159,7 +160,7 @@ pub fn precip_at(
     let ground = |x: f64, z: f64| local.map_height(x, z);
     let (x, z) = (eye[0], eye[2]);
     let Some(h) = ground(x, z) else {
-        return (0.0, false);
+        return (0.0, false, dwell_look::weather::WEATHER.cover_dry);
     };
     let cell = dwell_look::weather_field::cell_at(clouds, seed, x, z, storm, &ground);
     let depth = (
@@ -169,7 +170,8 @@ pub fn precip_at(
     let celsius = local.celsius_at(x as i64, z as i64, h.max(0.0));
     let p =
         dwell_look::weather::precipitation(&dwell_look::weather::WEATHER, &cell, depth, celsius);
-    (p.rate, p.snow)
+    let cover = dwell_look::weather::storm_cover(&dwell_look::weather::WEATHER, cell.humidity);
+    (p.rate, p.snow, cover)
 }
 
 pub trait Scene: TerrainRenderer {
@@ -307,6 +309,8 @@ pub trait Scene: TerrainRenderer {
     fn set_growth_day(&mut self, _day: f64) {}
     /// What falls at the eye (m of water a second; as snow): rain or snow drawn round it.
     fn set_precip(&mut self, _rate: f64, _snow: bool) {}
+    /// The sky's cloud cover over the eye by the storms (none: the clouds' own coverage).
+    fn set_storm_cover(&mut self, _cover: Option<f64>) {}
     /// Outlines the targeted block: its cell's minimum corner and the box in the cell (min, max
     /// corner; `dwell_world::edit::target_box`), or none.
     fn set_block_outline(&mut self, cell: Option<[f64; 3]>, bounds: ([f32; 3], [f32; 3]));
@@ -1001,7 +1005,7 @@ pub struct Game<S: Scene> {
     /// The eye drawn last on the player's own view, what falls there (m of water a second; as
     /// snow) and when it was last worked out (ms): the weather drawn (LIVING_WORLD.md release 1).
     precip_eye: Option<[f64; 3]>,
-    precip: (f64, bool),
+    precip: (f64, bool, f64),
     precip_at_ms: f64,
     /// Graphics → Far herds: the far ecology's herds drawn past the near creatures.
     pub far_herds_shown: bool,
@@ -1613,7 +1617,7 @@ impl<S: Scene> Game<S> {
             far_heads: Vec::new(),
             far_terrain: None,
             precip_eye: None,
-            precip: (0.0, false),
+            precip: (0.0, false, 0.0),
             precip_at_ms: f64::NEG_INFINITY,
             far_herds_shown: true,
             far_stale: false,
@@ -6718,9 +6722,9 @@ impl<S: Scene> Game<S> {
                     dwell_look::weather::storm_seconds(world_s, self.world_day.day_length_s()),
                 );
             }
-            self.scene
-                .borrow_mut()
-                .set_precip(self.precip.0, self.precip.1);
+            let mut scene = self.scene.borrow_mut();
+            scene.set_precip(self.precip.0, self.precip.1);
+            scene.set_storm_cover(Some(self.precip.2));
         }
         self.pool.borrow_mut().day = growth_day;
         // On another grid the view is in its frame: the sky's directions turned into it, its own

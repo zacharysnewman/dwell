@@ -36,6 +36,18 @@ pub struct WeatherData {
     pub snow_speed_ms: f64,
     pub flake_size_m: f64,
     pub snow_drift_m: f64,
+    pub cover_dry_humidity: f64,
+    pub cover_dry: f64,
+    pub cover_rain: f64,
+}
+
+/// The sky's cloud cover over a place with weather `humidity` (the 2D deck's coverage): `cover_dry`
+/// in dry air, `cover_rain` where it rains, eased between, so the clouds overhead follow the storms.
+pub fn storm_cover(w: &WeatherData, humidity: f64) -> f64 {
+    let lo = w.cover_dry_humidity;
+    let t = ((humidity - lo) / (w.rain_from - lo).max(1e-6)).clamp(0.0, 1.0);
+    let s = t * t * (3.0 - 2.0 * t);
+    w.cover_dry + (w.cover_rain - w.cover_dry) * s
 }
 
 /// One drop or flake near the eye (a view of the weather, drawn by clients): where it is (world
@@ -234,6 +246,17 @@ mod tests {
             assert!(fallers(&w, eye, f, 0.0, false, 3.0).is_empty());
         }
     );
+
+    // face-a-only: as above.
+    #[test]
+    fn the_sky_is_overcast_where_it_rains_and_clearer_in_dry_air() {
+        let w = WEATHER;
+        assert_eq!(storm_cover(&w, 0.0), w.cover_dry);
+        assert_eq!(storm_cover(&w, w.rain_from), w.cover_rain);
+        assert_eq!(storm_cover(&w, 1.0), w.cover_rain);
+        let mid = storm_cover(&w, 0.5 * (w.cover_dry_humidity + w.rain_from));
+        assert!(mid > w.cover_dry && mid < w.cover_rain);
+    }
 
     // face-a-only: as above.
     #[test]

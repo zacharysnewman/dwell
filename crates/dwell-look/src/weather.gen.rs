@@ -26,4 +26,7 @@ pub const WEATHER: WeatherData = WeatherData {
     snow_speed_ms: 1.1,
     flake_size_m: 0.035,
     snow_drift_m: 0.4,
+    cover_dry_humidity: 0.35,
+    cover_dry: 0.15,
+    cover_rain: 0.92,
 };
