@@ -6,6 +6,23 @@ pins it.
 
 ## Open
 
+### 261. The Character painter: inverted camera turns, panes locked open, the mouse aim lost (owner, 2026-12-13)
+
+"Some bugs were camera rotation directions being inverted, panes getting locked open, losing your mouse aiming because
+it did or didn't swap back from player to cursor controls." Lived in the in-world painter (theater's free camera, the
+pointer lock swapped between the player and the cursor). Being replaced by the Settings pane (WORK_QUEUE, the
+Character painter rebuilt): no free camera and no player driving it, so each is pinned there by a test (the orbit's
+drag direction, the pane closing with Settings and Esc, the pointer lock left to the game's own menu handling). Owner
+should see: in the new pane, dragging right turns the model's front to the right as expected, the pane always closes,
+and on leaving Settings the mouse aims the player again.
+
+### 260. Your own paint missing at the helm's third person (owner, 2026-12-13)
+
+"It doesn't seem to equally update the first person player and the third person player (driving a boat)." Cause: at the
+helm (and defeated) your whole body is drawn as a player under your own id, and the renderer took that id's paint from
+the other players' looks (`Looks::by_player`); the server never sends your own look back, so the body drew the model's
+colours while your first-person arms and body took your paint. Fix: `Looks::player_keys` adds yours under your id.
+Owner should see: at a ship's helm, your third-person body in the same colours as your first-person arms.
 ### 259. A flood's surface is jagged for minutes: columns stand up and down against their neighbours (owner, 2026-12-13)
 
 The owner: "Check the water columns heights over time, I see a ton of chaotic heights, it looks incredibly ugly."

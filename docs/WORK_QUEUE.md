@@ -32,10 +32,17 @@ Answers (owner, 2026-12-13):
   the saved look (`dwell.look`) and the network's look unchanged.
 - The old painter: "Remove it" (the stage, the giant and the fly-camera painter go; the pane is the only painter).
 
+- Bugs the old one had (owner, 2026-12-13): "camera rotation directions being inverted, panes getting locked open,
+  losing your mouse aiming because it did or didn't swap back from player to cursor controls" (BUGS.md #261), and "it
+  doesn't seem to equally update the first person player and the third person player (driving a boat)" (BUGS.md #260).
+- Controller: "yes controller support is a must" (the pane driven by a controller too; touch not asked).
+
 **Owner should see:** Settings → Character (from the title screen or in a world) shows your character in a small
-preview you drag to turn, zoom and move up and down, with view buttons (front, back, sides, top, below); you paint
+preview you drag to turn, zoom and move up and down, with view buttons (front, back, sides, top, below), all also by
+controller; you paint
 faces with the 7 slots, brush and fill, undo and reset there; the look is kept and others see it in a world; no giant,
-no stage, no flying.
+no stage, no flying; leaving Settings gives the mouse back to the player's aim; at a ship's helm your third-person body
+wears the same paint as your first-person arms.
 
 ## The moon rolled back; the planet the default again (owner, 2026-12-12)
 
