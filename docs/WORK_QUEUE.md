@@ -170,6 +170,8 @@ Starting with just springs as headwaters."
    Q4, the pace (life on the game clock, water real-time / everything real-time / a world setting) → "Life on the game
    clock, water real-time": weather, snowmelt and life on the game clock (grass in in-game days, trees in in-game
    years: a few real hours), water at real speed.
+   Q5, the springs once weather is the source (groundwater feeds real springs / no springs, rain and snow only / keep
+   the head springs for now) → "No springs, rain and snow only": rivers run from runoff and snowmelt alone.
    **Separate request (2026-12-13): the 3D (volumetric) clouds rolled back, 2D clouds in every performance setting.**
    **Owner should see:** the 2D clouds on every preset (Low to Ultra), no volumetric clouds anywhere.
    Built (2026-12-13): the Clouds setting is Off or On (the 2D deck) on every preset; a stored Medium or High reads as
