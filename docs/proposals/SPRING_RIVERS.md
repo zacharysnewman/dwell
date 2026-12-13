@@ -116,7 +116,7 @@ springs' panel in creative.
 The owner's answers above set it; the rest are defaults to measure, marked so.
 
 - **The grid.** Each face gets a second water grid over the whole disc: square **far cells** `farCellM` wide (16 m to
-  start; data in `shared/water/water.json`, measured before it's fixed), each with a ground height and a water depth,
+  start; data in `shared/fluids/flow.json`, measured before it's fixed), each with a ground height and a water depth,
   run by the near grid's own law (the same flows between neighbours, the same sleep and wake), only at its own scale.
   Far cells live in tiles allocated only where water has been; dry country costs nothing.
 - **Its ground.** A far cell's ground is the terrain generator's surface over its square (the lowest column's top, so a
