@@ -1,0 +1,59 @@
+# A dead world that weather brings alive (proposal)
+
+> **Status: proposal, not adopted** (owner, 2026-12-13). The answers, one question at a time, are in
+> [WORK_QUEUE.md](../WORK_QUEUE.md) under "The moon rolled back", after the 0.79 problems list. The vision it serves is
+> [FUTURE.md](../FUTURE.md) "Water and life: the living system". It replaces 0.79's springs
+> ([SPRING_RIVERS.md](./SPRING_RIVERS.md)) as the water's source; the far water and the near/far coupling stay.
+
+## 1. The owner's intent
+
+"I think what I want is a "initial dead world" to start and then have it evolve from the systems in place. Springs
+are a real thing but we're not using them realistically. We should be using weather systems to drive snow, snow
+melt, and rain to be the source of the water."
+
+| Asked | Answer |
+| --- | --- |
+| Day one | **Bare land with the sea**: rock and soil as generated, the seas full; inland dry and lifeless |
+| How life first appears | **Sprouts wherever water reaches**; trees later where plants have made soil |
+| What decides where and when it rains or snows | **Storms over the climate map** (the 3D clouds rolled back; the storms may drive the clouds shown) |
+| The pace | **Life on the game clock, water real-time** |
+| Springs | **None: rain and snow only** |
+| Rain that lands | **Soaks into soil moisture** up to the soil's capacity, dries over days; only the excess runs off |
+| First release | **Weather and water first**; life sprouting second; trees dying, falling and rotting third |
+
+**Owner should see (release 1):** a new world of bare land and full seas; storms that drift across with the wind,
+rain and snow falling under them near you; wet ground darkening and drying; after heavy or long rain, water running
+off into streams that join into rivers, rise and shrink with the weather; snow piling up on the heights and melting
+into the rivers.
+
+## 2. Release 1: weather and water
+
+- **Storms** (data: a new `shared/weather/weather.json`): the existing weather field (`dwell_look::weather_field`,
+  CLOUDS.md §11: humidity drifting with the wind, upslope gain) and the climate (`climate.rs`: temperature by height
+  and latitude, rain on windward slopes, a shadow in the lee) give a rain rate per far cell and moment: rain where
+  humidity passes a threshold, heavier the more it does and the more the climate's rain map says; snow instead where
+  the temperature is below freezing. One function on the server, read by the far water each step and by clients for
+  what they draw.
+- **Snow:** a snowpack per far cell (m of water), added by snow, melted by temperature above freezing (a degree-day
+  rate), its melt treated as rain.
+- **Soil moisture:** per far cell, a store up to the ground's capacity by its top material (data per block: sand,
+  loam, rock), filled by rain and melt, emptied by evaporation (a rate by temperature); what exceeds it runs off as
+  water into the far cell (or the near columns where loaded). Kept on the far grid's cells: dry country costs memory
+  only where it has been wet.
+- **No springs; no ready fill.** A new world starts with its seas full and its land dry and bare (no trees, grass or
+  plants generated). Rivers exist only once rain has made them.
+- **Shown:** rain and snow falling near the player under the storms (particles), the ground darker while its soil is
+  wet, snow on the ground while the pack lasts; the clouds (2D) thicker where the storms are, if it reads well.
+- **Saved:** soil moisture and snowpack with the far water.
+
+Later releases (each asked when picked): life sprouting from soil moisture and spreading; trees dying where too dry
+or too wet, falling, rotting; erosion; floods carrying things; irrigation; water wheels.
+
+## 3. Open (to ask before go)
+
+1. Rain's strength and storm frequency: tuned so rivers appear within the first in-game days, or so a world stays
+   dry for its first weeks?
+2. Does weather run where no player is (the far water's cells over the whole world), or only near players with
+   catch-up? (Recommended: everywhere, as the far water does, its cost measured.)
+3. The existing worlds' trees and grass: release 1 starts new worlds bare; do they still get generated vegetation
+   until release 2 grows it, or bare from release 1?
