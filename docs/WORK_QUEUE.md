@@ -108,6 +108,9 @@ Starting with just springs as headwaters."
    keep it anyway, even if we do a super fast simulation of it on first load." Dry start kept; the ready fill must be
    what the dry run settles to (checked on fixtures), whether computed in one pass or by a fast run.
    Owner (2026-12-12): "Go" on F2 (the near/far coupling, loading and unloading, saving).
+   Correction (2026-12-12): F1's times are water time, which runs 72× real time (the game clock): dry start is a median
+   ~2.4 days of play, not months; and the ready state's 23 ms a water second is ~1.7 s of CPU a real second, too
+   costly as it stands (sleeping calm tiles to measure next). F2a (the sparse far grid, `farwater.rs`) built.
    **Owner should see (far water):** a flood released upriver reaching the river's end while the player is elsewhere,
    arriving when the water would; a dammed river drying downstream when the missing water would have reached it.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at
