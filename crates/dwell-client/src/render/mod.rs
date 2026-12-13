@@ -7633,6 +7633,14 @@ impl crate::game::Scene for Renderer {
         self.flames.precip = (rate, snow);
     }
     fn set_weather_ground(&mut self, g: dwell_protocol::WeatherGround) {
+        crate::telemetry::add(
+            "weather.ground_wet",
+            g.soil.iter().filter(|&&b| b > 0).count() as f64,
+        );
+        crate::telemetry::add(
+            "weather.ground_mm_max",
+            f64::from(g.soil.iter().copied().max().unwrap_or(0)),
+        );
         self.weather_ground = Some(g);
     }
     fn set_storm_cover(&mut self, cover: Option<f64>) {

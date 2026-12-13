@@ -203,6 +203,9 @@ Starting with just springs as headwaters."
    Owner (2026-12-13): "Continue" (R1e on).
    0.79.2 (the Living world, weather as the water's source, rain drawn) and 0.79.3 (the sky follows the storms)
    released. Owner (2026-12-13): "Continue" (wet ground and snow cover next, then the water tiles' memory).
+   Wet ground and snow cover built (the protocol's `WeatherGround`, checked in Chrome: the client receives the squares,
+   soil water up to 2 mm after ~2.5 min of light rain). Note: the protocol commit went to `main` directly by mistake
+   (a dev build); nothing used it until this branch.
    **Separate request (2026-12-13): the 3D (volumetric) clouds rolled back, 2D clouds in every performance setting.**
    **Owner should see:** the 2D clouds on every preset (Low to Ultra), no volumetric clouds anywhere.
    Built (2026-12-13): the Clouds setting is Off or On (the 2D deck) on every preset; a stored Medium or High reads as

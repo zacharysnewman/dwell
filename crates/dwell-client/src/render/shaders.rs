@@ -923,11 +923,11 @@ fn terrain_fs(i: TerrainOut, @builtin(front_facing) front: bool) -> SceneOut {
     let crack_gx = dpdx(i.crack.xy);
     let crack_gy = dpdy(i.crack.xy);
     var albedo = vcol * texel.rgb * shade * draw.tint.rgb * crack_shade(i.crack, crack_gx, crack_gy);
-    // The weather's ground (LIVING_WORLD.md): wet soil darker (fully from 10 mm of water in it), and
+    // The weather's ground (LIVING_WORLD.md): wet soil darker (fully from 3 mm of water in it), and
     // snow lying on the faces that look up (fully white from 20 mm of water).
     let wg = weather_ground_at(i.rel.xz);
     let face_upness = dot(n, face_up(face_at(frame.eye.x + i.rel.y)));
-    albedo = albedo * (1.0 - 0.4 * clamp(wg.x / 10.0, 0.0, 1.0));
+    albedo = albedo * (1.0 - 0.4 * clamp(wg.x / 3.0, 0.0, 1.0));
     albedo = mix(albedo, vec3f(0.92, 0.94, 0.97), clamp(wg.y / 20.0, 0.0, 1.0) * smoothstep(0.5, 0.8, face_upness));
     // Lava (§17.1): world-space crust plates over the painted tile, thin glowing seams between
     // them, continuous across blocks; a top face takes the world's x z, a side its along and y.

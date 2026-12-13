@@ -264,6 +264,8 @@ What is recorded now:
 | `falls.drawn` (count) | Waterfalls drawn this frame (`render/waterfalls.rs`; docs/WATER_SURFACE_GRID.md §2e), at most `maxFalls` |
 | `falls.find` (ms) | Finding the falls near the eye (`dwell_world::falls::falls_near`), every `refreshS` (0 on the other frames) |
 | `flecks.drawn` (count) | Flecks drifting on moving water drawn this frame (`flecks.rs`, `render/flames.rs` `fleck_quads`; docs/WATER_SURFACE_GRID.md §2c), at most each liquid's `particles.count` (`cpuCount` on a CPU adapter) |
+| `weather.ground_wet` (count) | Far cells with water in their soil in the last `WeatherGround` received (the weather's ground round the eye, LIVING_WORLD.md; 0 between messages) |
+| `weather.ground_mm_max` (mm) | The wettest soil (mm of water) in the last `WeatherGround` received |
 | `flames.drawn` (count) | Flames drawn this frame: placed light sources' and held torches' (yours in the arms view), at most `maxFlames` within `drawM` (`render/flames.rs`, [`LIGHTS.md`](./LIGHTS.md) §6) |
 | `lod.fading`, `lod.retiring` (counts) | LOD swaps cross-fading this frame and the outgoing draws they add (`dwell-lod` `fade.rs`, ARCHITECTURE.md §6.6 Swaps) |
 | `draw.acquire`, `draw.render`, `draw.present` | the surface texture, encoding and submitting the frame, presenting |
