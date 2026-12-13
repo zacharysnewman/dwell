@@ -63,6 +63,9 @@ Starting with just springs as headwaters."
    Owner (2026-12-12): "We need to have an edge of bedrock around the world up to "sea level"". A bedrock rim round
    the disc's edge, its top at sea level, so water that reaches the edge pools instead of pouring off.
    Told the sea floor becomes a dry basin closed by the rim: "So oceans fill" (from the rivers, over time).
+   Told filling the basins from springs could take months or years of play: "Let's fill up the seas then for now". The
+   seas are generated full (up to sea level, held in by the bedrock rim); lakes are still not generated; rivers still
+   grow live from springs.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at
    a visible spring.
 
