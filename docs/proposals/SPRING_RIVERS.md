@@ -92,3 +92,16 @@ springs' panel in creative.
 3. ~~The rim's width~~ **Answered (2026-12-12): "We don't need it while oceans are pregenerated."** No rim for now:
    the sea is generated full and held; the rim comes back only if the seas are ever filled by the rivers.
 4. Visible rain later: its own design (clouds, falling rain, rain adding water) when the owner asks.
+
+## 9. After "go" (2026-12-12)
+
+- **No valleys, ponds allowed.** Told G0's finding (WATER_SURFACE_GRID.md "Valleys kept": without valleys the
+  coarse map leaves ridges 15–47 m high across a river's course), the owner: "I think no valleys, natural filled ponds
+  allowed, soon erosion will carve rivers more naturally." A river fills a pond behind each ridge and overflows.
+- **Far water first (build paused).** The live water runs only within ~100 m of a player (the server's 3-chunk view),
+  so springs alone leave far rivers dry. The owner: "I think we're going to need a catch up system or low detail
+  simulation or something like that. For example, if I release a flood up river, then fly away from the river, not
+  along it, to where the river ends, eventually I should see the flood. Same for if I dammed a fully run river, and
+  skipped the river to way down river, it should dry up eventually whenever the water or lack of water reached it.
+  This is a key part of our simulation and may require more thought and design." Being designed, one question at a
+  time.

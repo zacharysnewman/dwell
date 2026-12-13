@@ -88,6 +88,9 @@ Starting with just springs as headwaters."
    see the flood. Same for if I dammed a fully run river, and skipped the river to way down river, it should dry up
    eventually whenever the water or lack of water reached it. This is a key part of our simulation and may require more
    thought and design." **Build paused** on SPRING_RIVERS until the far water is designed.
+   Told G0's finding (no valleys: the coarse map leaves 15–47 m ridges across a river's course, so a river ponds behind
+   each): "I think no valleys, natural filled ponds allowed, soon erosion will carve rivers more naturally." No valleys;
+   rivers fill ponds behind the ridges and overflow; erosion comes later.
    **Owner should see (far water):** a flood released upriver reaching the river's end while the player is elsewhere,
    arriving when the water would; a dammed river drying downstream when the missing water would have reached it.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at
