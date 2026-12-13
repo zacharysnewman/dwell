@@ -167,6 +167,9 @@ Starting with just springs as headwaters."
    the simulation, in fact let's roll those back and just have 2D clouds in all performance settings. And let's go with
    storms over the climate map, it seems like we could use this to show the proper clouds, perhaps." Storms over the
    climate map; the storms may drive the clouds shown.
+   Q4, the pace (life on the game clock, water real-time / everything real-time / a world setting) → "Life on the game
+   clock, water real-time": weather, snowmelt and life on the game clock (grass in in-game days, trees in in-game
+   years: a few real hours), water at real speed.
    **Separate request (2026-12-13): the 3D (volumetric) clouds rolled back, 2D clouds in every performance setting.**
    **Owner should see:** the 2D clouds on every preset (Low to Ultra), no volumetric clouds anywhere.
    Built (2026-12-13): the Clouds setting is Off or On (the 2D deck) on every preset; a stored Medium or High reads as
