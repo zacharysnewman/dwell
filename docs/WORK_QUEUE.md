@@ -121,6 +121,7 @@ Starting with just springs as headwaters."
    F2 built (SPRING_RIVERS.md §12), off until F3: the sparse far grid, run in the water, coupled to the near water at the
    loaded edges, covering and uncovering with loads and unloads, saved with the world; tests conserve the water on
    both faces. Open: far tiles sleeping, a dam's ground in the far grid.
+   Owner (2026-12-12): "Continue" (far tiles' sleep, then F3).
    **Owner should see (far water):** a flood released upriver reaching the river's end while the player is elsewhere,
    arriving when the water would; a dammed river drying downstream when the missing water would have reached it.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at
