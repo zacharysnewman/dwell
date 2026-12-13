@@ -81,6 +81,7 @@ Starting with just springs as headwaters."
    gets wide shallow water; later flowing water erodes its own bed as a live system.
    Q3, the rim's width → "We don't need it while oceans are pregenerated.": no bedrock rim for now (the sea is a held
    level); it returns if the seas ever fill from the rivers.
+   Owner (2026-12-12): "Go". Building SPRING_RIVERS.md as 0.79 on `claude/springs-headwaters`.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at
    a visible spring.
 
