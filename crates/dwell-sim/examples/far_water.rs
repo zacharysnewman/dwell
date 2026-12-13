@@ -46,6 +46,41 @@ fn main() {
         }
         return;
     }
+    if std::env::var("FAR_RAINSPOT").is_ok() {
+        // Where it rains on face A from 60 to 240 world seconds in (the storms on the game clock
+        // of the default 20-minute day): every km, the spots raining the whole time, wettest first.
+        let terrain = dwell_worldgen::BifacialTerrain::new(seed);
+        let local = terrain.local(Face::A);
+        let clouds = &dwell_look::clouds::CLOUDS;
+        let wseed = dwell_look::weather_field::face_seed(seed, false);
+        let ground = |x: f64, z: f64| local.map_height(x, z);
+        let depth = (clouds.weather_field.depth_min, clouds.weather_field.depth_max);
+        let mut spots = Vec::new();
+        for zi in -45..=45 {
+            for xi in -45..=45 {
+                let (x, z) = (f64::from(xi) * 1000.0, f64::from(zi) * 1000.0);
+                let Some(h) = ground(x, z) else { continue };
+                if h <= 5.0 {
+                    continue;
+                }
+                let mut least = f64::INFINITY;
+                for t in [60.0, 120.0, 180.0, 240.0] {
+                    let c = dwell_look::weather_field::cell_at(clouds, wseed, x, z, t * 72.0, &ground);
+                    let p = dwell_look::weather::precipitation(&dwell_look::weather::WEATHER, &c, depth, 10.0);
+                    least = least.min(p.rate * 3.6e6);
+                }
+                if least > 0.0 {
+                    spots.push((least, x, z, h));
+                }
+            }
+        }
+        spots.sort_by(|a, b| b.0.total_cmp(&a.0));
+        println!("{} km cells rain throughout", spots.len());
+        for (r, x, z, h) in spots.iter().take(5) {
+            println!("x {x} z {z}: at least {r:.1} mm/h, ground {h:.0} m over sea");
+        }
+        return;
+    }
     if std::env::var("FAR_WEATHER").is_ok() {
         weather_run(
             seed,
