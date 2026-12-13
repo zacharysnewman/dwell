@@ -95,6 +95,9 @@ Starting with just springs as headwaters."
    whole world": the same law on big columns (16–32 m) built from the terrain's heights, running always and sleeping
    where still; near players the fine grid takes over and hands its flows back at the edge.
    Q2, draw far water (yes / not for now) → "Not drawn for now": the coarse grid only simulates; drawing later.
+   Q3, time while the world is closed (time stops / catch up on reopen) → "No, time stops": the water resumes as it was.
+   The far water written up: [SPRING_RIVERS.md §10](proposals/SPRING_RIVERS.md#10-far-water-the-coarse-grid-design),
+   steps F1–F3, for the owner's go.
    **Owner should see (far water):** a flood released upriver reaching the river's end while the player is elsewhere,
    arriving when the water would; a dammed river drying downstream when the missing water would have reached it.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at

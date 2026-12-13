@@ -109,3 +109,48 @@ springs' panel in creative.
     built from the terrain's heights, always running and asleep where still; near players the fine grid takes over
     and hands its flows back at its edge.
   - Q2, drawn far away → **"Not drawn for now"**: it only simulates; far water shows once the fine grid takes over.
+  - Q3, while the world is closed → **"No, time stops"**: the water resumes exactly as it was.
+
+## 10. Far water: the coarse grid (design)
+
+The owner's answers above set it; the rest are defaults to measure, marked so.
+
+- **The grid.** Each face gets a second water grid over the whole disc: square **far cells** `farCellM` wide (16 m to
+  start; data in `shared/water/water.json`, measured before it's fixed), each with a ground height and a water depth,
+  run by the near grid's own law (the same flows between neighbours, the same sleep and wake), only at its own scale.
+  Far cells live in tiles allocated only where water has been; dry country costs nothing.
+- **Its ground.** A far cell's ground is the terrain generator's surface over its square (the lowest column's top, so a
+  channel narrower than a far cell still passes water), from the same sections the distant terrain uses. Where a
+  player edited the blocks (a dam), the cell's ground is re-measured from the saved chunk when it unloads.
+- **Sources.** Springs (§4) pour into the far cell under them while their chunks aren't loaded; the sea is a held level
+  in both grids. Nothing else adds water.
+- **Near and far.** Where chunks are loaded the fine grid is the truth. Far cells it covers are **covered**: they take
+  the fine water's volume and level and step no law of their own. Each tick, water crossing the edge between covered and
+  uncovered cells moves between the grids: the far law's flow into the loaded area is poured into the fine grid's edge
+  columns, and the fine grid's flow out of it is added to the far cells beyond. Every cubic metre is counted once.
+- **Loading and unloading.** A chunk that loads takes its far cells' water: each fine column filled up to the far
+  level where its ground is lower, then the fine law settles it. A chunk that unloads hands its water back to its far
+  cells (volume conserved). So a flood or a dry riverbed is already there when you arrive.
+- **Time.** The far grid runs in real time with the world, near or far from players, and stops while the world is
+  closed (Q3). It runs on the water's own thread like the near grid, its tiles asleep wherever nothing moves.
+- **Starting a world.** `ready` (the default): a fill-and-spill pass on the far grid at creation routes each spring's
+  flow downhill, filling each pond to its spill, so rivers and ponds exist when play begins. `dry`: springs only; the
+  far grid fills them in real time.
+- **Saved.** The far tiles with water are saved with the world (a new table, both faces).
+- **Not drawn** for now (Q2); `__dwell` and the bench get a far-water report (levels, flows, awake tiles) and a
+  debug map layer so it can be checked.
+
+**Budgets (to measure):** the far grid's cost a water second on the M1 Air with seed 0's rivers running (target: a few
+ms), its memory, and the `ready` fill's time (target: within creation's minute).
+
+**Tests:** a flood released upriver reaches the river's mouth with no player near it, arriving when the far law says;
+a river dammed by an edit dries downstream in the far grid; volume is conserved across loads, unloads and the
+near/far edge; a chunk loaded under a far flood fills to its level; all on both faces.
+
+**Order of work:**
+
+1. **F1:** the far grid alone, headless, on seed 0's terrain with no carving and springs at the heads: measured
+   (cost, memory, how long each river takes to reach the sea, the ponds it makes). Shown to the owner.
+2. **F2:** the near/far coupling, loading and unloading, saving.
+3. **F3:** the terrain without carving, lakes or the rest layer; the springs on the server; `ready` and `dry` with the
+   New world option. Released as **0.79**.
