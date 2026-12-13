@@ -53,6 +53,9 @@ Starting with just springs as headwaters."
    Asked where a new world's river water comes from (generated then live / springs only, rivers grow live / generated
    and held) → "Springs only, rivers grow live": creation places springs and nothing else; rivers form as each spring's
    water runs downhill, carving nothing.
+   Asked where springs go (today's river heads / highlands by a data rule / a few near spawn) → "At today's river
+   heads": the map's runoff network is kept only to choose the spots, a spring at each river head sized to the river it
+   fed; it puts no water anywhere itself.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at
    a visible spring.
 
