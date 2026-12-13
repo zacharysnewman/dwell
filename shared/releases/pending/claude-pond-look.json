@@ -1,0 +1,6 @@
+{
+  "changes": [
+    "Water's sides no longer reflect the sky and land; only its surface does.",
+    "Water with steps and falls draws a little faster."
+  ]
+}

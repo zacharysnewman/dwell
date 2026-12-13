@@ -3330,6 +3330,26 @@ fn bank_band(env: vec3f, p: vec3f, r: vec3f, size: vec2f, land: f32) -> vec4f {
     return vec4f(mix(env, bank, w), w);
 }
 
+// Whether a water face reflects: its tops and bottoms do, its sides don't (owner, 2026-12-13; the
+// face's own normal, not the ripple's). render/water.rs `face_reflects` is its twin.
+fn water_reflects(i: FluidOut) -> bool {
+    return abs(normalize(i.normal).y) > WATER_SIDE_UP;
+}
+
+// Whether a screen-space hit shows the scene alone (`ssr_reflected` mixes in none of the sky and
+// clouds behind it): a full hit on a covered pixel with no fog over it.
+fn ssr_covers(hit: vec3f, size: vec2f) -> bool {
+    if (hit.z < 1.0) {
+        return false;
+    }
+    let c = textureSampleLevel(scene_color, scene_sampler, hit.xy / size, 0.0);
+    if (c.a < 1.0) {
+        return false;
+    }
+    let ndc = vec2f(hit.x / size.x * 2.0 - 1.0, 1.0 - hit.y / size.y * 2.0);
+    return fog_amount(view_ray(ndc) * ssr_depth(hit.xy)) <= 0.0;
+}
+
 // What the surface reflects (render/reflection.rs `reflected`): the scene at a screen-space hit,
 // from the copy and fogged by its distance as the composite would, over `env` (the sky and
 // clouds) by the hit's weight and coverage. a: the share that is the scene.
@@ -3481,7 +3501,12 @@ fn water_fs(i: FluidOut, @builtin(front_facing) front: bool) -> SceneOut {
     // through with no scene copy, so no pass split; owner, 2026-11-07).
     let t = 1.0 - f.absorption.a * water_tier_opacity();
     let alpha = max(1.0 - (1.0 - fres) * t, 1e-3);
-    let refl = vec4f(reflected_env(reflected_dir(s), i.rel, deck_fw, reflect_share(fres)) * s.sky, 0.0);
+        // Only the tops and bottoms reflect (owner, 2026-12-13: 'disable reflections on the sides of
+    // water columns. Just faces should have reflections'): a side shows its body and what is behind.
+    var refl = vec4f(0.0);
+    if (water_reflects(i)) {
+        refl = vec4f(reflected_env(reflected_dir(s), i.rel, deck_fw, reflect_share(fres)) * s.sky, 0.0);
+    }
     var lit = surface_light(i, s, f, fres, footprint, refl) + (1.0 - fres) * (1.0 - t) * s.body;
     // The caustics in the blended pass (watertiers.json `caustics`): the tile's lines as if on a
     // floor SURFACE_CAUSTICS_M down, added as light seen through the surface (no depth is read).
@@ -3632,16 +3657,28 @@ fn water_scene_fs(i: FluidOut, @builtin(front_facing) front: bool) -> @location(
     // Only where the surface reflects enough to see the land (`reflect_share`): looking down at water
     // the march is skipped, which was its largest cost close to the water (and the reflected
     // clouds, below, are too).
-    let land = reflect_share(fres);
+        // Only the tops and bottoms reflect (owner, 2026-12-13: 'disable reflections on the sides of
+    // water columns. Just faces should have reflections'): a side shows its body and what is behind.
+    let reflects = water_reflects(i);
+    let land = select(0.0, reflect_share(fres), reflects);
     var hit = vec3f(0.0);
     if (land > 0.0) {
         hit = ssr_trace(i.rel, reflected_dir(calm), size);
         hit.z *= land;
     }
-    var refl = ssr_reflected(reflected_env(reflected_dir(s), i.rel, deck_fw, land) * s.sky, hit, size);
-    // The tiers that march no land (Low) reflect the bank by the band instead.
-    if (water_tier_band() && land > 0.0 && hit.z <= 0.0) {
-        refl = bank_band(refl.rgb, i.rel, reflected_dir(calm), size, land);
+    var refl = vec4f(0.0);
+    if (reflects) {
+        // The sky and clouds only where the land's reflection leaves them showing (`ssr_covers`:
+        // a full, unfogged hit hides them, and they were found for nothing there).
+        var env = vec3f(0.0);
+        if (!ssr_covers(hit, size)) {
+            env = reflected_env(reflected_dir(s), i.rel, deck_fw, land) * s.sky;
+        }
+        refl = ssr_reflected(env, hit, size);
+        // The tiers that march no land (Low) reflect the bank by the band instead.
+        if (water_tier_band() && land > 0.0 && hit.z <= 0.0) {
+            refl = bank_band(refl.rgb, i.rel, reflected_dir(calm), size, land);
+        }
     }
     var color = surface_light(i, s, f, fres, footprint, refl) + (1.0 - fres) * through;
     // Shoreline foam where the water is thin.
@@ -4431,7 +4468,12 @@ mod tests {
             src[at..at + src[at..].find("\n}\n").expect("end")].to_string()
         };
         let scene = body("water_scene_fs");
-        assert!(scene.contains("ssr_reflected(reflected_env(") && scene.contains("ssr_trace("));
+        // The sky and clouds under the land's reflection (found only where it leaves them showing).
+        assert!(
+            scene.contains("env = reflected_env(")
+                && scene.contains("ssr_reflected(env, hit, size)")
+                && scene.contains("ssr_trace(")
+        );
         let low = body("water_fs");
         assert!(low.contains("reflected_env(") && !low.contains("ssr_"));
         for (name, b) in [("water_scene_fs", &scene), ("water_fs", &low)] {

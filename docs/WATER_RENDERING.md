@@ -384,6 +384,12 @@ colour by depth, which is what makes the shallows work.
 The owner's report: "water doesn't reflect land and clouds." Until now the water reflected the analytic
 sky alone. W5's screen-space reflections came forward, and so did the cloud deck in reflections.
 
+- **Only tops and bottoms reflect** (owner, 2026-12-13: "disable reflections on the sides of water columns. Just
+  faces should have reflections"): a face whose geometric normal's up component is under `WATER_SIDE_UP` (0.5;
+  `render/water.rs` `face_reflects`, the shader's `water_reflects`), a column's side or a step between levels, marches
+  no land and takes no sky or clouds; it shows its body and what is behind it. The sky and clouds are also found only
+  where the land's reflection leaves them showing (`ssr_covers`: a full, unfogged hit hides them).
+
 - **Clouds in reflections** (`reflected_env`). The reflected ray is evaluated with the composite's
   own `dwell_cloud_deck` and `dwell_clouds`, and the same light (`cloud_lighting`), so day, night and
   dusk follow as they do in the sky.

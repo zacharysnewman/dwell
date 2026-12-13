@@ -140,11 +140,30 @@ Starting with just springs as headwaters."
    3. 38 fps at the pond on High (GPU 22 ms), under the M1 Air's 60.
    4. A pond stops at the loaded world's edge (far water not drawn; decided for now).
    5. The map's old river mouths get no river (the water finds its own way); this spring's real course not yet shown.
-      6. A dam doesn't block the far water: a far cell's ground is the seed's, so a dam built and left (its chunks
+   6. A dam doesn't block the far water: a far cell's ground is the seed's, so a dam built and left (its chunks
       unloaded) doesn't hold back the far water (SPRING_RIVERS.md §12 "Open"). Built (0.79.6): an edit measures its
       far cell's sills from the blocks, west to east and north to south; a dam's raises the crest in its direction
       (tests: a dam across, a gap, a bridge, taken down, saved). Digging doesn't lower the far ground yet.
    **Owner should see:** each fixed and shown in a screenshot, or (4) left as decided.
+   Owner (2026-12-13): "Yes go ahead with ponds" (problems 2 and 3: the white patches and 38 fps at the pond).
+   Found (bench on the 0.79.1 release, the last with the spring pond, M1 Air, High): (2) the white patches are
+   **waterfalls**, drawn correctly: the spring poured in above the pond's surface, and water lying on the crowns of the
+   trees standing in it ran off them (leaves hold water like any solid, the same cause as problem 1); the Waterfalls
+   setting off removes every one. Since 0.79.2 there are no springs and a new Living world has no trees. (3) the pond
+   view's GPU frame is 28.4 ms unthrottled; looking away at the forest 11.5; water Low 16.5. Each water term switched
+   off alone: screen-space reflections −3.6 ms, glint −1.8, cloud reflection −1.5, caustics −1.4, under −1.2, the rest
+   under 1 each; all terms off 19.5 (the water's own pass and the scene copy ~8 ms more). Leaf cards and grass: none.
+   Owner (2026-12-13), asked which way: "Optimize same look, additionally, disable reflections on the sides of water
+   columns. Just faces should have reflections. Check if water rendering or simulation is higher cost, is water not
+   settling? (we had an issue with water “fountaining” surging upward and never settling which seemed to cost a lot on
+   performance seemingly at random before)."
+   **Owner should see:** the pond on High at 60 fps on the M1 Air, looking the same (side by side shots), with no
+   reflections on the water's vertical sides.
+   Measured (current build, M1 Air, High, unthrottled): the pond with trees can't be made since 0.79.2 (no springs, a
+   new Living world has no trees). A plain lake (dam_playground_64's reservoir): 13.4 ms GPU (under 16.7), water
+   drawn flat 5.3, all water terms off 8.6, shadows off 10.7. Sides no longer reflect, and the sky and clouds are found
+   only where the land's reflection leaves them showing: a flood with steps 19.1 → 17.1 ms (HUD), the plain lake
+   unchanged. Next for the same look: the reflections (land, sky, clouds) at half resolution.
    Asked why real rivers don't have trees standing in them (answered: the water comes first and trees grow round it;
    only a sudden flood makes a drowned forest, of dead trees), the owner (2026-12-13): "That seems important that we're
    reversing the real order. And our goal is definitely that living system: Rivers and rain make grass, plants, and
