@@ -17,7 +17,7 @@ pub struct LiquidFlow {
 /// The water grid's data (`shared/fluids/flow.json`; what each field means is in its `$comment`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FlowData {
-    /// The default water speed (the server's `water_speed`), × game time.
+    /// The default water speed (the server's `water_speed`): water seconds a real second.
     pub speed: f64,
     /// Server ticks per water tick.
     pub tick_every: u32,
@@ -80,6 +80,10 @@ pub struct FlowData {
     pub spring_reach_m: f64,
     pub spring_min_m3s: f64,
     pub spring_max_m3s: f64,
+    /// 1: the far water runs (SPRING_RIVERS.md §10); 0: off.
+    pub far_on: u32,
+    /// The far water's cell width (m).
+    pub far_cell_m: f64,
     pub liquids: &'static [LiquidFlow],
 }
 

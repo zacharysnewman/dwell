@@ -9,6 +9,10 @@
 
 use std::collections::HashMap;
 
+use dwell_world::Face;
+use dwell_worldgen::TerrainGenerator;
+use dwell_worldgen::worldmap::{NO_LAKE, RiverEnd, WorldMap};
+
 use crate::watergrid::{Params, face_flow};
 
 /// Cells a tile side.
@@ -335,6 +339,124 @@ impl FarGrid {
     }
 }
 
+/// A river head's spring: face-local (x, z) and its rate (m³/s).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HeadSpring {
+    pub x: f64,
+    pub z: f64,
+    pub rate: f64,
+}
+
+/// One spring per river head of a face's map (a river not leaving a lake), each its share of its
+/// river system's discharge at the mouth by what its own river adds (SPRING_RIVERS.md §8 Q1).
+pub fn head_springs(map: &WorldMap) -> Vec<HeadSpring> {
+    let rivers = &map.rivers;
+    let last = |i: usize| f64::from(rivers[i].path.last().map_or(0.0, |v| v.discharge));
+    let first = |i: usize| f64::from(rivers[i].path.first().map_or(0.0, |v| v.discharge));
+    // What each river adds of its own: its end's discharge less what flows into it.
+    let mut own: Vec<f64> = (0..rivers.len()).map(last).collect();
+    for (i, r) in rivers.iter().enumerate() {
+        if let RiverEnd::Joins(j) = r.end
+            && let Some(o) = own.get_mut(j as usize)
+        {
+            *o -= last(i);
+        }
+        if r.from_lake != NO_LAKE {
+            own[i] -= first(i);
+        }
+    }
+    // Downstream of each river: the river it joins, or the one leaving the lake it ends in.
+    let down = |i: usize| match rivers[i].end {
+        RiverEnd::Joins(j) => Some(j as usize),
+        RiverEnd::Lake(l) => rivers.iter().position(|r| r.from_lake == l + 1),
+        RiverEnd::Sea => None,
+    };
+    let root = |mut i: usize| {
+        for _ in 0..rivers.len() {
+            match down(i) {
+                Some(j) if j != i && j < rivers.len() => i = j,
+                _ => break,
+            }
+        }
+        i
+    };
+    let heads: Vec<usize> = (0..rivers.len())
+        .filter(|&i| rivers[i].from_lake == NO_LAKE && !rivers[i].path.is_empty())
+        .collect();
+    let mut weight = HashMap::<usize, f64>::new();
+    for &h in &heads {
+        *weight.entry(root(h)).or_default() += own[h].max(0.0);
+    }
+    heads
+        .iter()
+        .map(|&h| {
+            let t = root(h);
+            let w = weight[&t];
+            let share = if w > 0.0 { own[h].max(0.0) / w } else { 0.0 };
+            let v = rivers[h].path[0];
+            HeadSpring {
+                x: f64::from(v.x),
+                z: f64::from(v.z),
+                rate: last(t) * share,
+            }
+        })
+        .collect()
+}
+
+/// A world's far water: one [`FarGrid`] a face, over the face's natural ground (no carving), with
+/// springs at its map's river heads.
+pub struct FarWater {
+    pub faces: [FarGrid; 2],
+    deepest: [f32; 2],
+}
+
+impl FarWater {
+    /// The far water of both faces of a world's terrain, on `cell` m cells.
+    pub fn for_terrain(a: &TerrainGenerator, b: &TerrainGenerator, cell: f32) -> Self {
+        let face = |g: &TerrainGenerator| {
+            let terrain = g.clone();
+            let world = g.world();
+            let c = f64::from(cell);
+            let ground = move |cx: i64, cz: i64| {
+                let (x, z) = ((cx as f64 + 0.5) * c, (cz as f64 + 0.5) * c);
+                if !world.inside_disc(x as i64, z as i64) {
+                    return WALL;
+                }
+                terrain
+                    .ground_without_water(x as i32, z as i32)
+                    .unwrap_or(WALL)
+            };
+            let mut grid = FarGrid::new(cell, dwell_world::SEA_LEVEL_M as f32, Box::new(ground));
+            for s in head_springs(g.map()) {
+                let at = ((s.x / c).floor() as i64, (s.z / c).floor() as i64);
+                grid.springs.push((at, s.rate as f32));
+            }
+            grid
+        };
+        Self {
+            faces: [face(a), face(b)],
+            deepest: [0.01; 2],
+        }
+    }
+
+    /// The face's grid.
+    pub fn face(&self, f: Face) -> &FarGrid {
+        &self.faces[usize::from(f == Face::B)]
+    }
+
+    /// Runs `dt` water seconds on both faces, each in steps as long as its deepest water allows.
+    pub fn step(&mut self, dt: f64) {
+        for (g, deepest) in self.faces.iter_mut().zip(self.deepest.iter_mut()) {
+            let mut left = dt;
+            while left > 1e-6 {
+                let h = f64::from(g.step_limit(*deepest)).min(left);
+                *deepest = g.step(h as f32);
+                left -= h;
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -411,6 +533,31 @@ mod tests {
             far.tiles(),
             9,
             "the spring's tile and its eight neighbours only"
+        );
+    }
+
+    // face-a-only: one face's map; the springs are face-local.
+    #[test]
+    fn each_river_systems_springs_carry_its_mouth_flow() {
+        let g = TerrainGenerator::new(0);
+        let map = g.map();
+        let springs = head_springs(map);
+        assert!(!springs.is_empty(), "seed 0 has river heads");
+        // Every system ends at a river that ends in the sea or a lake with no outlet.
+        let mouths: f64 = map
+            .rivers
+            .iter()
+            .filter(|r| match r.end {
+                RiverEnd::Sea => true,
+                RiverEnd::Lake(l) => !map.rivers.iter().any(|o| o.from_lake == l + 1),
+                RiverEnd::Joins(_) => false,
+            })
+            .map(|r| f64::from(r.path.last().map_or(0.0, |v| v.discharge)))
+            .sum();
+        let total: f64 = springs.iter().map(|s| s.rate).sum();
+        assert!(
+            (total - mouths).abs() < 1e-3 * mouths.max(1.0),
+            "the springs bring {total:.2} m³/s, the mouths carry {mouths:.2}"
         );
     }
 }

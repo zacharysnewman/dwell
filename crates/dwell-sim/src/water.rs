@@ -557,6 +557,9 @@ pub struct Water {
     /// Cells edits changed since the last tick.
     touched: Vec<[i32; 3]>,
     runoff: Option<Runoff>,
+    /// The far water (SPRING_RIVERS.md §10): both faces' water over the whole disc on big cells,
+    /// when `flow.json` `farOn` is 1 and the world has a map.
+    pub far: Option<Box<crate::farwater::FarWater>>,
     /// Held water's currents by the world map's rivers (G3b); none: held water is still.
     rivers: Option<RiverCurrent>,
     /// Generated rivers' flow, carried through the water as generated (§2b); none: still.
@@ -642,10 +645,17 @@ impl Water {
         let Some(terrain) = terrain else {
             return Self::new();
         };
+        let far = (FLOW.far_on == 1).then(|| {
+            Box::new(crate::farwater::FarWater::for_terrain(
+                terrain.local(dwell_world::Face::A),
+                terrain.local(dwell_world::Face::B),
+                FLOW.far_cell_m as f32,
+            ))
+        });
         let map = Arc::new(terrain);
         let rivers = map.clone();
         let flows = map.clone();
-        Self::with_runoff(Arc::new(move |f: FaceFrame, x, z| {
+        let mut water = Self::with_runoff(Arc::new(move |f: FaceFrame, x, z| {
             map.local(f.face).discharge_at(x, z)
         }))
         // Untouched rivers' currents (Phase 53 G3b).
@@ -655,7 +665,9 @@ impl Water {
         // ... and the flow they carry, which a dam backs up.
         .with_river_flow(Arc::new(move |f: FaceFrame, x, z| {
             flows.local(f.face).river_flow(x, z)
-        }))
+        }));
+        water.far = far;
+        water
     }
 
     /// Water with the world map's flow (kept for sources to come).
@@ -1103,6 +1115,9 @@ impl Water {
     /// written (into the copy; the caller puts them in the world).
     pub fn step(&mut self, dt: f64, budget: usize) -> Step {
         let t0 = host::now();
+        if let Some(far) = self.far.as_mut() {
+            far.step(dt);
+        }
         self.scan();
         self.apply_touched();
         self.grow_ring();

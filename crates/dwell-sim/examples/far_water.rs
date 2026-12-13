@@ -10,69 +10,6 @@ use std::time::Instant;
 use dwell_sim::watergrid::Grid;
 use dwell_world::Face;
 use dwell_worldgen::TerrainGenerator;
-use dwell_worldgen::worldmap::{NO_LAKE, RiverEnd, WorldMap};
-
-/// A head spring: face-local (x, z) and its rate (m³/s).
-struct Spring {
-    x: f64,
-    z: f64,
-    rate: f64,
-}
-
-/// One spring per river head (a river not leaving a lake), each its share of its river system's
-/// discharge at the mouth by what its own river adds (SPRING_RIVERS.md §8 Q1).
-fn springs(map: &WorldMap) -> Vec<Spring> {
-    let rivers = &map.rivers;
-    let last = |i: usize| f64::from(rivers[i].path.last().map_or(0.0, |v| v.discharge));
-    let first = |i: usize| f64::from(rivers[i].path.first().map_or(0.0, |v| v.discharge));
-    // What each river adds of its own: its end's discharge less what flows into it.
-    let mut own: Vec<f64> = (0..rivers.len()).map(last).collect();
-    for (i, r) in rivers.iter().enumerate() {
-        if let RiverEnd::Joins(j) = r.end {
-            own[j as usize] -= last(i);
-        }
-        if r.from_lake != NO_LAKE {
-            own[i] -= first(i);
-        }
-    }
-    // Downstream of each river: the river it joins, or the one leaving the lake it ends in.
-    let out_of_lake = |l: u16| rivers.iter().position(|r| r.from_lake == l + 1);
-    let down = |i: usize| match rivers[i].end {
-        RiverEnd::Joins(j) => Some(j as usize),
-        RiverEnd::Lake(l) => out_of_lake(l),
-        RiverEnd::Sea => None,
-    };
-    let root = |mut i: usize| {
-        for _ in 0..rivers.len() {
-            match down(i) {
-                Some(j) if j != i => i = j,
-                _ => break,
-            }
-        }
-        i
-    };
-    let heads: Vec<usize> = (0..rivers.len())
-        .filter(|&i| rivers[i].from_lake == NO_LAKE && !rivers[i].path.is_empty())
-        .collect();
-    let mut weight = std::collections::HashMap::<usize, f64>::new();
-    for &h in &heads {
-        *weight.entry(root(h)).or_default() += own[h].max(0.0);
-    }
-    heads
-        .iter()
-        .map(|&h| {
-            let t = root(h);
-            let w = weight[&t];
-            let share = if w > 0.0 { own[h].max(0.0) / w } else { 0.0 };
-            let v = rivers[h].path[0];
-            Spring {
-                x: f64::from(v.x),
-                z: f64::from(v.z),
-                rate: last(t) * share,
-            }
-        })
-        .collect()
-}
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -148,7 +85,7 @@ fn main() {
         (n * n * 4 * 7) as f64 / 1e6
     );
 
-    let sp = springs(&map);
+    let sp = dwell_sim::farwater::head_springs(&map);
     let total: f64 = sp.iter().map(|s| s.rate).sum();
     for s in &sp {
         let x = ((s.x - x0) / cell).round() as usize;
