@@ -26,6 +26,16 @@ export const WEATHER_RANGES = {
   rockSlope: [0.05, 20],
   shoreAboveSeaM: [0, 100],
   stepS: [0.1, 600],
+  viewRadiusM: [1, 200],
+  viewHeightM: [1, 200],
+  dropsPerMmH: [0, 10000],
+  maxDrops: [0, 100000],
+  rainSpeedMs: [0.1, 100],
+  rainLengthM: [0.01, 10],
+  rainWidthM: [0.001, 1],
+  snowSpeedMs: [0.05, 20],
+  flakeSizeM: [0.001, 1],
+  snowDriftM: [0, 10],
 };
 
 /** Checks the weather data; returns it. Throws naming the entry. */

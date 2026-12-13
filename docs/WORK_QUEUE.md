@@ -200,6 +200,7 @@ Starting with just springs as headwaters."
    (LIVING_WORLD.md §4). Left: R1e, what's drawn (rain and snow falling: a new particle kind in render/flames.rs, whose
    kinds 5–7 are the waterfalls' and 8+ the blasts', so it needs its own number), wet ground, snow cover; the 2D clouds
    following the storms; then the release (a new compatibility line) and a look in the browser.
+   Owner (2026-12-13): "Continue" (R1e on).
    **Separate request (2026-12-13): the 3D (volumetric) clouds rolled back, 2D clouds in every performance setting.**
    **Owner should see:** the 2D clouds on every preset (Low to Ultra), no volumetric clouds anywhere.
    Built (2026-12-13): the Clouds setting is Off or On (the 2D deck) on every preset; a stored Medium or High reads as

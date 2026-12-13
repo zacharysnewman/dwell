@@ -26,6 +26,78 @@ pub struct WeatherData {
     pub rock_slope: f64,
     pub shore_above_sea_m: f64,
     pub step_s: f64,
+    pub view_radius_m: f64,
+    pub view_height_m: f64,
+    pub drops_per_mm_h: f64,
+    pub max_drops: f64,
+    pub rain_speed_ms: f64,
+    pub rain_length_m: f64,
+    pub rain_width_m: f64,
+    pub snow_speed_ms: f64,
+    pub flake_size_m: f64,
+    pub snow_drift_m: f64,
+}
+
+/// One drop or flake near the eye (a view of the weather, drawn by clients): where it is (world
+/// m) and whether it is snow.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Faller {
+    pub at: [f64; 3],
+    pub snow: bool,
+}
+
+/// What is falling round `eye` (world m) on face `face` at `seconds` (any steady clock) under
+/// `rate` (m of water a second) as rain or `snow`: each drop has a place fixed in the world, folded
+/// into the box `view_radius_m` round the eye and `view_height_m` tall, so it doesn't swim as the eye
+/// turns or walks; it falls toward the face's ground at its speed, a flake swaying. Their count is
+/// `drops_per_mm_h` a mm/h, at most `max_drops`.
+pub fn fallers(
+    w: &WeatherData,
+    eye: [f64; 3],
+    face: dwell_world::FaceFrame,
+    rate: f64,
+    snow: bool,
+    seconds: f64,
+) -> Vec<Faller> {
+    let mm_h = rate * 1000.0 * 3600.0;
+    let n = (mm_h * w.drops_per_mm_h).min(w.max_drops).max(0.0) as u32;
+    let (r, h) = (w.view_radius_m, w.view_height_m);
+    let local = face.point(eye);
+    let wrap = |v: f64, span: f64| v - span * (v / span).floor();
+    let speed = if snow {
+        w.snow_speed_ms
+    } else {
+        w.rain_speed_ms
+    };
+    (0..n)
+        .map(|i| {
+            let hx = hash(i, 1) * 2.0 * r;
+            let hz = hash(i, 2) * 2.0 * r;
+            let hy = hash(i, 3) * h;
+            let sway = if snow {
+                w.snow_drift_m * (seconds * 0.7 + hash(i, 4) * std::f64::consts::TAU).sin()
+            } else {
+                0.0
+            };
+            let x = local[0] - r + wrap(hx - (local[0] - r) + sway, 2.0 * r);
+            let z = local[2] - r + wrap(hz - (local[2] - r), 2.0 * r);
+            let y = local[1] - 0.5 * h + wrap(hy - speed * seconds - (local[1] - 0.5 * h), h);
+            Faller {
+                at: face.point([x, y, z]),
+                snow,
+            }
+        })
+        .collect()
+}
+
+/// A number in [0, 1) from `i` and `k`.
+fn hash(i: u32, k: u32) -> f64 {
+    let mut h = i
+        .wrapping_mul(747_796_405)
+        .wrapping_add(k.wrapping_mul(2_891_336_453));
+    h = (h ^ (h >> 16)).wrapping_mul(0x7feb_352d);
+    h ^= h >> 15;
+    f64::from(h) / 4_294_967_296.0
 }
 
 /// What falls at a place and moment: the rate (m of water per real second) and whether as snow.
@@ -98,6 +170,8 @@ pub fn evaporation(w: &WeatherData, celsius: f64, game_days: f64) -> f64 {
 mod tests {
     use super::*;
     use crate::weather_field::WeatherCell;
+    #[allow(unused_imports)] // used through the both_faces! modules' `use super::*`
+    use dwell_world::FaceFrame;
 
     fn cell(humidity: f64, depth: f64) -> WeatherCell {
         WeatherCell {
@@ -129,6 +203,37 @@ mod tests {
         assert!(deep.rate > shallow.rate && !deep.snow);
         assert!(precipitation(&w, &cell(0.9, 1.0), (0.5, 1.0), -5.0).snow);
     }
+
+    dwell_world::both_faces!(
+        fn what_falls_stays_round_the_eye_and_falls(f: FaceFrame) {
+            let w = WEATHER;
+            let eye = f.point([100.5, 700.0, -40.0]);
+            let rate = 10.0 / 1000.0 / 3600.0; // 10 mm/h
+            let a = fallers(&w, eye, f, rate, false, 3.0);
+            assert_eq!(
+                a.len() as f64,
+                (10.0 * w.drops_per_mm_h).min(w.max_drops).floor()
+            );
+            for d in &a {
+                let p = f.point(d.at);
+                let e = f.point(eye);
+                assert!(
+                    (p[0] - e[0]).abs() <= w.view_radius_m + 1e-6
+                        && (p[2] - e[2]).abs() <= w.view_radius_m + 1e-6
+                );
+                assert!((p[1] - e[1]).abs() <= 0.5 * w.view_height_m + 1e-6);
+            }
+            // A moment later each drop is lower (face-locally), unless it wrapped to the top.
+            let b = fallers(&w, eye, f, rate, false, 3.05);
+            let fell = a
+                .iter()
+                .zip(&b)
+                .filter(|(x, y)| f.point(y.at)[1] < f.point(x.at)[1])
+                .count();
+            assert!(fell * 10 > a.len() * 9, "{fell} of {} fell", a.len());
+            assert!(fallers(&w, eye, f, 0.0, false, 3.0).is_empty());
+        }
+    );
 
     // face-a-only: as above.
     #[test]
