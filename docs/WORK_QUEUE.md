@@ -56,6 +56,10 @@ Starting with just springs as headwaters."
    Asked where springs go (today's river heads / highlands by a data rule / a few near spawn) → "At today's river
    heads": the map's runoff network is kept only to choose the spots, a spring at each river head sized to the river it
    fed; it puts no water anywhere itself.
+   Asked about the sea and generated lakes (keep the sea, drop the lakes / keep both / neither) → "Keep the sea, drop
+   the lakes", then corrected: "Sorry, no oceans either". No generated water at all: only springs; low ground stays dry
+   until rivers reach it. The owner noted an existing design for rivers from springs only: G1 (WATER_SURFACE_GRID.md,
+   decided 2026-12-03); these answers go further (heads only, live growth, no banks, no generated lakes or sea).
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at
    a visible spring.
 
