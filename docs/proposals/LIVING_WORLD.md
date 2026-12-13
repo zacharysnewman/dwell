@@ -51,9 +51,8 @@ or too wet, falling, rotting; erosion; floods carrying things; irrigation; water
 
 ## 3. Open (to ask before go)
 
-1. Rain's strength and storm frequency: tuned so rivers appear within the first in-game days, or so a world stays
-   dry for its first weeks?
+1. ~~Rain's strength and storm frequency~~ **Answered: "Fast, within an hour of play time"**: exaggerated rain (data),
+   rivers within the first in-game day or two, to see the systems work quickly.
 2. Does weather run where no player is (the far water's cells over the whole world), or only near players with
    catch-up? (Recommended: everywhere, as the far water does, its cost measured.)
-3. The existing worlds' trees and grass: release 1 starts new worlds bare; do they still get generated vegetation
-   until release 2 grows it, or bare from release 1?
+3. ~~The existing trees and grass~~ Answered by "Bare land with the sea": new worlds start bare from release 1.

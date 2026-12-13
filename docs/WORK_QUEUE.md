@@ -178,6 +178,8 @@ Starting with just springs as headwaters."
    Q7, the first release (weather and water first / bare world and life first / everything in one) → "Weather and
    water first": release 1 weather, snow, soil moisture and runoff on a bare world; release 2 life sprouting;
    release 3 trees dying by water. Written up: [proposals/LIVING_WORLD.md](proposals/LIVING_WORLD.md).
+   Q8, how soon rivers appear (in-game days / weeks / within an hour of play) → "Fast, within an hour of play time":
+   exaggerated rain, tunable data.
    **Separate request (2026-12-13): the 3D (volumetric) clouds rolled back, 2D clouds in every performance setting.**
    **Owner should see:** the 2D clouds on every preset (Low to Ultra), no volumetric clouds anywhere.
    Built (2026-12-13): the Clouds setting is Off or On (the 2D deck) on every preset; a stored Medium or High reads as
