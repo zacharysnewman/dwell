@@ -187,3 +187,17 @@ What 3a builds: placed or changed blocks keep a distance to as-generated ground;
   ground that would fall at the first dig nearby (anchored until an edit actually cuts it, or generation guarantees
   connection). A big collapse also means a big water, light and far-terrain update.
 Revisit once the placed blocks' distance marks have been measured in play.
+
+## Water and life: the living system (owner, 2026-12-13)
+
+"Our goal is definitely that living system: Rivers and rain make grass, plants, and trees grow. Trees in dry or too wet
+areas die, fall over under water, leaves decay even faster, trunks eventually disappear entirely. Water erodes river
+curves, big fast floods wash away trees, buildings, ground, etc., diverted water can be used for irrigation for
+farmland, water wheels can be used to power other crafts like milling, this is the vision and we're incrementally
+working towards it."
+
+The order is nature's: the water comes first and life follows it (0.79's springs and far water are the start; today's
+trees are still placed before the water, the order reversed). Each piece becomes a design, asked one question at a
+time, when the owner picks it: vegetation that grows, dies and decays by water; erosion of river beds and bends;
+floods that carry things away; irrigation; water wheels and the crafts they drive.
+

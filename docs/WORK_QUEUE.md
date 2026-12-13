@@ -143,6 +143,14 @@ Starting with just springs as headwaters."
    6. A dam doesn't block the far water: a far cell's ground is the seed's, so a dam built and left (its chunks
       unloaded) doesn't hold back the far water (SPRING_RIVERS.md §12 "Open").
    **Owner should see:** each fixed and shown in a screenshot, or (4) left as decided.
+   Asked why real rivers don't have trees standing in them (answered: the water comes first and trees grow round it;
+   only a sudden flood makes a drowned forest, of dead trees), the owner (2026-12-13): "That seems important that we're
+   reversing the real order. And our goal is definitely that living system: Rivers and rain make grass, plants, and
+   trees grow. Trees in dry or too wet areas die, fall over under water, leaves decay even faster, trunks eventually
+   disappear entirely. Water erodes river curves, big fast floods wash away trees, buildings, ground, etc., diverted
+   water can be used for irrigation for farmland, water wheels can be used to power other crafts like milling, his is
+   the vision and we're incrementally working towards it." Recorded as the water–life vision in FUTURE.md; problem 1
+   is to be solved toward it (water first, life following it), each step asked before it is designed.
    **Owner should see (far water):** a flood released upriver reaching the river's end while the player is elsewhere,
    arriving when the water would; a dammed river drying downstream when the missing water would have reached it.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at
