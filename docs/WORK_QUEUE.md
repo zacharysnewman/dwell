@@ -120,8 +120,8 @@ Starting with just springs as headwaters."
    75 % of the far tiles are calm after six water hours; F2b gives them the near water's sleep.
    F2 built (SPRING_RIVERS.md §12), off until F3: the sparse far grid, run in the water, coupled to the near water at the
    loaded edges, covering and uncovering with loads and unloads, saved with the world; tests conserve the water on
-   both faces. Far tiles sleep (12.7 ms a water second on seed 0's ready state, from 22–27). Open: a dam's ground in
-   the far grid.
+   both faces. Far tiles sleep (12.7 ms a water second on seed 0's ready state, from 22–27). A dam's sills in the far
+   grid built (0.79 problem 6).
    Owner (2026-12-12): "Continue" (far tiles' sleep, then F3).
    Built (2026-12-12, 0.79.0, a new compatibility line): no carving; springs at the river heads; water on real time;
    the far water on (coupled, sleeping, saved); the ready fill at a new world's start; New world → Rivers (Ready, Dry
@@ -140,8 +140,10 @@ Starting with just springs as headwaters."
    3. 38 fps at the pond on High (GPU 22 ms), under the M1 Air's 60.
    4. A pond stops at the loaded world's edge (far water not drawn; decided for now).
    5. The map's old river mouths get no river (the water finds its own way); this spring's real course not yet shown.
-   6. A dam doesn't block the far water: a far cell's ground is the seed's, so a dam built and left (its chunks
-      unloaded) doesn't hold back the far water (SPRING_RIVERS.md §12 "Open").
+      6. A dam doesn't block the far water: a far cell's ground is the seed's, so a dam built and left (its chunks
+      unloaded) doesn't hold back the far water (SPRING_RIVERS.md §12 "Open"). Built (0.79.6): an edit measures its
+      far cell's sills from the blocks, west to east and north to south; a dam's raises the crest in its direction
+      (tests: a dam across, a gap, a bridge, taken down, saved). Digging doesn't lower the far ground yet.
    **Owner should see:** each fixed and shown in a screenshot, or (4) left as decided.
    Asked why real rivers don't have trees standing in them (answered: the water comes first and trees grow round it;
    only a sudden flood makes a drowned forest, of dead trees), the owner (2026-12-13): "That seems important that we're
@@ -206,6 +208,8 @@ Starting with just springs as headwaters."
    Wet ground and snow cover built (the protocol's `WeatherGround`, checked in Chrome: the client receives the squares,
    soil water up to 2 mm after ~2.5 min of light rain). Note: the protocol commit went to `main` directly by mistake
    (a dev build); nothing used it until this branch.
+   0.79.4 (wet ground, snow cover) and 0.79.5 (a third less far-water memory) released. Owner (2026-12-13): "Go ahead"
+   (the 0.79 problem 6: a dam doesn't block the far water).
    **Separate request (2026-12-13): the 3D (volumetric) clouds rolled back, 2D clouds in every performance setting.**
    **Owner should see:** the 2D clouds on every preset (Low to Ultra), no volumetric clouds anywhere.
    Built (2026-12-13): the Clouds setting is Off or On (the 2D deck) on every preset; a stored Medium or High reads as
