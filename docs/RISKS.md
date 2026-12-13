@@ -19,7 +19,7 @@ owner reported live in [`BUGS.md`](BUGS.md); this file links to them rather than
 | Superseded design docs kept for history | `ADAPTIVE_BLOCKS.md`, `WATER_FLOW.md`, `WORLD_GENERATION.md` (largely), `FIX_SPEC_LOD_SKY_FLIP.md` | Readers can mistake them for current design | Each says so at its top; candidates for `docs/archive/` |
 
 - **Carving tests parked (0.79):** rivers and lakes are no longer carved (`terrain.json` `rivers.carve`, `lakes.carve`
-  0; docs/proposals/SPRING_RIVERS.md), so the 18 tests of the carving (river beds, valleys, levees, banks, lake
+  0; docs/proposals/SPRING_RIVERS.md), so the 24 tests of the carving (18 in dwell-worldgen, 5 of seed 0's generated rivers in dwell-sim tests/water.rs, the LOD map's river in dwell-client tests/lod_map.rs) (river beds, valleys, levees, banks, lake
   shores, cliffs kept off rivers, a river added by data) are `#[ignore]`d with that reason. The carving code stays,
   switched off by data; turning it back on means running them again. Remove the code and its tests once springs and
   erosion carve rivers instead.

@@ -67,6 +67,7 @@ fn watery(px: &[u8]) -> bool {
 }
 
 #[test]
+#[ignore = "rivers and lakes are not carved since 0.79 (terrain.json rivers.carve and lakes.carve 0, docs/proposals/SPRING_RIVERS.md)"]
 fn a_river_narrower_than_a_texel_is_continuous_on_every_ring() {
     // face-a-only: a fixture map of one face; the raster is face-local (the rings' placing is
     // tested on both faces in lod_map.rs).
