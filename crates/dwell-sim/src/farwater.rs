@@ -132,6 +132,33 @@ impl FarGrid {
             .sum()
     }
 
+    /// Tiles holding water, and how many of them moved less than `band` m in any cell since
+    /// `depths` was taken (`snapshot`): how much of the far water could sleep.
+    pub fn calm_tiles(&self, depths: &[Box<[f32; TA]>], band: f32) -> (usize, usize) {
+        let mut wet = 0;
+        let mut calm = 0;
+        for (t, tile) in self.tiles.iter().enumerate() {
+            if !tile.wet {
+                continue;
+            }
+            wet += 1;
+            let before = depths.get(t);
+            if before.is_some_and(|b| {
+                b.iter()
+                    .zip(tile.depth.iter())
+                    .all(|(a, d)| (a - d).abs() < band)
+            }) {
+                calm += 1;
+            }
+        }
+        (wet, calm)
+    }
+
+    /// Every tile's depths now, for [`FarGrid::calm_tiles`].
+    pub fn snapshot(&self) -> Vec<Box<[f32; TA]>> {
+        self.tiles.iter().map(|t| t.depth.clone()).collect()
+    }
+
     /// Cells holding water (deeper than `min` m).
     pub fn wet_cells(&self, min: f32) -> usize {
         self.tiles

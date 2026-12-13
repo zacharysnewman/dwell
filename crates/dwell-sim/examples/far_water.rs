@@ -87,7 +87,8 @@ fn main() {
     let world = g.world();
     let radius = map.size.world_radius_m() as f64;
     let n = (2.0 * radius / cell).ceil() as usize;
-    let x0 = -radius + 0.5 * cell;
+    // Cell centres on whole multiples of the cell plus a half (the far grid's cells: cx·cell + cell/2).
+    let x0 = -(radius / cell).ceil() * cell + 0.5 * cell;
     println!(
         "seed {seed}, face A, cell {cell} m, grid {n} × {n}, map {:.1} s",
         t0.elapsed().as_secs_f64()
@@ -438,6 +439,16 @@ fn sparse(grid: &Grid, g: &TerrainGenerator, x0: f64, cell: f64, hours: f64) {
         wall += s.elapsed().as_secs_f64();
         tt += dt;
     }
+    // How much could sleep: tiles moving less than 5 mm over the next 10 water minutes.
+    let snap = far.snapshot();
+    let mut t2 = 0.0f64;
+    while t2 < 3600.0 {
+        let dt = f64::from(far.step_limit(deepest)).min(5.0);
+        deepest = far.step(dt as f32);
+        t2 += dt;
+    }
+    let (wet_tiles, calm) = far.calm_tiles(&snap, 0.005);
+    println!("calm: {calm} of {wet_tiles} wet tiles moved under 5 mm in the last water hour");
     println!(
         "sparse: {hours} water h, {:.2} ms a water s, {} tiles ({:.0} MB), wet {} cells, into the sea {:.0} m³",
         1e3 * wall / tt,

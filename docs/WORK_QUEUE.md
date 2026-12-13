@@ -111,6 +111,10 @@ Starting with just springs as headwaters."
    Correction (2026-12-12): F1's times are water time, which runs 72× real time (the game clock): dry start is a median
    ~2.4 days of play, not months; and the ready state's 23 ms a water second is ~1.7 s of CPU a real second, too
    costly as it stands (sleeping calm tiles to measure next). F2a (the sparse far grid, `farwater.rs`) built.
+   Owner (2026-12-12), asked "Are you saying you sped up water time? That doesn't seem right?": no, water has run on
+   the game clock since Phase 53 (72 water seconds a real second). Asked which clock (real time / game clock / in
+   between) → "Let's try real time and we may want to increase it, once we have a build." Water time becomes real time
+   × the world's water speed (default 1).
    **Owner should see (far water):** a flood released upriver reaching the river's end while the player is elsewhere,
    arriving when the water would; a dammed river drying downstream when the missing water would have reached it.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at
