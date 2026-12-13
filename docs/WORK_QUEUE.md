@@ -162,6 +162,13 @@ Starting with just springs as headwaters."
    Q2, how life first appears (spreads in from the coast / sprouts wherever water reaches / only what players plant) →
    "Sprouts wherever water reaches": any wet ground can sprout grass and plants by itself; trees later where plants
    have made soil.
+   Q3, what decides where and when rain and snow fall (storms over the climate map / simulated clouds / simple showers),
+   after the differences were explained → "Our 3D clouds look pretty bad right now so I wouldn't want to use those for
+   the simulation, in fact let's roll those back and just have 2D clouds in all performance settings. And let's go with
+   storms over the climate map, it seems like we could use this to show the proper clouds, perhaps." Storms over the
+   climate map; the storms may drive the clouds shown.
+   **Separate request (2026-12-13): the 3D (volumetric) clouds rolled back, 2D clouds in every performance setting.**
+   **Owner should see:** the 2D clouds on every preset (Low to Ultra), no volumetric clouds anywhere.
    **Owner should see (far water):** a flood released upriver reaching the river's end while the player is elsewhere,
    arriving when the water would; a dammed river drying downstream when the missing water would have reached it.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at
