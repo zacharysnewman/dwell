@@ -126,6 +126,51 @@ Starting with just springs as headwaters."
    Built (2026-12-12, 0.79.0, a new compatibility line): no carving; springs at the river heads; water on real time;
    the far water on (coupled, sleeping, saved); the ready fill at a new world's start; New world → Rivers (Ready, Dry
    start). SPRING_RIVERS.md §§12–13.
+   Owner (2026-12-13), asked to check 0.79 in the browser (a spring, a pond, a river mouth on seed 0): "Yeah".
+   Looked (0.79, seed 0, M1 Air, High; `examples/far_look.rs` natively, the bench in Chrome): the biggest spring (12050,
+   9850, 2 m³/s) stands in a pond the ready fill made (~12 m deep, 36,000 m³ handed to the near water). Found: trees
+   stand in the ponds (placed for dry ground); white patches on the pond (to look at: cloud reflections?); 38 fps at
+   the pond (GPU 22 ms); the pond stops at the loaded edge (far water not drawn, as decided); the map's old mouth
+   (12150, 19950) has no river reaching it (the water finds its own way to the sea now). A local build must rebuild
+   the wasm after a `flow.json` change (my first shots ran an old wasm with the far water off).
+   **0.79 problems list** (owner, 2026-12-13, adding the last: "Add the dam's not blocking far water to the list of
+   problems."):
+   1. Trees stand in the ponds the ready fill makes (placed for dry ground).
+   2. White patches on the pond's surface (cloud reflections or foam? to look at up close).
+   3. 38 fps at the pond on High (GPU 22 ms), under the M1 Air's 60.
+   4. A pond stops at the loaded world's edge (far water not drawn; decided for now).
+   5. The map's old river mouths get no river (the water finds its own way); this spring's real course not yet shown.
+   6. A dam doesn't block the far water: a far cell's ground is the seed's, so a dam built and left (its chunks
+      unloaded) doesn't hold back the far water (SPRING_RIVERS.md §12 "Open").
+   **Owner should see:** each fixed and shown in a screenshot, or (4) left as decided.
+   Asked why real rivers don't have trees standing in them (answered: the water comes first and trees grow round it;
+   only a sudden flood makes a drowned forest, of dead trees), the owner (2026-12-13): "That seems important that we're
+   reversing the real order. And our goal is definitely that living system: Rivers and rain make grass, plants, and
+   trees grow. Trees in dry or too wet areas die, fall over under water, leaves decay even faster, trunks eventually
+   disappear entirely. Water erodes river curves, big fast floods wash away trees, buildings, ground, etc., diverted
+   water can be used for irrigation for farmland, water wheels can be used to power other crafts like milling, his is
+   the vision and we're incrementally working towards it." Recorded as the water–life vision in FUTURE.md; problem 1
+   is to be solved toward it (water first, life following it), each step asked before it is designed.
+   Asked the first step for the trees in ponds (water first at generation / trees die by water / both), the owner
+   (2026-12-13): "I think what I want is a "initial dead world" to start and then have it evolve from the systems in
+   place. Springs are a real thing but we're not using them realistically. We should be using weather systems to drive
+   snow, snow melt, and rain to be the source of the water." A new direction: a world starts dead and evolves; weather
+   (rain, snow, snowmelt) is the water's source, not springs at the map's river heads. Being designed, one question at
+   a time; nothing built until "go".
+   Q1, what a new world has on day one (bare land, no water / bare land with the sea / dry with dormant seeds) → "Bare
+   land with the sea": rock and soil as generated, the seas full; inland dry and lifeless.
+   Q2, how life first appears (spreads in from the coast / sprouts wherever water reaches / only what players plant) →
+   "Sprouts wherever water reaches": any wet ground can sprout grass and plants by itself; trees later where plants
+   have made soil.
+   Q3, what decides where and when rain and snow fall (storms over the climate map / simulated clouds / simple showers),
+   after the differences were explained → "Our 3D clouds look pretty bad right now so I wouldn't want to use those for
+   the simulation, in fact let's roll those back and just have 2D clouds in all performance settings. And let's go with
+   storms over the climate map, it seems like we could use this to show the proper clouds, perhaps." Storms over the
+   climate map; the storms may drive the clouds shown.
+   **Separate request (2026-12-13): the 3D (volumetric) clouds rolled back, 2D clouds in every performance setting.**
+   **Owner should see:** the 2D clouds on every preset (Low to Ultra), no volumetric clouds anywhere.
+   Built (2026-12-13): the Clouds setting is Off or On (the 2D deck) on every preset; a stored Medium or High reads as
+   On; the volume's code kept, unreachable (CLOUDS.md §8).
    **Owner should see (far water):** a flood released upriver reaching the river's end while the player is elsewhere,
    arriving when the water would; a dammed river drying downstream when the missing water would have reached it.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at

@@ -37,7 +37,8 @@ describe('graphics presets data', () => {
       shadows: 'high',
       torchShadows: 'high',
       shafts: 'high',
-      clouds: 'high',
+      // The 2D deck on every preset since the volumetric clouds' rollback (owner, 2026-12-13).
+      clouds: 'low',
     });
   });
 
@@ -141,7 +142,7 @@ describe('applying a preset', () => {
     const high = defaultSettings(false);
     expect(presetOf(high, false)?.id).toBe('high');
     const changed: Settings[] = [
-      { ...high, clouds: 'medium' },
+      { ...high, clouds: 'off' },
       { ...high, shafts: 'off' },
       { ...high, water: { ...high.water, quality: 'low' } },
       { ...high, shadows: { ...high.shadows, torch: 'high' } },

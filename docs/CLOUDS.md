@@ -201,6 +201,12 @@ The owner asked for the deck to be visible from above (answer 2 in §6).
 
 ## 8. Volumetric clouds (2026-11-11)
 
+> **Rolled back (owner, 2026-12-13):** "Our 3D clouds look pretty bad right now so I wouldn't want to use those for the
+> simulation, in fact let's roll those back and just have 2D clouds in all performance settings." The Clouds setting
+> is Off or On (the 2D deck, `low`) on every preset; a stored Medium or High reads as On. The volume's code and its
+> `tiers` stay, unreachable from the settings, until weather (storms over the climate map) can drive clouds worth
+> showing.
+
 The owner (2026-11-11): "volumetric clouds in the sky. These clouds will likely be useful for weather
 sim, and volcano smoke. So they need to be performant." [ADR 0034](./adr/0034-sky-clouds.md)'s
 amendment records the decision. Built in two rounds the same day: the march and its data, then the reduced-resolution pass with accumulation (§8.6); §8.5 lists what is left.

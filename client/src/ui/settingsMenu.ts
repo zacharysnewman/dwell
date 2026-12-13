@@ -172,7 +172,7 @@ export interface Settings {
   /** Sky rotation in degrees, 0–360 (dwell-look's sky_frame.rs; this browser only). */
   /** Master, effects, interface and music volumes, 0–1 (audio/settings.ts; this browser only). */
   audio: Volumes;
-  /** The sky's clouds: off, low or high (dwell-look's clouds.rs). */
+  /** The sky's clouds: off, or low (the 2D deck; dwell-look's clouds.rs). */
   clouds: CloudQuality;
   /** The light shafts: off, low or high (dwell-look's shafts.rs, ADR 0064). */
   shafts: ShaftQuality;
@@ -576,9 +576,9 @@ interface SliderSpec {
 const CLOUD_CHOICE: ChoiceSpec<CloudQuality> = {
   label: 'Clouds',
   pin: 'clouds',
-  hint: 'Clouds in the sky: Low is flat and lightest, Medium and High are volumetric (High sharper and dearer)',
+  hint: 'Clouds in the sky',
   choices: CLOUD_QUALITIES,
-  labels: { off: 'Off', low: 'Low', medium: 'Medium', high: 'High' },
+  labels: { off: 'Off', low: 'On' },
   get: (s) => s.clouds,
   with: (s, v) => ({ ...s, clouds: v }),
 };

@@ -60,7 +60,7 @@ function retunedLow(): PresetData {
   const d = JSON.parse(JSON.stringify(data)) as PresetData;
   const low = d.presets.find((p) => p.id === 'low');
   if (!low) throw new Error('no low preset');
-  low.settings.clouds = 'low';
+  low.settings.clouds = 'off';
   low.settings.distanceM = 112;
   return d;
 }
@@ -157,26 +157,26 @@ describe('pinned settings', () => {
     expect(stored('dwell.audio')).toEqual({ music: 0 });
     // A graphics setting's marker takes it back to the preset's value.
     s = choosePreset(s, 'low', false);
-    s = changeSetting(s, 'clouds', { ...s.settings, clouds: 'high' });
-    expect(clearPin(s, 'clouds', false).settings.clouds).toBe('off');
+    s = changeSetting(s, 'clouds', { ...s.settings, clouds: 'off' });
+    expect(clearPin(s, 'clouds', false).settings.clouds).toBe('low');
   });
 });
 
 describe('presets', () => {
   it('are stored by id, and the settings they set follow the retuned preset', () => {
     let s = loadSettingsState(false);
-    s = changeSetting(s, 'clouds', { ...s.settings, clouds: 'low' });
+    s = changeSetting(s, 'clouds', { ...s.settings, clouds: 'off' });
     s = changeSetting(s, 'exposure', { ...s.settings, exposure: 1.4 });
     s = choosePreset(s, 'low', false);
     // Choosing it clears the graphics pins; the exposure (outside the presets) stays pinned.
     expect([...s.pins]).toEqual(['exposure']);
-    expect(s.settings.clouds).toBe('off');
+    expect(s.settings.clouds).toBe('low');
     saveSettingsState(s);
     expect(stored('dwell.graphicsPreset')).toEqual({ id: 'low' });
     expect(store.has('dwell.clouds')).toBe(false);
     const later = loadSettingsState(false, { presets: retunedLow() });
     expect(later.preset).toBe('low');
-    expect(later.settings.clouds).toBe('low');
+    expect(later.settings.clouds).toBe('off');
     expect(later.settings.detail.distanceM).toBe(112);
     expect(later.settings.exposure).toBe(1.4);
     expect(shownPreset(later, false).base.id).toBe('low');
@@ -194,7 +194,7 @@ describe('presets', () => {
     const later = loadSettingsState(false, { presets: retunedLow() });
     expect(shownPreset(later, false).custom).toBe(true);
     expect(later.settings.shadows.quality).toBe('high');
-    expect(later.settings.clouds).toBe('low'); // the retune still reaches it
+    expect(later.settings.clouds).toBe('off'); // the retune still reaches it
     // A setting outside the presets is not Custom.
     const e = changeSetting(choosePreset(s, 'low', false), 'exposure', s.settings);
     expect(shownPreset(e, false).custom).toBe(false);
@@ -209,7 +209,7 @@ describe('presets', () => {
 
   it("the Preset marker goes back to the device's default preset", () => {
     let s = choosePreset(loadSettingsState(false), 'low', false);
-    s = changeSetting(s, 'clouds', { ...s.settings, clouds: 'high' });
+    s = changeSetting(s, 'clouds', { ...s.settings, clouds: 'off' });
     s = clearPreset(s, false);
     expect(s.preset).toBeNull();
     expect([...s.pins].filter((p) => PRESET_PINS.has(p))).toEqual([]);
