@@ -133,6 +133,16 @@ Starting with just springs as headwaters."
    the pond (GPU 22 ms); the pond stops at the loaded edge (far water not drawn, as decided); the map's old mouth
    (12150, 19950) has no river reaching it (the water finds its own way to the sea now). A local build must rebuild
    the wasm after a `flow.json` change (my first shots ran an old wasm with the far water off).
+   **0.79 problems list** (owner, 2026-12-13, adding the last: "Add the dam's not blocking far water to the list of
+   problems."):
+   1. Trees stand in the ponds the ready fill makes (placed for dry ground).
+   2. White patches on the pond's surface (cloud reflections or foam? to look at up close).
+   3. 38 fps at the pond on High (GPU 22 ms), under the M1 Air's 60.
+   4. A pond stops at the loaded world's edge (far water not drawn; decided for now).
+   5. The map's old river mouths get no river (the water finds its own way); this spring's real course not yet shown.
+   6. A dam doesn't block the far water: a far cell's ground is the seed's, so a dam built and left (its chunks
+      unloaded) doesn't hold back the far water (SPRING_RIVERS.md §12 "Open").
+   **Owner should see:** each fixed and shown in a screenshot, or (4) left as decided.
    **Owner should see (far water):** a flood released upriver reaching the river's end while the player is elsewhere,
    arriving when the water would; a dammed river drying downstream when the missing water would have reached it.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at
