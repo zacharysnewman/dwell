@@ -120,8 +120,7 @@ The owner's answers above set it; the rest are defaults to measure, marked so.
   run by the near grid's own law (the same flows between neighbours, the same sleep and wake), only at its own scale.
   Far cells live in tiles allocated only where water has been; dry country costs nothing.
 - **Its ground.** A far cell's ground is the terrain generator's surface over its square (the lowest column's top, so a
-  channel narrower than a far cell still passes water), from the same sections the distant terrain uses. Where a
-  player edited the blocks (a dam), the cell's ground is re-measured from the saved chunk when it unloads.
+  channel narrower than a far cell still passes water), from the same sections the distant terrain uses. Where a player edits the blocks, the cell's **sills** are measured from them at once (`water.rs` `far_sill`: the lowest level water crosses the cell at, west to east and north to south, each column's height the top of the solid run met 16 m under the seed's ground): a sill above the seed's ground holds water back across the faces in its direction (a dam across a river), and is saved with the far water (`FARG`). A wall with a gap, a bridge or a house beside the river leave the sills at the bed.
 - **Sources.** Springs (§4) pour into the far cell under them while their chunks aren't loaded; the sea is a held level
   in both grids. Nothing else adds water.
 - **Near and far.** Where chunks are loaded the fine grid is the truth. Far cells it covers are **covered**: they take
@@ -221,9 +220,9 @@ a test).
   through a 6 km valley sleeps (6 of 7 wet tiles), still carries its spring's flow to the sea, and conserves its
   water. Seed 0's ready state: **12.7 ms a water second** (from 22–27), 593 of 1,144 wet tiles asleep after three
   water hours.
-- **Open:** a far cell's ground is the seed's, so a dam a player built
-  and left doesn't hold the far water back once its chunks unload (to re-measure a cell's ground from the saved
-  chunk); a column whose water spans several chunks heightwise counts only the chunks loaded when it is covered.
+- **Dams (0.79.6):** an edit measures its far cell's sills (§11 "Its ground"), so a dam built and left holds the far
+  water back. **Open:** digging doesn't lower a far cell's ground yet (a sill under the seed's ground is dropped); a
+  column whose water spans several chunks heightwise counts only the chunks loaded when it is covered.
 
 ## 13. F3 so far (2026-12-12)
 

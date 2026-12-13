@@ -20,6 +20,8 @@ pub const T: usize = 32;
 const TA: usize = T * T;
 /// The far water's part of the water record.
 pub const FAR_MAGIC: &[u8; 4] = b"FARW";
+/// The measured grounds' record, after both faces' (`FarWater::save`; older records end before it).
+pub const FAR_GROUND_MAGIC: &[u8; 4] = b"FARG";
 /// Ground at or above this is a wall (outside the world's disc).
 pub const WALL: f32 = 1.0e4;
 
@@ -31,6 +33,9 @@ struct Tile {
     qz: Box<[f32; TA]>,
     /// Covered by loaded world (the near water's).
     cov: Box<[bool; TA]>,
+    /// The cells' measured sills (`FarGrid::set_measured`: crossing x, crossing z; −∞ for none),
+    /// only in a tile that has one.
+    sill: Option<Box<[[f32; 2]; TA]>>,
     wet: bool,
     /// Asleep (SPRING_RIVERS.md §12, the near water's rule): its depths and inner flows frozen; what
     /// its edges toward awake tiles and its springs bring it is kept in `debt` (m³) and spread over
@@ -162,6 +167,9 @@ pub struct FarGrid {
     /// The sea's level (m, face-local): ground at or below it takes the water.
     pub sea: f32,
     tiles: Vec<Tile>,
+    /// Cells whose sills the loaded blocks raised past the seed's ground (a dam; `set_measured`:
+    /// crossing x, crossing z, −∞ for none), kept and saved: a tile made again takes them.
+    measured: HashMap<(i64, i64), [f32; 2]>,
     index: HashMap<(i64, i64), usize>,
     ground_of: GroundFn,
     /// Springs: (cx, cz) and m³/s.
@@ -195,6 +203,7 @@ impl FarGrid {
             },
             sea,
             tiles: Vec::new(),
+            measured: HashMap::new(),
             index: HashMap::new(),
             ground_of,
             springs: Vec::new(),
@@ -387,11 +396,16 @@ impl FarGrid {
             return t;
         }
         let mut ground = Box::new([0.0; TA]);
+        let mut sill: Option<Box<[[f32; 2]; TA]>> = None;
         for (l, g) in ground.iter_mut().enumerate() {
-            *g = (self.ground_of)(
+            let c = (
                 k.0 * T as i64 + (l % T) as i64,
                 k.1 * T as i64 + (l / T) as i64,
             );
+            *g = (self.ground_of)(c.0, c.1);
+            if let Some(&m) = self.measured.get(&c) {
+                sill.get_or_insert_with(|| Box::new([[f32::NEG_INFINITY; 2]; TA]))[l] = m;
+            }
         }
         let z = || Box::new([0.0f32; TA]);
         self.tiles.push(Tile {
@@ -400,6 +414,7 @@ impl FarGrid {
             qx: z(),
             qz: z(),
             cov: Box::new([false; TA]),
+            sill,
             wet: false,
             asleep: false,
             debt: 0.0,
@@ -409,6 +424,48 @@ impl FarGrid {
         let t = self.tiles.len() - 1;
         self.index.insert(k, t);
         t
+    }
+
+    /// Cell (cx, cz)'s ground as the seed made it (m; `WALL` off the world).
+    pub fn generated(&self, cx: i64, cz: i64) -> f32 {
+        (self.ground_of)(cx, cz)
+    }
+
+    /// Cell (cx, cz)'s sills measured from the loaded blocks (m; `water.rs` `far_sill`: the
+    /// lowest level water crosses the cell at, west to east and north to south): a sill above the
+    /// seed's ground is kept and holds water back across the faces in its direction (a dam across
+    /// a river), one at or under it is dropped (digging doesn't lower the ground yet). None leaves
+    /// the cell as it is.
+    pub fn set_measured(&mut self, cx: i64, cz: i64, sills: Option<[f32; 2]>) {
+        let Some(sills) = sills else { return };
+        let g0 = self.generated(cx, cz);
+        if g0 >= WALL {
+            return;
+        }
+        let m = sills.map(|s| if s > g0 + 0.01 { s } else { f32::NEG_INFINITY });
+        if m.iter().all(|s| s.is_infinite()) {
+            self.measured.remove(&(cx, cz));
+        } else {
+            self.measured.insert((cx, cz), m);
+        }
+        self.put_sill(cx, cz, m);
+    }
+
+    /// Sets cell (cx, cz)'s sills in its tile, waking it.
+    fn put_sill(&mut self, cx: i64, cz: i64, m: [f32; 2]) {
+        let (t, l) = self.at(cx, cz);
+        self.wake_tile(t);
+        let tile = &mut self.tiles[t];
+        if tile.sill.is_none() && m.iter().all(|s| s.is_infinite()) {
+            return;
+        }
+        tile.sill
+            .get_or_insert_with(|| Box::new([[f32::NEG_INFINITY; 2]; TA]))[l] = m;
+    }
+
+    /// The cells with a measured sill (`set_measured`).
+    pub fn measured(&self) -> &HashMap<(i64, i64), [f32; 2]> {
+        &self.measured
     }
 
     /// Cell (cx, cz)'s ground and depth (m), its tile made if new.
@@ -922,7 +979,11 @@ impl FarGrid {
         for (i, (&t, nb)) in active.iter().zip(&nbs).enumerate() {
             let tiles = &self.tiles;
             let tile = &tiles[t];
-            let face = |n: Option<(usize, usize)>, l: usize, q: f32| -> f32 {
+            // The face's crest: the cells' grounds and their sills in its direction (`a` 0 for x).
+            let sill = |t: &Tile, l: usize, a: usize| {
+                t.sill.as_ref().map_or(f32::NEG_INFINITY, |s| s[l][a])
+            };
+            let face = |n: Option<(usize, usize)>, l: usize, q: f32, a: usize| -> f32 {
                 let Some((nt, nl)) = n else { return 0.0 };
                 if tile.cov[l] || tiles[nt].cov[nl] {
                     return 0.0; // the near water's: the edge exchange moves water across it
@@ -932,7 +993,8 @@ impl FarGrid {
                 if d <= 0.0 && nd <= 0.0 {
                     return 0.0;
                 }
-                face_flow(p, g + d, ng + nd, g.max(ng), q, dt)
+                let bed = g.max(ng).max(sill(tile, l, a)).max(sill(&tiles[nt], nl, a));
+                face_flow(p, g + d, ng + nd, bed, q, dt)
             };
             let awake = |n: Option<(usize, usize)>| n.is_some_and(|(nt, _)| !tiles[nt].asleep);
             for l in 0..TA {
@@ -941,12 +1003,12 @@ impl FarGrid {
                 bx[l] = if tile.asleep && !awake(e) {
                     tile.qx[l]
                 } else {
-                    face(e, l, tile.qx[l])
+                    face(e, l, tile.qx[l], 0)
                 };
                 bz[l] = if tile.asleep && !awake(so) {
                     tile.qz[l]
                 } else {
-                    face(so, l, tile.qz[l])
+                    face(so, l, tile.qz[l], 1)
                 };
             }
             self.scratch[i].nqx.copy_from_slice(&bx);
@@ -1327,6 +1389,20 @@ impl FarWater {
         for g in &self.faces {
             g.save(out);
         }
+        // The measured grounds (each face's cells: x, z, ground).
+        out.extend_from_slice(FAR_GROUND_MAGIC);
+        for g in &self.faces {
+            let mut cells: Vec<(&(i64, i64), &[f32; 2])> = g.measured.iter().collect();
+            cells.sort_by_key(|(k, _)| **k);
+            out.extend_from_slice(&(cells.len() as u32).to_le_bytes());
+            for (&(x, z), m) in cells {
+                out.extend_from_slice(&x.to_le_bytes());
+                out.extend_from_slice(&z.to_le_bytes());
+                for v in m {
+                    out.extend_from_slice(&v.to_le_bytes());
+                }
+            }
+        }
     }
 
     /// Restores [`FarWater::save`]'s bytes from `b[*at..]` if they start there; None otherwise.
@@ -1339,6 +1415,26 @@ impl FarWater {
             g.restore(b, at)?;
         }
         self.started = true;
+        // The measured grounds (a record from before 0.79.6 ends before them).
+        if b.get(*at..*at + 4) == Some(FAR_GROUND_MAGIC) {
+            *at += 4;
+            for g in &mut self.faces {
+                let n = u32::from_le_bytes(b.get(*at..*at + 4)?.try_into().ok()?) as usize;
+                *at += 4;
+                for _ in 0..n {
+                    let e = b.get(*at..*at + 24)?;
+                    *at += 24;
+                    let x = i64::from_le_bytes(e[0..8].try_into().ok()?);
+                    let z = i64::from_le_bytes(e[8..16].try_into().ok()?);
+                    let m = [
+                        f32::from_le_bytes(e[16..20].try_into().ok()?),
+                        f32::from_le_bytes(e[20..24].try_into().ok()?),
+                    ];
+                    g.measured.insert((x, z), m);
+                    g.put_sill(x, z, m);
+                }
+            }
+        }
         Some(())
     }
 
@@ -1573,6 +1669,49 @@ mod tests {
         ));
         far.find_land((0, 0), (63, 63));
         far
+    }
+
+    // face-a-only: one face's grid in its own frame.
+    #[test]
+    fn a_measured_ground_holds_water_back_and_is_saved() {
+        // Two cells of water at x 0 run east down the valley; a dam measured at x 3 holds them.
+        let wall = |x: i64, z: i64| {
+            if (0..8).contains(&x) && z == 0 {
+                0.0
+            } else {
+                WALL
+            }
+        };
+        let grid = || FarGrid::new(32.0, -1.0e9, Box::new(wall));
+        let mut far = FarWater::new([grid(), grid()]);
+        let g = &mut far.faces[0];
+        g.set_measured(3, 0, Some([5.0, -1.0]));
+        assert_eq!(g.measured()[&(3, 0)][0], 5.0, "the crest across x");
+        assert!(g.measured()[&(3, 0)][1].is_infinite(), "none across z");
+        g.set_measured(4, 0, Some([-2.0, -2.0]));
+        assert!(
+            !g.measured().contains_key(&(4, 0)),
+            "never below the seed's"
+        );
+        g.set_depth(0, 0, 2.0);
+        g.set_depth(1, 0, 2.0);
+        for _ in 0..600 {
+            far.step(1.0);
+        }
+        let g = &mut far.faces[0];
+        assert!(g.cell(5, 0).1 < 1e-6, "past the dam: {} m", g.cell(5, 0).1);
+        // Saved and restored: the dam is there again (a fresh grid has the seed's ground).
+        let mut bytes = Vec::new();
+        far.save(&mut bytes);
+        let mut again = FarWater::new([grid(), grid()]);
+        let mut at = 0;
+        again.restore(&bytes, &mut at).unwrap();
+        assert_eq!(at, bytes.len());
+        assert_eq!(again.faces[0].measured()[&(3, 0)][0], 5.0);
+        for _ in 0..600 {
+            again.step(1.0);
+        }
+        assert!(again.faces[0].cell(5, 0).1 < 1e-6, "past the restored dam");
     }
 
     fn weather_for(far: &mut FarGrid, secs: f64) {

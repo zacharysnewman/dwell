@@ -2657,7 +2657,7 @@ lives in side files. Chunk and LOD blobs are the protocol's palette + RLE compre
 | `tree_growth` | **[built, 0.52.60]** One record (key 0), rewritten each save: the trees' growth records (`dwell_worldgen::growth::Records::to_bytes`, version 1: per tree its anchor, face, species by name, seed, stage, the world day it reached it, turn, planter, variant, stopped; ADR 0079). Optional: a world without it grows its trees from their drawn stages, older builds leave it; an unreadable record is kept, not overwritten |
 | `ecology` | **[built]** One record (key 0), rewritten each save: the far ecology (docs/ECOLOGY.md §6; `dwell-sim` `server/ecology.rs`, version 1: the world's `enabled` switch and `speed`, then each face's `Ecosystem::to_bytes`: its seed, day, forage grid, species by name, groups). Optional: a world without it starts a fresh ecology from its seed and catches up its days; older builds leave it; an unreadable record is kept, not overwritten |
 | `cuts` | **[built, 0.50.34; ignored since 2026-11-15: no build cuts wood, the record is neither read nor written]** One record (key 0), rewritten each save by older builds: the axes' cuts in wood cells (`dwell_protocol::chopping::Cuts::to_bytes`, version 1: each cell, then per side its notch and two kerfs as f32; ADR 0067; then, when any cell has bites, u8 1 and each cell's bites, WORK_QUEUE item 26: an older build can't read such a record and keeps it unread, an older record loads with no bites). Optional: older builds leave it; an unreadable record is kept, not overwritten |
-| `water` | **[built, 0.48.2]** The water surface grid's free water (§6.7, WATER_SURFACE_GRID.md): one LZ4 record of `Water::save` (`DWG1`): each water chunk with free columns, their floors, depths and flows (and the rest layer's), and what the chunk owes; held water is found again from the blocks; then (0.79) the far water's wet tiles, both faces (`FARW`: depths and flows). An older basin record (`DWW5`) is ignored |
+| `water` | **[built, 0.48.2]** The water surface grid's free water (§6.7, WATER_SURFACE_GRID.md): one LZ4 record of `Water::save` (`DWG1`): each water chunk with free columns, their floors, depths and flows (and the rest layer's), and what the chunk owes; held water is found again from the blocks; then (0.79) the far water's wet tiles, both faces (`FARW`: depths and flows), and (0.79.6) the far cells' measured sills (`FARG`). An older basin record (`DWW5`) is ignored |
 | `tree_tombstones` | **[planned, Phase 30]** Per chunk: the sparse set of chopped procedural tree ids `(chunk, procedural index)` and the pruned node sets of partly cut ones (§6.3 tree growth) |
 | `growers` | **[planned, Phase 30]** Player-planted trees, keyed by the chunk holding the root: structure, variant seed, root, planted world time, pruned nodes |
 
@@ -3865,7 +3865,7 @@ flies high above the disc and the whole disc is drawn by the time it arrives.
 
 ### 6.7 Water **[in progress]**
 
-> Status: Built: the runtime grid, currents, the grid off the tick thread, the far water and springs (0.79). Planned: pools (G2b), the rest of the data (G4), a dam's ground in the far water.
+> Status: Built: the runtime grid, currents, the grid off the tick thread, the far water and springs (0.79), dams in the far water (0.79.6). Planned: pools (G2b), the rest of the data (G4).
 
 **Rivers from springs and the far water** **[built, 0.79]** ([`proposals/SPRING_RIVERS.md`](./proposals/SPRING_RIVERS.md); owner,
 2026-12-12): no river or lake is carved or generated (`terrain.json` `rivers.carve`, `lakes.carve` 0); the world map's
@@ -3882,7 +3882,10 @@ the near water there; edges on the sea exchange nothing; a covered cell's spring
 world's first water step runs the **ready fill** (`FarGrid::ready_fill`: a priority flood from the sea, the springs'
 flow routed down, each pond on a way to its spill plus its critical-flow head, the rest at Manning's normal depth;
 seed 0: 4.7 s natively) unless it **starts dry** (`ServerConfig::dry_start`, the New world form's Rivers, `&rivers=dry`).
-The far water is saved after the near record (`FARW`).
+An edit measures its far cell's **sills** from the blocks (`water.rs` `far_sill`: the lowest level water crosses the cell
+at, west to east and north to south); one above the seed's ground raises the crest of the faces in its direction
+(`FarGrid::set_measured`), so a dam built and left holds the far water back. The far water is saved after the near
+record (`FARW`), then the measured sills (`FARG`).
 
 **Weather as the water's source** **[in progress, release 1]** ([`proposals/LIVING_WORLD.md`](./proposals/LIVING_WORLD.md);
 owner, 2026-12-13): no springs; rain and snow are the only water. Rules as data (`shared/weather/weather.json` →

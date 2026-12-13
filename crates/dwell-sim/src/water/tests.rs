@@ -2233,3 +2233,75 @@ dwell_world::both_faces!(
         );
     }
 );
+
+/// `far_scene` with deep stone (the sill reads each column from 16 m under the far ground): the
+/// far cell x 32..64, z 0..32's sill across x after `build` and one tick (the far ground where
+/// none is measured), and the far ground.
+fn far_ground_after(f: FaceFrame, build: impl FnOnce(&mut Scene)) -> (f32, f32) {
+    let mut s = far_scene(f);
+    s.fill([-32, -40, -32], [63, -1, 63], require("dwell:stone"));
+    s.run(1);
+    build(&mut s);
+    s.run(1);
+    let fi = usize::from(f.is_b());
+    let far = &s.water.far.as_ref().unwrap().faces[fi];
+    let floor = m_of_row(BASE) as f32;
+    let g = far
+        .measured()
+        .get(&(1, 0))
+        .map_or(floor, |m| m[0].max(floor));
+    (g, floor)
+}
+
+/// A wall of stone at x 40, z `zs`, rows 0..6 (3 m), set as an edit.
+fn wall(s: &mut Scene, zs: std::ops::Range<i32>) {
+    let cells: Vec<(i32, i32, i32)> = zs.flat_map(|z| (0..6).map(move |r| (40, r, z))).collect();
+    s.edit(&cells, require("dwell:stone"));
+}
+
+dwell_world::both_faces!(
+    fn a_dam_across_a_far_cell_raises_its_ground_to_the_crest(f: FaceFrame) {
+        // 0.79 problem 6: a dam built and left didn't hold back the far water.
+        let (g, floor) = far_ground_after(f, |s| wall(s, 0..32));
+        assert!(
+            (g - (floor + 3.0)).abs() < 0.01,
+            "the far cell's sill across x is {g} m, the dam's crest {} m",
+            floor + 3.0
+        );
+    }
+);
+
+dwell_world::both_faces!(
+    fn a_wall_with_a_gap_or_a_bridge_leaves_the_far_ground(f: FaceFrame) {
+        let (g, floor) = far_ground_after(f, |s| wall(s, 0..28));
+        assert!(
+            (g - floor).abs() < 0.01,
+            "a gap: the ground {g} m, not {floor} m"
+        );
+        // A deck at rows 4..6 spanning the cell west to east, open under it.
+        let (g, floor) = far_ground_after(f, |s| {
+            let cells: Vec<(i32, i32, i32)> = (32..64)
+                .flat_map(|x| (4..6).flat_map(move |r| (0..32).map(move |z| (x, r, z))))
+                .collect();
+            s.edit(&cells, require("dwell:stone"));
+        });
+        assert!(
+            (g - floor).abs() < 0.01,
+            "a bridge: the ground {g} m, not {floor} m"
+        );
+    }
+);
+
+dwell_world::both_faces!(
+    fn a_dam_taken_down_gives_the_far_cell_its_ground_back(f: FaceFrame) {
+        let (g, floor) = far_ground_after(f, |s| {
+            wall(s, 0..32);
+            s.run(1);
+            let cells: Vec<(i32, i32, i32)> = (0..32)
+                .flat_map(|z| (0..6).map(move |r| (40, r, z)))
+                .collect();
+            s.edit(&cells, M.air);
+        });
+        assert!((g - floor).abs() < 0.01, "the ground {g} m, not {floor} m");
+    }
+);

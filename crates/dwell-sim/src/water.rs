@@ -210,6 +210,87 @@ fn floor_at(world: &Cells, f: FaceFrame, x: i32, z: i32, at: f64) -> Option<f32>
     }
 }
 
+/// How far under a far cell's seed ground `far_sill` starts each column (m): the top of the solid
+/// run met there is the column's height (a dam's crest; a bridge's open span counts as the bed
+/// under it, a cave as its floor).
+const SILL_BELOW_M: f64 = 16.0;
+
+/// The sills of far cell (cx, cz) on face `f` from the loaded blocks (m, face-local): the lowest
+/// height water must rise to to cross the cell west to east, and north to south (a dam across a
+/// river raises the first to its crest; a house beside the river, a wall with a gap or a bridge
+/// leave both). `g0` is the cell's seed ground. Columns not loaded let water through. None if no
+/// column is loaded.
+fn far_sill(world: &Cells, f: FaceFrame, cx: i32, cz: i32, g0: f32) -> Option<[f32; 2]> {
+    const N: usize = CHUNK_SIZE as usize;
+    let (xs, zs) = Water::far_span(cx, cz);
+    let mut h = vec![f32::NEG_INFINITY; N * N];
+    let mut any = false;
+    for (j, z) in zs.enumerate() {
+        for (i, x) in xs.clone().enumerate() {
+            if let Some(t) = floor_at(world, f, x, z, f64::from(g0) - SILL_BELOW_M) {
+                h[j * N + i] = t;
+                any = true;
+            }
+        }
+    }
+    if !any {
+        return None;
+    }
+    // Whether water at `t` crosses: west to east (`we`) or north to south.
+    let crosses = |t: f32, we: bool| -> bool {
+        let mut seen = vec![false; N * N];
+        let mut stack: Vec<usize> = (0..N)
+            .map(|k| if we { k * N } else { k })
+            .filter(|&c| h[c] <= t)
+            .collect();
+        for &c in &stack {
+            seen[c] = true;
+        }
+        while let Some(c) = stack.pop() {
+            let (i, j) = (c % N, c / N);
+            if (we && i == N - 1) || (!we && j == N - 1) {
+                return true;
+            }
+            let mut go = |n: usize| {
+                if !seen[n] && h[n] <= t {
+                    seen[n] = true;
+                    stack.push(n);
+                }
+            };
+            if i > 0 {
+                go(c - 1);
+            }
+            if i + 1 < N {
+                go(c + 1);
+            }
+            if j > 0 {
+                go(c - N);
+            }
+            if j + 1 < N {
+                go(c + N);
+            }
+        }
+        false
+    };
+    let mut levels: Vec<f32> = h.clone();
+    levels.sort_by(f32::total_cmp);
+    levels.dedup();
+    // The lowest level that crosses (the highest always does).
+    let lowest = |we: bool| -> f32 {
+        let (mut lo, mut hi) = (0, levels.len() - 1);
+        while lo < hi {
+            let mid = (lo + hi) / 2;
+            if crosses(levels[mid], we) {
+                hi = mid;
+            } else {
+                lo = mid + 1;
+            }
+        }
+        levels[lo]
+    };
+    Some([lowest(true), lowest(false)])
+}
+
 /// Whether `n` awake chunks' work is shared among threads (CPU step 4): natively when there are
 /// enough of them (`PER_THREAD` a core), or always past one if `most` is set (a test); never in
 /// the browser's module.
@@ -979,6 +1060,28 @@ impl Water {
     }
 
     /// A kick to the water round a point, given at the next step ([`Wave`]).
+    /// The far cells edits touched: their ground measured again from the blocks (`far_sill`), so
+    /// a dam left behind holds back the far water (WORK_QUEUE 0.79 problem 6).
+    fn far_measure(&mut self, touched: &[[i32; 3]]) {
+        let Some(far) = self.far.as_mut() else { return };
+        let mut keys: HashSet<(bool, i32, i32)> = HashSet::default();
+        for c in touched {
+            let b = FaceFrame::at_row(c[1]).is_b();
+            keys.insert((b, c[0].div_euclid(CHUNK_SIZE), c[2].div_euclid(CHUNK_SIZE)));
+        }
+        let mut keys: Vec<(bool, i32, i32)> = keys.into_iter().collect();
+        keys.sort();
+        for (b, cx, cz) in keys {
+            let g = &mut far.faces[usize::from(b)];
+            let g0 = g.generated(i64::from(cx), i64::from(cz));
+            if g0 >= crate::farwater::WALL {
+                continue;
+            }
+            let sill = far_sill(&self.cells, far_frame(b), cx, cz, g0);
+            g.set_measured(i64::from(cx), i64::from(cz), sill);
+        }
+    }
+
     /// A far cell's near columns (face-local x, z).
     fn far_cols(cx: i32, cz: i32) -> Vec<(i32, i32)> {
         let (xs, zs) = Self::far_span(cx, cz);
@@ -1741,6 +1844,7 @@ impl Water {
     /// and woken.
     fn apply_touched(&mut self) {
         let touched = std::mem::take(&mut self.touched);
+        self.far_measure(&touched);
         let mut cols: HashSet<(FaceFrame, i32, i32)> = HashSet::default();
         for c in touched {
             cols.insert((FaceFrame::at_row(c[1]), c[0], c[2]));
