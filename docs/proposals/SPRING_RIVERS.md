@@ -147,6 +147,11 @@ ms), its memory, and the `ready` fill's time (target: within creation's minute).
 a river dammed by an edit dries downstream in the far grid; volume is conserved across loads, unloads and the
 near/far edge; a chunk loaded under a far flood fills to its level; all on both faces.
 
+**Fallback (owner, 2026-12-12):** "Let's also keep the catchup on load in mind as a possibility depending on how far
+water performs." If F1 shows the coarse grid too costly to run everywhere, far tiles nobody is near can stop and catch
+up when a player comes near (or a flow from them is needed), run fast for the time they missed; F1's measurements
+decide.
+
 **Order of work:**
 
 1. **F1:** the far grid alone, headless, on seed 0's terrain with no carving and springs at the heads: measured
