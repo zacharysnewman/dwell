@@ -349,6 +349,10 @@ fn sparse(grid: &Grid, g: &TerrainGenerator, x0: f64, cell: f64, hours: f64) {
     };
     let sea = dwell_world::SEA_LEVEL_M as f32;
     let mut far = FarGrid::new(cell as f32, sea, Box::new(ground));
+    let flow = &dwell_world::flow::FLOW;
+    far.sleep_band = flow.sleep_band_m as f32;
+    far.calm_s = flow.calm_s as f32;
+    far.wake_band = flow.wake_band_m as f32;
     // The dense grid's cell (i, j) is centred on x0 + i·cell: far cell cx = i + offset.
     let off = ((x0 - half) / cell).round() as i64;
     let t = Instant::now();
@@ -387,10 +391,11 @@ fn sparse(grid: &Grid, g: &TerrainGenerator, x0: f64, cell: f64, hours: f64) {
     let (wet_tiles, calm) = far.calm_tiles(&snap, 0.005);
     println!("calm: {calm} of {wet_tiles} wet tiles moved under 5 mm in the last water hour");
     println!(
-        "sparse: {hours} water h, {:.2} ms a water s, {} tiles ({:.0} MB), wet {} cells, into the sea {:.0} m³",
+        "sparse: {hours} water h, {:.2} ms a water s, {} tiles ({:.0} MB), {} asleep, wet {} cells, into the sea {:.0} m³",
         1e3 * wall / tt,
         far.tiles(),
         far.tiles() as f64 * 32.0 * 32.0 * 4.0 * 7.0 / 1e6,
+        far.asleep(),
         far.wet_cells(0.05),
         far.taken
     );

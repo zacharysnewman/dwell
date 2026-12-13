@@ -36,6 +36,13 @@ struct Tile {
     /// Covered by loaded world (the near water's).
     cov: Box<[bool; TA]>,
     wet: bool,
+    /// Asleep (SPRING_RIVERS.md §12, the near water's rule): its depths and inner flows frozen; what
+    /// its edges toward awake tiles and its springs bring it is kept in `debt` (m³) and spread over
+    /// it when it wakes. `win` and `calm_t`: the calm window's depths and length (s).
+    asleep: bool,
+    debt: f64,
+    win: Box<[f32; TA]>,
+    calm_t: f32,
 }
 
 /// The ground of a face's far cell (cx, cz): its surface (m, face-local), `WALL` outside.
@@ -54,6 +61,11 @@ pub struct FarGrid {
     /// m³ brought in by springs and taken by the sea so far.
     pub brought: f64,
     pub taken: f64,
+    /// Sleep: a tile whose cells all moved less than `sleep_band` m over `calm_s` s sleeps; it
+    /// wakes when its debt would move a cell `wake_band` m (`calm_s` infinite: never sleeps).
+    pub sleep_band: f32,
+    pub calm_s: f32,
+    pub wake_band: f32,
 }
 
 fn split(c: i64) -> (i64, usize) {
@@ -74,7 +86,56 @@ impl FarGrid {
             springs: Vec::new(),
             brought: 0.0,
             taken: 0.0,
+            sleep_band: 0.005,
+            calm_s: f32::INFINITY,
+            wake_band: 0.05,
         }
+    }
+
+    /// Tiles asleep.
+    pub fn asleep(&self) -> usize {
+        self.tiles.iter().filter(|t| t.asleep).count()
+    }
+
+    /// Wakes tile `t`: its debt spread over its water.
+    fn wake_tile(&mut self, t: usize) {
+        let a = self.params.cell * self.params.cell;
+        let tile = &mut self.tiles[t];
+        if !tile.asleep {
+            return;
+        }
+        tile.asleep = false;
+        tile.calm_t = 0.0;
+        let debt = std::mem::take(&mut tile.debt);
+        // Spread over the wet cells (or every cell, if none is wet), never below dry.
+        let wet: Vec<usize> = (0..TA).filter(|&l| tile.depth[l] > 0.0).collect();
+        let cells: Vec<usize> = if wet.is_empty() {
+            (0..TA).filter(|&l| tile.ground[l] < WALL).collect()
+        } else {
+            wet
+        };
+        if !cells.is_empty() && debt != 0.0 {
+            let mut left = debt;
+            let have: f64 = cells
+                .iter()
+                .map(|&l| f64::from(tile.depth[l]) * f64::from(a))
+                .sum();
+            for &l in &cells {
+                let share = if debt < 0.0 && have > 0.0 {
+                    debt * f64::from(tile.depth[l]) * f64::from(a) / have
+                } else {
+                    debt / cells.len() as f64
+                };
+                let before = f64::from(tile.depth[l]) * f64::from(a);
+                let after = (before + share).max(0.0);
+                tile.depth[l] = (after / f64::from(a)) as f32;
+                left -= after - before;
+            }
+            // What couldn't be taken (a debt past the water there) stays owed.
+            tile.debt = left;
+        }
+        tile.win.copy_from_slice(&tile.depth[..]);
+        tile.wet = tile.depth.iter().any(|&d| d > 0.0) || tile.debt != 0.0;
     }
 
     /// Tiles made so far.
@@ -105,6 +166,10 @@ impl FarGrid {
             scale: Box::new([1.0; TA]),
             cov: Box::new([false; TA]),
             wet: false,
+            asleep: false,
+            debt: 0.0,
+            win: z(),
+            calm_t: 0.0,
         });
         let t = self.tiles.len() - 1;
         self.index.insert(k, t);
@@ -123,6 +188,7 @@ impl FarGrid {
     pub fn set_depth(&mut self, cx: i64, cz: i64, d: f32) -> f64 {
         let ((tx, x), (tz, z)) = (split(cx), split(cz));
         let t = self.tile((tx, tz));
+        self.wake_tile(t);
         let l = z * T + x;
         let before = self.tiles[t].depth[l];
         self.tiles[t].depth[l] = d.max(0.0);
@@ -148,6 +214,7 @@ impl FarGrid {
     pub fn add_volume(&mut self, cx: i64, cz: i64, v: f64) -> f64 {
         let a = self.area();
         let (t, l) = self.at(cx, cz);
+        self.wake_tile(t);
         let d = f64::from(self.tiles[t].depth[l]);
         let after = (d + v / a).max(0.0);
         self.tiles[t].depth[l] = after as f32;
@@ -174,6 +241,7 @@ impl FarGrid {
     pub fn cover(&mut self, cx: i64, cz: i64) -> f64 {
         let a = self.area();
         let (t, l) = self.at(cx, cz);
+        self.wake_tile(t);
         let tile = &mut self.tiles[t];
         let v = f64::from(tile.depth[l]) * a;
         tile.depth[l] = 0.0;
@@ -185,6 +253,7 @@ impl FarGrid {
     pub fn uncover(&mut self, cx: i64, cz: i64, v: f64) {
         let a = self.area();
         let (t, l) = self.at(cx, cz);
+        self.wake_tile(t);
         let tile = &mut self.tiles[t];
         tile.cov[l] = false;
         tile.depth[l] = (v.max(0.0) / a) as f32;
@@ -250,7 +319,7 @@ impl FarGrid {
         let a = f64::from(self.params.cell * self.params.cell);
         self.tiles
             .iter()
-            .map(|t| t.depth.iter().map(|&d| f64::from(d)).sum::<f64>() * a)
+            .map(|t| t.depth.iter().map(|&d| f64::from(d)).sum::<f64>() * a + t.debt)
             .sum()
     }
 
@@ -303,7 +372,11 @@ impl FarGrid {
             let ((cx, cz), rate) = self.springs[k];
             let ((tx, x), (tz, z)) = (split(cx), split(cz));
             let t = self.tile((tx, tz));
-            self.tiles[t].depth[z * T + x] += rate * dt / area;
+            if self.tiles[t].asleep {
+                self.tiles[t].debt += f64::from(rate * dt);
+            } else {
+                self.tiles[t].depth[z * T + x] += rate * dt / area;
+            }
             self.tiles[t].wet = true;
             self.brought += f64::from(rate * dt);
         }
@@ -312,7 +385,7 @@ impl FarGrid {
         let wet: Vec<(i64, i64)> = self
             .index
             .iter()
-            .filter(|(_, t)| self.tiles[**t].wet)
+            .filter(|(_, t)| self.tiles[**t].wet && !self.tiles[**t].asleep)
             .map(|(k, _)| *k)
             .collect();
         let mut keys: Vec<(i64, i64)> = Vec::with_capacity(wet.len() * 9);
@@ -381,9 +454,20 @@ impl FarGrid {
                 }
                 face_flow(p, g + d, ng + nd, g.max(ng), q, dt)
             };
+            let awake = |n: Option<(usize, usize)>| n.is_some_and(|(nt, _)| !tiles[nt].asleep);
             for l in 0..TA {
-                bx[l] = face(east(t, nb, l), l, tile.qx[l]);
-                bz[l] = face(south(t, nb, l), l, tile.qz[l]);
+                let (e, so) = (east(t, nb, l), south(t, nb, l));
+                // An asleep tile's own faces stay frozen, except toward awake tiles.
+                bx[l] = if tile.asleep && !awake(e) {
+                    tile.qx[l]
+                } else {
+                    face(e, l, tile.qx[l])
+                };
+                bz[l] = if tile.asleep && !awake(so) {
+                    tile.qz[l]
+                } else {
+                    face(so, l, tile.qz[l])
+                };
             }
             self.tiles[t].nqx.copy_from_slice(&bx);
             self.tiles[t].nqz.copy_from_slice(&bz);
@@ -392,6 +476,10 @@ impl FarGrid {
         for (&t, nb) in active.iter().zip(&nbs) {
             let tiles = &self.tiles;
             let tile = &tiles[t];
+            if tile.asleep {
+                self.tiles[t].scale.fill(1.0);
+                continue;
+            }
             for l in 0..TA {
                 let w = west(t, nb, l).map_or(0.0, |(a, b)| tiles[a].nqx[b]);
                 let n = north(t, nb, l).map_or(0.0, |(a, b)| tiles[a].nqz[b]);
@@ -431,7 +519,14 @@ impl FarGrid {
         }
         let k = width * dt / area;
         let mut deepest = 0.01f32;
+        let (band, calm_s) = (self.sleep_band, self.calm_s);
+        // Tiles calm long enough: asleep after this step's accounts (its flow is in its depths).
+        let mut falling: Vec<usize> = Vec::new();
         for (&t, nb) in active.iter().zip(&nbs) {
+            if self.tiles[t].asleep {
+                deepest = deepest.max(self.tiles[t].depth.iter().copied().fold(0.0, f32::max));
+                continue;
+            }
             {
                 let tiles = &self.tiles;
                 let tile = &tiles[t];
@@ -444,6 +539,7 @@ impl FarGrid {
             let sea = self.sea;
             let tile = &mut self.tiles[t];
             let mut wet = false;
+            let mut moved = 0.0f32;
             for (l, &net) in bx.iter().enumerate() {
                 let mut d = (tile.depth[l] + net * k).max(0.0);
                 if tile.ground[l] <= sea && d > 0.0 {
@@ -453,8 +549,60 @@ impl FarGrid {
                 tile.depth[l] = d;
                 wet |= d > 0.0;
                 deepest = deepest.max(d);
+                moved = moved.max((d - tile.win[l]).abs());
             }
             tile.wet = wet;
+            // The calm window: past the band, it starts again; calm long enough, the tile sleeps.
+            if moved > band {
+                tile.win.copy_from_slice(&tile.depth[..]);
+                tile.calm_t = 0.0;
+            } else {
+                tile.calm_t += dt;
+                // Never a tile the sea or loaded world reaches (the sea takes water inside it; the
+                // near water exchanges with covered cells).
+                let sea = self.sea;
+                if wet
+                    && tile.calm_t >= calm_s
+                    && !tile.cov.iter().any(|&c| c)
+                    && !tile.ground.iter().any(|&g| g <= sea)
+                {
+                    falling.push(t);
+                }
+            }
+        }
+        // Each sleeping tile's account: what crosses its four edges this step (computed where the
+        // neighbour is awake, frozen where it sleeps) less what leaves; its springs went on it.
+        let sleeping: Vec<((i64, i64), usize)> = self
+            .index
+            .iter()
+            .filter(|(_, t)| self.tiles[**t].asleep)
+            .map(|(k, t)| (*k, *t))
+            .collect();
+        for ((tx, tz), t) in sleeping {
+            let tiles = &self.tiles;
+            let nb = |dx: i64, dz: i64| self.index.get(&(tx + dx, tz + dz)).map(|&o| &tiles[o]);
+            let tile = &tiles[t];
+            let mut inflow = 0.0f32;
+            for i in 0..T {
+                inflow -= tile.qx[i * T + T - 1] + tile.qz[(T - 1) * T + i];
+                if let Some(w) = nb(-1, 0) {
+                    inflow += w.qx[i * T + T - 1];
+                }
+                if let Some(n) = nb(0, -1) {
+                    inflow += n.qz[(T - 1) * T + i];
+                }
+            }
+            self.tiles[t].debt += f64::from(inflow * width * dt);
+        }
+        for t in falling {
+            self.tiles[t].asleep = true;
+        }
+        let wake_at = f64::from(self.wake_band * area);
+        let woke: Vec<usize> = (0..self.tiles.len())
+            .filter(|&t| self.tiles[t].asleep && self.tiles[t].debt.abs() > wake_at)
+            .collect();
+        for t in woke {
+            self.wake_tile(t);
         }
         deepest
     }
@@ -548,6 +696,10 @@ impl FarWater {
                     .unwrap_or(WALL)
             };
             let mut grid = FarGrid::new(cell, dwell_world::SEA_LEVEL_M as f32, Box::new(ground));
+            let flow = &dwell_world::flow::FLOW;
+            grid.sleep_band = flow.sleep_band_m as f32;
+            grid.calm_s = flow.calm_s as f32;
+            grid.wake_band = flow.wake_band_m as f32;
             for s in head_springs(g.map()) {
                 let at = ((s.x / c).floor() as i64, (s.z / c).floor() as i64);
                 grid.springs.push((at, s.rate as f32));
@@ -669,6 +821,57 @@ mod tests {
             dense.taken
         );
         let balance = far.stored() + far.taken - far.brought;
+        assert!(
+            balance.abs() < 1e-3 * far.brought,
+            "unbalanced by {balance} m³"
+        );
+    }
+
+    // face-a-only: as above.
+    #[test]
+    fn a_steady_river_sleeps_and_still_carries_its_flow_to_the_sea() {
+        // A valley 6 km long falling 2 m a cell into a sea at its foot.
+        let (w, h) = (200i64, 40i64);
+        let gentle = move |x: i64, z: i64| {
+            if x < 0 || z < 0 || x >= w || z >= h {
+                return WALL;
+            }
+            let off = (z - h / 2).unsigned_abs() as f32;
+            let g =
+                1.0 + 0.06 * (w - 1 - x) as f32 + if off <= 1.0 { 0.0 } else { 0.5 + 0.25 * off };
+            if x >= w - 3 { -1.0 } else { g }
+        };
+        let mut far = FarGrid::new(32.0, 0.0, Box::new(gentle));
+        far.calm_s = 60.0;
+        far.springs.push(((1, h / 2), 5.0));
+        let mut deepest = 0.01;
+        let run = |far: &mut FarGrid, deepest: &mut f32, secs: f32| {
+            let mut t = 0.0;
+            while t < secs {
+                let dt = far.step_limit(*deepest).min(5.0);
+                *deepest = far.step(dt);
+                t += dt;
+            }
+        };
+        run(&mut far, &mut deepest, 6.0 * 3600.0);
+        let (brought, taken) = (far.brought, far.taken);
+        run(&mut far, &mut deepest, 3600.0);
+        let (inn, out) = (
+            (far.brought - brought) / 3600.0,
+            (far.taken - taken) / 3600.0,
+        );
+        let balance = far.stored() + far.taken - far.brought;
+        let wet = far.tiles.iter().filter(|t| t.wet).count();
+        assert!(wet >= 6, "the river runs the valley: {wet} wet tiles");
+        assert!(
+            2 * far.asleep() >= wet,
+            "tiles asleep: {} of {wet} wet",
+            far.asleep()
+        );
+        assert!(
+            (out - inn).abs() < 0.05 * inn,
+            "into the sea {out:.3} m³/s, the spring {inn:.3}"
+        );
         assert!(
             balance.abs() < 1e-3 * far.brought,
             "unbalanced by {balance} m³"

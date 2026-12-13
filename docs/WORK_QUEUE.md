@@ -120,7 +120,8 @@ Starting with just springs as headwaters."
    75 % of the far tiles are calm after six water hours; F2b gives them the near water's sleep.
    F2 built (SPRING_RIVERS.md §12), off until F3: the sparse far grid, run in the water, coupled to the near water at the
    loaded edges, covering and uncovering with loads and unloads, saved with the world; tests conserve the water on
-   both faces. Open: far tiles sleeping, a dam's ground in the far grid.
+   both faces. Far tiles sleep (12.7 ms a water second on seed 0's ready state, from 22–27). Open: a dam's ground in
+   the far grid.
    Owner (2026-12-12): "Continue" (far tiles' sleep, then F3).
    **Owner should see (far water):** a flood released upriver reaching the river's end while the player is elsewhere,
    arriving when the water would; a dammed river drying downstream when the missing water would have reached it.

@@ -214,7 +214,14 @@ a test).
   the near water there. Edges on the sea exchange nothing (the near water's held sea meets it). Tests on both faces:
   flow in, flow out, unloading, reloading after a flood came meanwhile; each conserves the water.
 - **F2d, saving:** the far water's wet tiles follow the chunks in the water record; older records end before them.
-- **Open:** far tiles don't sleep yet (75 % could, §11); a far cell's ground is the seed's, so a dam a player built
+- **Sleep** (the near water's rule and settings): a tile whose cells all moved under `sleepBandM` over `calmS`
+  sleeps; its inner flows freeze, the faces toward awake tiles are still computed, and everything crossing its four
+  edges (and its springs) goes on its account, spread over its water when the account would move a cell
+  `wakeBandM` or an exchange touches it. Tiles the sea or loaded world reach never sleep. Test: a steady river
+  through a 6 km valley sleeps (6 of 7 wet tiles), still carries its spring's flow to the sea, and conserves its
+  water. Seed 0's ready state: **12.7 ms a water second** (from 22–27), 593 of 1,144 wet tiles asleep after three
+  water hours.
+- **Open:** a far cell's ground is the seed's, so a dam a player built
   and left doesn't hold the far water back once its chunks unload (to re-measure a cell's ground from the saved
   chunk); a column whose water spans several chunks heightwise counts only the chunks loaded when it is covered.
 
