@@ -201,3 +201,7 @@ trees are still placed before the water, the order reversed). Each piece becomes
 time, when the owner picks it: vegetation that grows, dies and decays by water; erosion of river beds and bends;
 floods that carry things away; irrigation; water wheels and the crafts they drive.
 
+**The start (owner, 2026-12-13):** "I think what I want is a "initial dead world" to start and then have it evolve from
+the systems in place. Springs are a real thing but we're not using them realistically. We should be using weather
+systems to drive snow, snow melt, and rain to be the source of the water."
+

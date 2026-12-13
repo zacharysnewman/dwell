@@ -151,6 +151,12 @@ Starting with just springs as headwaters."
    water can be used for irrigation for farmland, water wheels can be used to power other crafts like milling, his is
    the vision and we're incrementally working towards it." Recorded as the water–life vision in FUTURE.md; problem 1
    is to be solved toward it (water first, life following it), each step asked before it is designed.
+   Asked the first step for the trees in ponds (water first at generation / trees die by water / both), the owner
+   (2026-12-13): "I think what I want is a "initial dead world" to start and then have it evolve from the systems in
+   place. Springs are a real thing but we're not using them realistically. We should be using weather systems to drive
+   snow, snow melt, and rain to be the source of the water." A new direction: a world starts dead and evolves; weather
+   (rain, snow, snowmelt) is the water's source, not springs at the map's river heads. Being designed, one question at
+   a time; nothing built until "go".
    **Owner should see (far water):** a flood released upriver reaching the river's end while the player is elsewhere,
    arriving when the water would; a dammed river drying downstream when the missing water would have reached it.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at
