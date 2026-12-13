@@ -36,6 +36,9 @@ export const WEATHER_RANGES = {
   snowSpeedMs: [0.05, 20],
   flakeSizeM: [0.001, 1],
   snowDriftM: [0, 10],
+  coverDryHumidity: [0, 1],
+  coverDry: [0, 1],
+  coverRain: [0, 1],
 };
 
 /** Checks the weather data; returns it. Throws naming the entry. */
@@ -52,6 +55,7 @@ export function validateWeather(data) {
     }
   }
   if (data.rainFrom >= 1) bad('rainFrom must be under 1 (it would never rain)');
+  if (data.coverDryHumidity >= data.rainFrom) bad('coverDryHumidity must be under rainFrom');
   return data;
 }
 
