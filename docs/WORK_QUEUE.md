@@ -190,6 +190,10 @@ Starting with just springs as headwaters."
    Owner (2026-12-13): "Here's an ideal. If we can make our simulation systems pure data-based systems with visual
    representations we should more easily be able to run them separately and optimize them." Recorded in FUTURE.md's
    vision as the systems' shape; LIVING_WORLD.md's weather, snow and soil follow it.
+   Owner (2026-12-13): "Yes let's make it a rule with a note to bring it up if that rule needs more thought for a system,
+   if it's not feasible for a specific reason. Yes continue with release 1" Made a rule in CLAUDE.md ("simulations are
+   pure data, drawn by views") and AGENT_QUICKSTART.md. **Go on LIVING_WORLD.md release 1** (weather and water on a
+   bare world).
    **Separate request (2026-12-13): the 3D (volumetric) clouds rolled back, 2D clouds in every performance setting.**
    **Owner should see:** the 2D clouds on every preset (Low to Ultra), no volumetric clouds anywhere.
    Built (2026-12-13): the Clouds setting is Off or On (the 2D deck) on every preset; a stored Medium or High reads as

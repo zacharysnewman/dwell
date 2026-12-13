@@ -70,6 +70,8 @@ Local machine only (cloud sessions have no GPU, [CLOUD_SESSIONS.md](CLOUD_SESSIO
 
 - **Extendable systems:** a new feature is data + one generator + names, not constants; ask the
   owner before designing (CLAUDE.md "every new feature is an extendable system").
+- **Simulations are pure data, drawn by views:** state + rules that step on their own; what's shown reads the state,
+  never is it; can't follow it for a system? say why and ask (CLAUDE.md "simulations are pure data").
 - **Content is prototype:** don't treat or extend placeholder blocks/terrain as design (CLAUDE.md
   "Content is prototype").
 - **Both faces:** face-local code through `dwell_world::FaceFrame`, tested with `both_faces!`;

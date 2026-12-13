@@ -165,6 +165,21 @@ a prototype, record that as a deviation with the reason. Bug fixes and tuning of
 don't need this step; a fix in hardcoded code that the baseline rework will replace doesn't need to
 make it extendable first.
 
+## Requirement: simulations are pure data, drawn by views
+
+Owner, 2026-12-13: "If we can make our simulation systems pure data-based systems with visual representations we
+should more easily be able to run them separately and optimize them." Made a rule the same day, "with a note to bring
+it up if that rule needs more thought for a system, if it's not feasible for a specific reason."
+
+- **A simulation** (water, weather, soil, growth, decay, herds, lava, …) is its **state as data** and its **rules over
+  that data**: it steps on its own, without rendering or the block world inside it, so it can run headless, on its own
+  thread or worker, and be measured and optimized alone.
+- **What the player sees is a view** that reads that state (meshes, particles, tints, blocks drawn from it), never the
+  state itself; nothing a view writes is read back as the simulation's truth.
+- **Where a system can't follow this** (or needs more thought), say why and ask the owner before building it that way;
+  don't quietly break the rule. Existing systems that don't follow it yet (the near water's drawn blocks, generated trees
+  and grass) are listed in `docs/FUTURE.md` ("The systems' shape") and move to it as they are reworked.
+
 ## Requirement: record the owner's requests as they arrive
 
 Owner, 2026-11-11: "This is why we need to be documenting these as we go." Every request, answer or
