@@ -437,6 +437,13 @@ pub struct ServerConfig {
     pub grass: bool,
 }
 
+/// The water time (s) `ticks` server ticks run: real time × the world's water speed (owner,
+/// 2026-12-12: "Let's try real time"; until 0.79 it ran on the game clock, 72x real time with the
+/// 20-minute day).
+pub fn water_run_s(ticks: u32, water_speed: f32) -> f64 {
+    f64::from(ticks) / f64::from(SIM_HZ) * f64::from(water_speed)
+}
+
 /// A new world's settings: this build's clock (`shared/look/daynight.json`), `water_speed` and the
 /// default game mode (creative).
 pub fn default_settings(water_speed: f64) -> WorldSettings {
@@ -5726,8 +5733,7 @@ impl Server {
         if !self.tick.is_multiple_of(every) {
             return;
         }
-        let game = 86_400.0 / self.settings.clock.day_length_s();
-        let dt = f64::from(every) / f64::from(SIM_HZ) * game * f64::from(self.settings.water_speed);
+        let dt = water_run_s(every, self.settings.water_speed);
         let bodies: Vec<[f64; 3]> = self
             .sessions
             .values()
@@ -5832,6 +5838,12 @@ impl Server {
 
     pub fn world_settings(&self) -> WorldSettings {
         self.settings
+    }
+
+    /// Sets the world's water speed (water seconds a real second; 1 is real time, 0.79): tests
+    /// written for the game clock's water run at its speed (`86 400 / day length`, 72 by default).
+    pub fn set_water_speed(&mut self, speed: f32) {
+        self.settings.water_speed = speed;
     }
 
     /// The host changes the world's game mode (ADR 0065; a name not in `shared/modes/modes.json`
@@ -7406,6 +7418,21 @@ fn sapling_planted(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // face-a-only: a clock, nothing that depends on which way is up.
+    #[test]
+    fn water_runs_on_real_time_times_the_water_speed() {
+        // One real second of ticks at speed 1 is one water second (the game clock gave 72).
+        let second = SIM_HZ;
+        assert!((water_run_s(second, 1.0) - 1.0).abs() < 1e-9);
+        assert!((water_run_s(second, 72.0) - 72.0).abs() < 1e-9);
+        assert!(
+            (water_run_s(crate::water::FLOW.tick_every, 1.0)
+                - f64::from(crate::water::FLOW.tick_every) / f64::from(SIM_HZ))
+            .abs()
+                < 1e-12
+        );
+    }
 
     dwell_world::both_faces!(
         fn the_respawn_centre_is_the_body_centres_chunk_on_either_face(f: FaceFrame) {

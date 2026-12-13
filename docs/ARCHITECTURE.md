@@ -3936,7 +3936,7 @@ and Uses it (`SpringAdjust`): the server (`server/springs.rs`) doubles or halves
   depth. A film out of the rest still falling is never calm, so a draining bed doesn't sleep wet. Substeps by the CFL of the deepest awake
   water (0.7), at most `maxSubsteps` a water tick. Inline (on the server's thread) at most
   `stepBudget` (40,000) column-substeps over the awake columns (at least one substep): water runs on
-  game time (a water tick of 0.1 s is 7.2 s of water at the default day), and much water awake took
+  real time × the world's water speed (0.79; it ran on the game clock before, a 0.1 s tick 7.2 s of water), and much water awake took
   the server's thread longer than a tick (BUGS.md #33); past the budget the rest of the tick's water
   time is lost, its clock with it (the calm windows count only the time simulated, so slowed water
   isn't taken for calm). On its own thread (G5, below) the time not run is owed instead.

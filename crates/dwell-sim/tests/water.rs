@@ -27,6 +27,8 @@ fn breaking_a_lakes_wall_drains_its_top_row_and_clients_see_it() {
     // `water::tests`.
     let mut f = Fixture::new(flat());
     join_streaming(&mut f, 1);
+    // Written for water on the game clock (72 water s a real s before 0.79).
+    f.server.set_water_speed(72.0);
     f.server.step();
     f.take_all();
     // A walled lake four rows deep in front of the player (x −2–2, z 3–8), its near wall at z 2.
@@ -179,6 +181,8 @@ fn a_lake_cut_open_drains_on_after_its_player_leaves() {
     // drains on (its chunks kept loaded, not evicted) and settles. Red before: it waited as left.
     let mut f = Fixture::new(flat());
     join_streaming(&mut f, 1);
+    // Written for water on the game clock (72 water s a real s before 0.79).
+    f.server.set_water_speed(72.0);
     f.server.step();
     f.take_all();
     let stone = dwell_blocks::require("dwell:stone");

@@ -1111,7 +1111,7 @@ impl Water {
         self.cost.prep_ms += host::elapsed_ms(t0);
         let t0 = host::now();
         // substeps, each as long as the deepest awake water allows; at most the step budget's
-        // worth over the awake columns (water runs on game time: a tick is seconds of water, and
+        // worth over the awake columns (a tick can be seconds of water at a high water speed, and
         // much water awake must not take a thread longer than a tick)
         let mut left = dt;
         let mut n = 0;
