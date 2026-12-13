@@ -2654,6 +2654,8 @@ async function makeWorld(
         ...(type === 'terrain' ? sizeOptions(sizeScale(launch.size)) : {}),
         // New world → More options' Sky (REALISTIC_WORLD.md §8): a world that rolls an orbit.
         ...skyOptions(worldgen, launch.sky),
+        // New world → More options' Rivers (SPRING_RIVERS.md §10): start dry, springs only.
+        ...(type === 'terrain' && launch.rivers === 'dry' ? { rivers: 'dry' as const } : {}),
       },
       Date.now(),
     );
@@ -2808,6 +2810,8 @@ async function connect(app: App): Promise<void> {
       ...sizeOptions(playing.radiusScale),
       // A Realistic world's Sky (REALISTIC_WORLD.md §8): its orbit rolled when its file is created.
       ...(playing.sky ? { sky: playing.sky } : {}),
+      // The New world form's Rivers: a new world's rivers start dry (its file keeps its water after).
+      ...(playing.rivers === 'dry' ? { dryStart: true } : {}),
     };
     worldName = playing.name;
     thumbId = playing.id;

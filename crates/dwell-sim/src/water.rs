@@ -1247,6 +1247,13 @@ impl Water {
         self.far = Some(far);
     }
 
+    /// A new world's far water starts dry (springs only) rather than with its rivers ready.
+    pub fn set_dry_start(&mut self, dry: bool) {
+        if let Some(far) = self.far.as_mut() {
+            far.start_dry = dry;
+        }
+    }
+
     /// The springs and sinks, replacing any before (`Source`).
     pub fn set_sources(&mut self, sources: Vec<Source>) {
         self.sources = sources;

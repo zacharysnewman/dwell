@@ -30,6 +30,8 @@ pub enum In {
         generator_version: u32,
         world_seed: u64,
         map: bool,
+        /// A new world's far water starts dry (springs only), not with its rivers ready.
+        dry: bool,
     },
     /// The saved record (`Water::save`), before any chunk.
     Restore(Vec<u8>),
@@ -178,7 +180,11 @@ impl WaterCore {
                     generator_version,
                     world_seed,
                     map,
-                } => self.water = Water::for_world(generator_version, world_seed, map),
+                    dry,
+                } => {
+                    self.water = Water::for_world(generator_version, world_seed, map);
+                    self.water.set_dry_start(dry);
+                }
                 In::Restore(b) => {
                     let r = self.water.restore(&b, |_| 0);
                     self.restored.push(r);
@@ -663,11 +669,13 @@ pub fn encode_in(seq: u32, items: &[In]) -> Vec<u8> {
                 generator_version,
                 world_seed,
                 map,
+                dry,
             } => {
                 w.u8(0);
                 w.u32(*generator_version);
                 w.u64(*world_seed);
                 w.u8(u8::from(*map));
+                w.u8(u8::from(*dry));
             }
             In::Restore(b) => {
                 w.u8(1);
@@ -743,6 +751,7 @@ pub fn decode_in(b: &[u8]) -> Option<(u32, Vec<In>)> {
                 generator_version: r.u32()?,
                 world_seed: r.u64()?,
                 map: r.u8()? != 0,
+                dry: r.u8()? != 0,
             },
             1 => In::Restore(r.bytes()?),
             2 => {
@@ -973,6 +982,7 @@ mod tests {
                 generator_version: 8,
                 world_seed: u64::MAX - 3,
                 map: true,
+                dry: true,
             },
             In::Restore(vec![1, 2, 3]),
             In::Load {

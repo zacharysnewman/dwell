@@ -86,6 +86,7 @@ export class LocalCore {
     sky?: string,
     spawnGrid?: string,
     off?: string,
+    dryStart = false,
   ): Promise<LocalCore> {
     const exports = (await loadWasm()) as { memory?: WebAssembly.Memory };
     const core = new LocalCore(
@@ -107,6 +108,7 @@ export class LocalCore {
         sky,
         spawnGrid,
         off,
+        dryStart,
       ),
     );
     core.memory = exports.memory ?? null;

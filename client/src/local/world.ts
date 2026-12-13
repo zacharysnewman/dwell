@@ -66,6 +66,11 @@ export interface LocalWorld {
   /** A new world's Sky preset (REALISTIC_WORLD.md §8, `shared/look/orbits.json`); a saved world keeps its orbit. */
   sky?: string;
   /**
+   * A new world's rivers start dry, springs only (the New world form's Rivers, `&rivers=dry`;
+   * docs/proposals/SPRING_RIVERS.md §10); else ready. A saved world's water is its own.
+   */
+  dryStart?: boolean;
+  /**
    * A bigger world's size (docs/proposals/BIG_MAP.md M2b: the New world form's World size, the dev
    * link `?size=2x`), as its radius scale; absent: today's (1×). A new world is created at it and
    * saves it in its settings; a saved world keeps its own. Its maps are built at it too.

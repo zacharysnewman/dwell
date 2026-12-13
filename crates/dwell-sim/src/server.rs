@@ -411,6 +411,10 @@ pub struct ServerConfig {
     /// (`CELESTIAL`, its clock and moon's phase); None (the default and starter worlds), today's sky.
     /// A name not there is the `default` preset. A saved world keeps its own.
     pub sky: Option<String>,
+    /// A new world's rivers start dry: its springs only, the far water filling them in real time
+    /// (the New world form's Rivers, SPRING_RIVERS.md §10); false: ready at its start. A saved
+    /// world's water is its own.
+    pub dry_start: bool,
     /// A new world's size (`dwell_protocol::world_size`, BIG_MAP.md M0): saved with it and sent at
     /// join (`WorldSettings` tag `WORLD_SIZE`). A saved world keeps its own; one saved before sizes
     /// is the default, today's. The generators don't read it yet (BIG_MAP.md M1–M2): only the
@@ -539,6 +543,7 @@ impl Default for ServerConfig {
             water: crate::water::host::Placement::Inline,
             mode: dwell_protocol::modes::DEFAULT_MODE.into(),
             sky: None,
+            dry_start: false,
             world_size: dwell_protocol::world_size::WorldSize::DEFAULT,
             one_hit_breaks: false,
             placed_blocks_fall: true,
@@ -1494,11 +1499,13 @@ impl Server {
                     // its worker makes its own (`In::Init`)
                     crate::water::Water::new()
                 } else {
-                    crate::water::Water::for_world(
+                    let mut w = crate::water::Water::for_world(
                         config.generator_version,
                         config.world_seed,
                         config.generator_override.is_none(),
-                    )
+                    );
+                    w.set_dry_start(config.dry_start);
+                    w
                 },
             ),
             water_link: WaterLink {
@@ -1507,6 +1514,7 @@ impl Server {
                         generator_version: config.generator_version,
                         world_seed: config.world_seed,
                         map: config.generator_override.is_none(),
+                        dry: config.dry_start,
                     }]
                 } else {
                     Vec::new()

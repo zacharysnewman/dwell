@@ -32,6 +32,8 @@ export type Launch =
       size: string;
       /** A Realistic world's Sky preset by name (`&sky=extreme`, REALISTIC_WORLD.md §8), or ''. */
       sky: string;
+      /** The New world form's Rivers (`&rivers=dry`, SPRING_RIVERS.md §10), or '' (ready). */
+      rivers: string;
     }
   /** A world regenerated from its seed by the build that opens it (`?regenerate=<world id>`). */
   | { kind: 'regenerate'; id: string }
@@ -61,6 +63,8 @@ const ROUTE_PARAMS = [
   'size',
   // A Realistic world's Sky preset (`&sky=extreme`, the New world form's Sky).
   'sky',
+  // A new world's rivers start dry (`&rivers=dry`, the New world form's Rivers).
+  'rivers',
   // A message for the menu (the launcher's): why it came up instead of a game.
   'say',
   // Play advanced's overrides (ui/playAdvanced.ts): one-off, so they never ride into the next route.
@@ -92,6 +96,7 @@ export function launchOf(search: string): Launch {
       worldgen: params.get('worldgen') ?? '',
       size: params.get('size') ?? '',
       sky: params.get('sky') ?? '',
+      rivers: params.get('rivers') ?? '',
     };
   }
   const regenerate = params.get('regenerate');

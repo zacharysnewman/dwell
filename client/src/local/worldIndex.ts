@@ -61,6 +61,11 @@ export interface WorldMeta {
    */
   sky?: string;
   /**
+   * The New world form's Rivers (docs/proposals/SPRING_RIVERS.md §10): `dry`, the world's rivers
+   * start dry (springs only) when its file is created. Absent: ready.
+   */
+  rivers?: 'dry';
+  /**
    * A playground's scene (shared/theater/scenes, by name: `dam_playground`; owner, 2026-11-30):
    * built on the flat world once, at its first open, then `sceneBuilt`. Absent: none.
    */
@@ -270,6 +275,7 @@ export class WorldIndex {
       ...(world.worldgen ? { worldgen: world.worldgen } : {}),
       ...(world.radiusScale ? { radiusScale: world.radiusScale } : {}),
       ...(world.sky ? { sky: world.sky } : {}),
+      ...(world.rivers ? { rivers: world.rivers } : {}),
     };
     this.put(copy);
     return copy;
@@ -289,6 +295,8 @@ export class WorldIndex {
       radiusScale?: number;
       /** A Realistic world's Sky preset (`WorldMeta.sky`); absent: today's sky. */
       sky?: string;
+      /** The New world form's Rivers (`WorldMeta.rivers`); absent: ready. */
+      rivers?: 'dry';
       /** A playground's scene (`WorldMeta.scene`). */
       scene?: string;
     },
@@ -312,6 +320,7 @@ export class WorldIndex {
       ...(options.worldgen ? { worldgen: options.worldgen } : {}),
       ...(options.type === 'terrain' ? sizeOptions(options.radiusScale) : {}),
       ...(options.sky ? { sky: options.sky } : {}),
+      ...(options.rivers ? { rivers: options.rivers } : {}),
       ...(options.scene ? { scene: options.scene } : {}),
     };
     this.put(world);

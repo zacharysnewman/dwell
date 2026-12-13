@@ -155,7 +155,8 @@ impl LocalWorld {
     /// world's Sky preset (REALISTIC_WORLD.md §8: its orbit rolled from its seed); a saved world
     /// keeps its own orbit. `spawn_grid`: a new world's spawn on another grid (MOON_WORLD.md §8: a
     /// grids.json spawn key, `moon`, `sun-b`; `?spawn=` and the New world form's Spawn); a saved
-    /// world keeps its own unless opened by a spawn link.
+    /// world keeps its own unless opened by a spawn link. `dry_start`: a new world's rivers start
+    /// dry, springs only (the New world form's Rivers); else ready.
     // Positional, as JS passes them (wasm-bindgen constructor), like `LocalCore::create_spawning`.
     #[allow(clippy::too_many_arguments)]
     #[wasm_bindgen(constructor)]
@@ -177,6 +178,7 @@ impl LocalWorld {
         sky: Option<String>,
         spawn_grid: Option<String>,
         off: Option<String>,
+        dry_start: Option<bool>,
     ) -> Result<LocalWorld, JsError> {
         // The tick's phases timed by this worker's clock (`tickPhases`, docs/DEV_TOOLS.md).
         dwell_sim::clock::set_clock(worker_now);
@@ -216,6 +218,9 @@ impl LocalWorld {
                 c.world_size = dwell_protocol::world_size::WorldSize::playable(radius_scale);
                 // A new world's Sky (the server reads a saved world's orbit from its file).
                 c.sky = sky;
+                // A new world's rivers start dry (SPRING_RIVERS.md §10); a saved world's water is
+                // its own.
+                c.dry_start = dry_start == Some(true);
                 // `?spawn=town` (`town-b`, dev; docs/DEV_TOOLS.md): the player stands by the town
                 // site nearest the face's spawn, so it founds and its builders come.
                 if let Some(f) = spawn_grid
