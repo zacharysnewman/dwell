@@ -1105,6 +1105,8 @@ impl Water {
         let Some(mut far) = self.far.take() else {
             return;
         };
+        // A new world's rivers, ready (or its springs only), before its first water runs.
+        far.start();
         // Water a covered cell owes the near columns, poured where they now have room.
         for (key, (v, level)) in std::mem::take(&mut self.far_owed) {
             if !self.far_cover.contains_key(&key) {

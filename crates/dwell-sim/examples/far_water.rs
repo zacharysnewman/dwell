@@ -18,6 +18,10 @@ fn main() {
     let hours: f64 = args.get(2).and_then(|a| a.parse().ok()).unwrap_or(1.0);
     let out = args.get(3).cloned().unwrap_or_else(|| ".".into());
 
+    if std::env::var("FAR_WORLD").is_ok() {
+        world_start(seed);
+        return;
+    }
     let t0 = Instant::now();
     let g = TerrainGenerator::new(dwell_worldgen::bifacial::face_seed(seed, Face::A));
     let map = g.map().clone();
@@ -398,5 +402,44 @@ fn sparse(grid: &Grid, g: &TerrainGenerator, x0: f64, cell: f64, hours: f64) {
         far.asleep(),
         far.wet_cells(0.05),
         far.taken
+    );
+}
+
+/// A new world's far water as the game makes it: both faces built and the ready fill run, timed,
+/// then a water minute stepped.
+fn world_start(seed: u64) {
+    let t = Instant::now();
+    let terrain = dwell_worldgen::BifacialTerrain::new(seed);
+    println!("terrain: {:.1} s", t.elapsed().as_secs_f64());
+    let t = Instant::now();
+    let mut far = dwell_sim::farwater::FarWater::for_terrain(
+        terrain.local(Face::A),
+        terrain.local(Face::B),
+        dwell_world::flow::FLOW.far_cell_m as f32,
+    );
+    println!(
+        "far water built: {:.2} s, springs {} + {}",
+        t.elapsed().as_secs_f64(),
+        far.springs[0].len(),
+        far.springs[1].len()
+    );
+    let t = Instant::now();
+    far.start();
+    let tiles: usize = far.faces.iter().map(|g| g.tiles()).sum();
+    println!(
+        "ready fill: {:.1} s, {:.3e} m³, {} tiles ({:.0} MB)",
+        t.elapsed().as_secs_f64(),
+        far.stored(),
+        tiles,
+        tiles as f64 * 32.0 * 32.0 * 4.0 * 10.0 / 1e6
+    );
+    let t = Instant::now();
+    for _ in 0..60 {
+        far.step(1.0);
+    }
+    println!(
+        "a water minute: {:.0} ms ({:.1} ms a water s)",
+        1e3 * t.elapsed().as_secs_f64(),
+        1e3 * t.elapsed().as_secs_f64() / 60.0
     );
 }

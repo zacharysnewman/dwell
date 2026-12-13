@@ -225,3 +225,20 @@ a test).
   and left doesn't hold the far water back once its chunks unload (to re-measure a cell's ground from the saved
   chunk); a column whose water spans several chunks heightwise counts only the chunks loaded when it is covered.
 
+## 13. F3 so far (2026-12-12)
+
+- **F3a, no carving** (`terrain.json` `rivers.carve`, `lakes.carve` 0): the world map keeps its rivers and lakes (the
+  springs' heads and flows) but builds no channels or shores, so nothing carves, fills or shapes ground for water.
+  Goldens rewritten (VERSION 33); the spawn pins moved (no river to stand near); 24 tests of the carving are ignored
+  with that reason (RISKS.md).
+- **F3b, springs in the live water:** a spring whose far cell is covered is poured by the near water into the columns
+  round it, made on the ground there; elsewhere the far grid pours it.
+- **F3c, the ready fill** (`FarGrid::ready_fill`, run once by `FarWater::start` at a new world's first water step;
+  a restored world skips it): a priority flood from the sea; each spring's flow routed down; every pond on a way
+  filled to its spill plus the head critical flow needs over it, the other cells of a way at Manning's normal depth.
+  Test: a valley with a 6 m hollow carries over 40 % of its spring to the sea in the first half-hour (from dry, none
+  in an hour) and over 90 % within five hours (the reaches' side cells fill meanwhile), water conserved. Found on
+  the way: the first step after water is put in must be limited by its depth (`FarGrid::deepest`), or the deep ponds
+  slosh by metres. **Seed 0:** both faces' fill 4.7 s natively, 1.45 billion m³, 2,136 tiles (87 MB); the first water
+  minute 54.6 ms a water second (before tiles sleep). In the browser the ground is sampled on one thread.
+

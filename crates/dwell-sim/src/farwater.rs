@@ -262,6 +262,155 @@ impl FarGrid {
         }
     }
 
+    /// The ready fill (SPRING_RIVERS.md §10, "rivers ready"): over the cells `lo` ..= `hi`, the
+    /// water the springs settle to, in one pass: a priority flood from the sea gives each cell its
+    /// spill level and its way down; each spring's flow is routed down it; every pond on a way is
+    /// filled to its spill level plus the head its flow needs over the spill (a weir), and every
+    /// other cell on a way runs at the depth its flow needs on its slope (Manning). Returns the
+    /// volume put in (m³, counted as brought). Meant for a new world's dry grid.
+    #[allow(clippy::needless_range_loop)] // one index into several dense arrays
+    pub fn ready_fill(&mut self, lo: (i64, i64), hi: (i64, i64)) -> f64 {
+        use std::cmp::Reverse;
+        use std::collections::BinaryHeap;
+        if hi.0 < lo.0 || hi.1 < lo.1 {
+            return 0.0;
+        }
+        let (w, h) = ((hi.0 - lo.0 + 1) as usize, (hi.1 - lo.1 + 1) as usize);
+        let n = w * h;
+        let cell = f64::from(self.params.cell);
+        // The ground, sampled on every core (natively; the browser's module on one).
+        let mut ground = vec![WALL; n];
+        {
+            let f = &self.ground_of;
+            let fill_row = |z: usize, row: &mut [f32]| {
+                for (x, g) in row.iter_mut().enumerate() {
+                    *g = f(lo.0 + x as i64, lo.1 + z as i64);
+                }
+            };
+            #[cfg(target_arch = "wasm32")]
+            for (z, row) in ground.chunks_mut(w).enumerate() {
+                fill_row(z, row);
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                let rows =
+                    std::sync::Mutex::new(ground.chunks_mut(w).enumerate().collect::<Vec<_>>());
+                std::thread::scope(|s| {
+                    for _ in 0..std::thread::available_parallelism().map_or(4, |p| p.get()) {
+                        s.spawn(|| {
+                            loop {
+                                let job = rows.lock().expect("rows").pop();
+                                let Some((z, row)) = job else { break };
+                                fill_row(z, row);
+                            }
+                        });
+                    }
+                });
+            }
+        }
+        let sea = self.sea;
+        // Spill levels and ways down: a priority flood from the sea.
+        let mut level = vec![f32::INFINITY; n];
+        let mut down = vec![u32::MAX; n];
+        let key = |v: f32| {
+            Reverse((v.to_bits() as i32 ^ (((v.to_bits() as i32) >> 31) & 0x7fff_ffff)) as i64)
+        };
+        let mut heap = BinaryHeap::new();
+        for i in 0..n {
+            if ground[i] <= sea {
+                level[i] = ground[i];
+                heap.push((key(level[i]), i as u32));
+            }
+        }
+        while let Some((_, i)) = heap.pop() {
+            let i = i as usize;
+            let (x, z) = (i % w, i / w);
+            for (ok, j) in [
+                (x > 0, i.wrapping_sub(1)),
+                (x + 1 < w, i + 1),
+                (z > 0, i.wrapping_sub(w)),
+                (z + 1 < h, i + w),
+            ] {
+                if ok && level[j].is_infinite() && ground[j] < WALL {
+                    level[j] = ground[j].max(level[i]);
+                    down[j] = i as u32;
+                    heap.push((key(level[j]), j as u32));
+                }
+            }
+        }
+        // Each spring's flow down its way to the sea.
+        let mut flow = vec![0.0f32; n];
+        for &((cx, cz), rate) in &self.springs {
+            let (x, z) = (cx - lo.0, cz - lo.1);
+            if x < 0 || z < 0 || x >= w as i64 || z >= h as i64 {
+                continue;
+            }
+            let mut c = z as usize * w + x as usize;
+            for _ in 0..n {
+                flow[c] += rate;
+                if ground[c] <= sea || down[c] == u32::MAX {
+                    break;
+                }
+                c = down[c] as usize;
+            }
+        }
+        // Ponds on the ways: connected cells under their spill level, each filled to it plus the
+        // head its throughflow needs over its spill.
+        // The far law passes at most critical flow over a face, q = h·√(g·h): the head a pond
+        // stands over its spill to pass its throughflow over one cell's width.
+        let g = self.params.g;
+        let mut depth = vec![0.0f32; n];
+        let mut seen = vec![false; n];
+        for i in 0..n {
+            if seen[i] || flow[i] <= 0.0 || ground[i] <= sea || level[i] - ground[i] < 0.01 {
+                continue;
+            }
+            let mut pond = vec![i];
+            seen[i] = true;
+            let mut k = 0;
+            while k < pond.len() {
+                let c = pond[k];
+                k += 1;
+                let (x, z) = (c % w, c / w);
+                for (ok, j) in [
+                    (x > 0, c.wrapping_sub(1)),
+                    (x + 1 < w, c + 1),
+                    (z > 0, c.wrapping_sub(w)),
+                    (z + 1 < h, c + w),
+                ] {
+                    if ok && !seen[j] && ground[j] > sea && level[j] - ground[j] >= 0.01 {
+                        seen[j] = true;
+                        pond.push(j);
+                    }
+                }
+            }
+            let q = pond.iter().map(|&c| flow[c]).fold(0.0, f32::max);
+            let head = (q / (cell as f32 * g.sqrt())).powf(2.0 / 3.0);
+            for &c in &pond {
+                depth[c] = level[c] + head - ground[c];
+            }
+        }
+        // The rest of each way: Manning's normal depth on its slope to the next cell down.
+        let n_man = self.params.manning;
+        for i in 0..n {
+            if flow[i] <= 0.0 || depth[i] > 0.0 || ground[i] <= sea || down[i] == u32::MAX {
+                continue;
+            }
+            let slope = ((ground[i] - ground[down[i] as usize]) / cell as f32).max(1e-4);
+            let q = flow[i] / cell as f32;
+            depth[i] = (q * n_man / slope.sqrt()).powf(0.6);
+        }
+        let mut put = 0.0f64;
+        for i in 0..n {
+            if depth[i] > 0.0 {
+                let (cx, cz) = (lo.0 + (i % w) as i64, lo.1 + (i / w) as i64);
+                put += self.set_depth(cx, cz, depth[i]).max(0.0);
+            }
+        }
+        self.brought += put;
+        put
+    }
+
     /// The wet tiles' water and flows as bytes (the world's save; ground is the seed's, made
     /// again when a tile is). Covered cells hold none (the near water's own record has it).
     pub fn save(&self, out: &mut Vec<u8>) {
@@ -356,6 +505,16 @@ impl FarGrid {
             .iter()
             .map(|t| t.depth.iter().filter(|&&d| d > min).count())
             .sum()
+    }
+
+    /// The deepest water anywhere (m): the first step's limit after water was put in (a fill, a
+    /// restore, an exchange), which no step has seen yet.
+    pub fn deepest(&self) -> f32 {
+        self.tiles
+            .iter()
+            .filter(|t| t.wet)
+            .flat_map(|t| t.depth.iter().copied())
+            .fold(0.01, f32::max)
     }
 
     /// The longest stable step (s) with `deepest` m the deepest water.
@@ -693,6 +852,13 @@ pub struct FarWater {
     pub faces: [FarGrid; 2],
     /// Each face's springs (also in its grid's `springs`, by cell).
     pub springs: [Vec<Spring>; 2],
+    /// The cells the world's disc spans (lo, hi): the ready fill's extent.
+    pub bounds: ((i64, i64), (i64, i64)),
+    /// A new world starts dry (springs only) rather than with its rivers ready (the New world
+    /// option, SPRING_RIVERS.md §10).
+    pub start_dry: bool,
+    /// The world's start is done (the ready fill run, or a saved world's water restored).
+    pub started: bool,
     deepest: [f32; 2],
 }
 
@@ -720,6 +886,8 @@ impl FarWater {
             grid
         };
         let mut far = Self::new([face(a), face(b)]);
+        let r = (a.map().size.world_radius_m() as f64 / f64::from(cell)).ceil() as i64;
+        far.bounds = ((-r, -r), (r, r));
         for (fb, g) in [(false, a), (true, b)] {
             for s in head_springs(g.map()) {
                 let ground = g
@@ -736,7 +904,25 @@ impl FarWater {
         Self {
             faces,
             springs: [Vec::new(), Vec::new()],
+            bounds: ((0, 0), (-1, -1)),
+            start_dry: false,
+            started: false,
             deepest: [0.01; 2],
+        }
+    }
+
+    /// A new world's start: unless it starts dry, each face's ready fill over the disc. Runs once.
+    pub fn start(&mut self) {
+        if self.started {
+            return;
+        }
+        self.started = true;
+        if self.start_dry {
+            return;
+        }
+        let (lo, hi) = self.bounds;
+        for g in &mut self.faces {
+            g.ready_fill(lo, hi);
         }
     }
 
@@ -776,6 +962,7 @@ impl FarWater {
         for g in &mut self.faces {
             g.restore(b, at)?;
         }
+        self.started = true;
         Some(())
     }
 
@@ -787,6 +974,8 @@ impl FarWater {
     /// Runs `dt` water seconds on both faces, each in steps as long as its deepest water allows.
     pub fn step(&mut self, dt: f64) {
         for (g, deepest) in self.faces.iter_mut().zip(self.deepest.iter_mut()) {
+            // Water put in since the last step (an exchange, a fill) may be deeper than any step saw.
+            *deepest = deepest.max(g.deepest());
             let mut left = dt;
             while left > 1e-6 {
                 let h = f64::from(g.step_limit(*deepest)).min(left);
@@ -908,6 +1097,78 @@ mod tests {
         );
         assert!(
             balance.abs() < 1e-3 * far.brought,
+            "unbalanced by {balance} m³"
+        );
+    }
+
+    /// A valley falling toward +x into a sea, with a hollow across it (cells 30..40, 6 m deep):
+    /// a spring's river must fill the hollow before it reaches the sea.
+    fn hollow_valley(w: i64, h: i64) -> impl Fn(i64, i64) -> f32 {
+        move |x, z| {
+            if x < 0 || z < 0 || x >= w || z >= h {
+                return WALL;
+            }
+            let off = (z - h / 2).unsigned_abs() as f32;
+            let dip = if (30..40).contains(&x) { 6.0 } else { 0.0 };
+            let g = 1.0 + 0.1 * (w - 1 - x) as f32 - dip
+                + if off <= 1.0 { 0.0 } else { 0.5 + 0.25 * off };
+            if x >= w - 3 { -1.0 } else { g }
+        }
+    }
+
+    fn run_for(far: &mut FarGrid, secs: f32) {
+        let mut deepest = far.deepest();
+        let mut t = 0.0;
+        while t < secs {
+            let dt = far.step_limit(deepest).min(5.0);
+            deepest = far.step(dt);
+            t += dt;
+        }
+    }
+
+    // face-a-only: as above.
+    #[test]
+    fn the_ready_fill_puts_the_river_where_it_runs_to_the_sea() {
+        let (w, h) = (120i64, 30i64);
+        let make = || {
+            let mut far = FarGrid::new(32.0, 0.0, Box::new(hollow_valley(w, h)));
+            far.springs.push(((1, h / 2), 5.0));
+            far
+        };
+        // From dry, an hour isn't enough: the hollow must fill first.
+        let mut dry = make();
+        run_for(&mut dry, 3600.0);
+        assert!(
+            dry.taken < 0.1 * 5.0 * 3600.0,
+            "from dry, {} m³ reached the sea in an hour",
+            dry.taken
+        );
+        // Ready: the hollow full to its spill and the reaches at their depth.
+        let mut ready = make();
+        let put = ready.ready_fill((0, 0), (w - 1, h - 1));
+        let (_, d) = ready.cell(35, h / 2);
+        assert!(d > 5.0, "the hollow is full: {d} m");
+        assert!(put > 0.0);
+        // Its first half-hour carries over 40 % of the spring to the sea (from dry: none); the
+        // reaches' side cells (the fill wets each way's own cells) fill over hours, to 90 %+.
+        let taken = ready.taken;
+        run_for(&mut ready, 1800.0);
+        let first = (ready.taken - taken) / 1800.0;
+        assert!(
+            first > 2.0,
+            "ready, the first half-hour carries {first:.2} m³/s to the sea (5)"
+        );
+        run_for(&mut ready, 4.0 * 3600.0);
+        let taken = ready.taken;
+        run_for(&mut ready, 1800.0);
+        let rate = (ready.taken - taken) / 1800.0;
+        assert!(
+            rate > 4.5,
+            "five hours on, the river carries {rate:.2} m³/s to the sea (5)"
+        );
+        let balance = ready.stored() + ready.taken - ready.brought;
+        assert!(
+            balance.abs() < 1e-3 * ready.brought,
             "unbalanced by {balance} m³"
         );
     }
