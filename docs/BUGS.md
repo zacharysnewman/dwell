@@ -6,6 +6,16 @@ pins it.
 
 ## Open
 
+### 258. Z-fighting where water meets tree trunks and leaves (owner, 2026-12-13)
+
+The owner, on the 0.79 spring pond's shots: "I did notice Z fighting on tree trunks and leaves. So maybe that has
+coste?" Trees standing in a pond flicker where the water meets them. Suspect: the water mesh puts faces against trunk
+and leaf blocks (leaves are cutout, not opaque), coplanar with the blocks' own faces, so the two fight for the same
+depth; every such face is also shaded as water (overdraw at the pond: 28 ms GPU against 11.5 looking away). Repro: the
+0.79.1 release at `?seed=0&fresh=1&at=12046,800,9846` (the spring pond; no current world makes trees stand in water:
+no springs since 0.79.2, a new Living world has no trees). Fix where the water's faces against solids are made, with a
+test; measure the pond before and after.
+
 ### 257. The moon from the ground: flat slabs and boxes hang in the air (smoke test, 2026-12-08)
 
 **Moot (2026-12-12):** the moon world was removed in 0.78.0 (the rollback, WORK_QUEUE); its own air test went with it.

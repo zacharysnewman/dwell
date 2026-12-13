@@ -164,6 +164,9 @@ Starting with just springs as headwaters."
    drawn flat 5.3, all water terms off 8.6, shadows off 10.7. Sides no longer reflect, and the sky and clouds are found
    only where the land's reflection leaves them showing: a flood with steps 19.1 → 17.1 ms (HUD), the plain lake
    unchanged. Next for the same look: the reflections (land, sky, clouds) at half resolution.
+   Owner (2026-12-13), on the pond shots: "I did notice Z fighting on tree trunks and leaves. So maybe that has
+   coste?" (BUGS.md: water faces drawn on the faces of trunks and leaves standing in it.)
+   **Owner should see:** trees standing in water with no flicker where the water meets them.
    Asked why real rivers don't have trees standing in them (answered: the water comes first and trees grow round it;
    only a sudden flood makes a drowned forest, of dead trees), the owner (2026-12-13): "That seems important that we're
    reversing the real order. And our goal is definitely that living system: Rivers and rain make grass, plants, and
