@@ -2188,3 +2188,48 @@ dwell_world::both_faces!(
         );
     }
 );
+
+dwell_world::both_faces!(
+    fn rain_on_loaded_ground_runs_off_into_the_near_water(f: FaceFrame) {
+        let mut s = far_scene(f);
+        let fi = usize::from(f.is_b());
+        {
+            let far = s.water.far.as_mut().unwrap();
+            let g = &mut far.faces[fi];
+            g.weather = Some(crate::farwater::Weather::new(
+                Box::new(|_, _, _| 0.036 / 3600.0),
+                Box::new(|x, z| {
+                    ((-4..8).contains(&x) && (-4..8).contains(&z)).then_some((0.0, 15.0))
+                }),
+            ));
+            g.find_land((-4, -4), (7, 7));
+            far.started = true;
+        }
+        s.run(1);
+        s.run(120);
+        let w = s.water.far.as_ref().unwrap().faces[fi]
+            .weather
+            .as_ref()
+            .unwrap();
+        assert!(
+            w.fallen > 0.0 && w.run_off > 0.0,
+            "it rained ({} m³) and ran off ({} m³)",
+            w.fallen,
+            w.run_off
+        );
+        let near = s.water.free_volume() + s.water.held().1;
+        assert!(
+            near > 0.0,
+            "the loaded ground's run-off is near water: {near} m³"
+        );
+        // What fell is in the soil, dried, or water (near or far, owed included).
+        let owed: f64 = s.water.far_owed.values().map(|o| o.0).sum();
+        let held = w.held(1024.0);
+        let total = far_total(&s) + owed + held + w.evaporated;
+        assert!(
+            (total - w.fallen).abs() < 1e-3 * w.fallen,
+            "{} m³ fell, {total} accounted",
+            w.fallen
+        );
+    }
+);

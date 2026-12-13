@@ -1065,6 +1065,43 @@ pub fn head_springs(map: &WorldMap) -> Vec<HeadSpring> {
         .collect()
 }
 
+/// A face's weather over its terrain (LIVING_WORLD.md): rain from the clouds' weather field (keyed
+/// by the world seed and face, over the map's heights, as clients bake it) by the weather's rules;
+/// each land cell's soil capacity by its ground's height and slope on the map, its temperature the
+/// climate's (`celsius_at`, as the snow line reads it).
+pub fn weather_for(world_seed: u64, face_b: bool, g: &TerrainGenerator, cell: f32) -> Weather {
+    let rules = dwell_look::weather::WEATHER;
+    let clouds = &dwell_look::clouds::CLOUDS;
+    let seed = dwell_look::weather_field::face_seed(world_seed, face_b);
+    let depth = (
+        clouds.weather_field.depth_min,
+        clouds.weather_field.depth_max,
+    );
+    let t = g.clone();
+    let precip = move |x: f64, z: f64, storm: f64| {
+        let ground = |x: f64, z: f64| t.map_height(x, z);
+        let c = dwell_look::weather_field::cell_at(clouds, seed, x, z, storm, &ground);
+        // Rain or snow is the cell's to decide (by its own temperature): here the amount.
+        dwell_look::weather::precipitation(&rules, &c, depth, 10.0).rate
+    };
+    let t = g.clone();
+    let c = f64::from(cell);
+    let land_of = move |cx: i64, cz: i64| {
+        let (x, z) = ((cx as f64 + 0.5) * c, (cz as f64 + 0.5) * c);
+        let h = t.map_height(x, z)?;
+        if h <= 0.0 {
+            return None; // the sea
+        }
+        let dx = t.map_height(x + c, z).unwrap_or(h) - t.map_height(x - c, z).unwrap_or(h);
+        let dz = t.map_height(x, z + c).unwrap_or(h) - t.map_height(x, z - c).unwrap_or(h);
+        let slope = dx.hypot(dz) / (2.0 * c);
+        let cap = dwell_look::weather::soil_capacity(&rules, h, slope) as f32;
+        let celsius = t.celsius_at(x as i64, z as i64, h) as f32;
+        Some((cap, celsius))
+    };
+    Weather::new(Box::new(precip), Box::new(land_of))
+}
+
 /// A world's far water: one [`FarGrid`] a face, over the face's natural ground (no carving), with
 /// springs at its map's river heads.
 pub struct FarWater {
@@ -1082,8 +1119,14 @@ pub struct FarWater {
 }
 
 impl FarWater {
-    /// The far water of both faces of a world's terrain, on `cell` m cells.
-    pub fn for_terrain(a: &TerrainGenerator, b: &TerrainGenerator, cell: f32) -> Self {
+    /// The far water of both faces of a world's terrain (world seed `world_seed`), on `cell` m
+    /// cells, each face with its weather (rain and snow from the storms, LIVING_WORLD.md).
+    pub fn for_terrain(
+        world_seed: u64,
+        a: &TerrainGenerator,
+        b: &TerrainGenerator,
+        cell: f32,
+    ) -> Self {
         let face = |g: &TerrainGenerator| {
             let terrain = g.clone();
             let world = g.world();
@@ -1105,6 +1148,9 @@ impl FarWater {
             grid
         };
         let mut far = Self::new([face(a), face(b)]);
+        for (fb, g) in [(false, a), (true, b)] {
+            far.faces[usize::from(fb)].weather = Some(weather_for(world_seed, fb, g, cell));
+        }
         let r = (a.map().size.world_radius_m() as f64 / f64::from(cell)).ceil() as i64;
         far.bounds = ((-r, -r), (r, r));
         for (fb, g) in [(false, a), (true, b)] {
@@ -1136,6 +1182,10 @@ impl FarWater {
             return;
         }
         self.started = true;
+        let (lo, hi) = self.bounds;
+        for g in &mut self.faces {
+            g.find_land(lo, hi);
+        }
         if self.start_dry {
             return;
         }
@@ -1192,6 +1242,11 @@ impl FarWater {
 
     /// Runs `dt` water seconds on both faces, each in steps as long as its deepest water allows.
     pub fn step(&mut self, dt: f64) {
+        // The storms run on the game clock (the build's default day; a world's own day later).
+        let storm_per_s = 86_400.0 / dwell_look::daynight::DAY_NIGHT.day_length_s().max(1.0);
+        for g in &mut self.faces {
+            g.weather_tick(dt, storm_per_s);
+        }
         for (g, deepest) in self.faces.iter_mut().zip(self.deepest.iter_mut()) {
             // Water put in since the last step (an exchange, a fill) may be deeper than any step saw.
             *deepest = deepest.max(g.deepest());

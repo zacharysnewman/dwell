@@ -441,6 +441,7 @@ fn world_start(seed: u64) {
     println!("terrain: {:.1} s", t.elapsed().as_secs_f64());
     let t = Instant::now();
     let mut far = dwell_sim::farwater::FarWater::for_terrain(
+        seed,
         terrain.local(Face::A),
         terrain.local(Face::B),
         dwell_world::flow::FLOW.far_cell_m as f32,
