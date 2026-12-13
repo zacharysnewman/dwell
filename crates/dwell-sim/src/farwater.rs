@@ -18,6 +18,8 @@ use crate::watergrid::{Params, face_flow};
 /// Cells a tile side.
 pub const T: usize = 32;
 const TA: usize = T * T;
+/// The far water's part of the water record.
+pub const FAR_MAGIC: &[u8; 4] = b"FARW";
 /// Ground at or above this is a wall (outside the world's disc).
 pub const WALL: f32 = 1.0e4;
 
@@ -189,6 +191,58 @@ impl FarGrid {
         if v > 0.0 {
             tile.wet = true;
         }
+    }
+
+    /// The wet tiles' water and flows as bytes (the world's save; ground is the seed's, made
+    /// again when a tile is). Covered cells hold none (the near water's own record has it).
+    pub fn save(&self, out: &mut Vec<u8>) {
+        let wet: Vec<(&(i64, i64), &usize)> = self
+            .index
+            .iter()
+            .filter(|(_, t)| self.tiles[**t].wet)
+            .collect();
+        out.extend_from_slice(&(wet.len() as u32).to_le_bytes());
+        for (&(tx, tz), &t) in wet {
+            out.extend_from_slice(&tx.to_le_bytes());
+            out.extend_from_slice(&tz.to_le_bytes());
+            let tile = &self.tiles[t];
+            for a in [&tile.depth, &tile.qx, &tile.qz] {
+                for v in a.iter() {
+                    out.extend_from_slice(&v.to_le_bytes());
+                }
+            }
+        }
+    }
+
+    /// Restores [`FarGrid::save`]'s bytes from `b[*at..]`, moving `at` past them; None if short.
+    pub fn restore(&mut self, b: &[u8], at: &mut usize) -> Option<()> {
+        let mut take = |n: usize| -> Option<&[u8]> {
+            let s = b.get(*at..*at + n)?;
+            *at += n;
+            Some(s)
+        };
+        let n = u32::from_le_bytes(take(4)?.try_into().ok()?) as usize;
+        let mut tiles = Vec::with_capacity(n);
+        for _ in 0..n {
+            let tx = i64::from_le_bytes(take(8)?.try_into().ok()?);
+            let tz = i64::from_le_bytes(take(8)?.try_into().ok()?);
+            let mut arrays = [[0.0f32; TA]; 3];
+            for a in &mut arrays {
+                for v in a.iter_mut() {
+                    *v = f32::from_le_bytes(take(4)?.try_into().ok()?);
+                }
+            }
+            tiles.push(((tx, tz), arrays));
+        }
+        for (k, [d, qx, qz]) in tiles {
+            let t = self.tile(k);
+            let tile = &mut self.tiles[t];
+            tile.depth.copy_from_slice(&d);
+            tile.qx.copy_from_slice(&qx);
+            tile.qz.copy_from_slice(&qz);
+            tile.wet = d.iter().any(|&v| v > 0.0);
+        }
+        Some(())
     }
 
     /// The water stored (m³).
@@ -517,6 +571,26 @@ impl FarWater {
     /// The water both faces hold (m³).
     pub fn stored(&self) -> f64 {
         self.faces.iter().map(FarGrid::stored).sum()
+    }
+
+    /// Both faces' water as bytes, after `FAR_MAGIC` (the water record's trailer).
+    pub fn save(&self, out: &mut Vec<u8>) {
+        out.extend_from_slice(FAR_MAGIC);
+        for g in &self.faces {
+            g.save(out);
+        }
+    }
+
+    /// Restores [`FarWater::save`]'s bytes from `b[*at..]` if they start there; None otherwise.
+    pub fn restore(&mut self, b: &[u8], at: &mut usize) -> Option<()> {
+        if b.get(*at..*at + 4)? != FAR_MAGIC {
+            return None;
+        }
+        *at += 4;
+        for g in &mut self.faces {
+            g.restore(b, at)?;
+        }
+        Some(())
     }
 
     /// The face's grid.

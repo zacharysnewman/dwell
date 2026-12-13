@@ -2954,6 +2954,10 @@ impl Water {
             }
             out.extend_from_slice(&k.owed.to_le_bytes());
         }
+        // The far water after the chunks (older records end there; older builds stop reading).
+        if let Some(far) = &self.far {
+            far.save(&mut out);
+        }
         out
     }
 
@@ -3016,6 +3020,10 @@ impl Water {
             k.awake = true;
             k.calm_t = -1.0;
             k.rel_rate = owed / self.cfg.release_s;
+        }
+        if let Some(far) = self.far.as_mut() {
+            let mut at = r.at;
+            let _ = far.restore(r.b, &mut at);
         }
         Some(n)
     }

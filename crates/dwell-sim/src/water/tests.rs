@@ -2138,3 +2138,26 @@ dwell_world::both_faces!(
         );
     }
 );
+
+dwell_world::both_faces!(
+    fn the_far_water_is_saved_with_the_world(f: FaceFrame) {
+        let mut s = far_scene(f);
+        s.run(1);
+        let fi = usize::from(f.is_b());
+        s.water.far.as_mut().unwrap().faces[fi].set_depth(5, 3, 0.7);
+        s.run(20);
+        let bytes = s.water.save(|_| 0);
+        let before = s.water.far.as_ref().unwrap().stored();
+        assert!(before > 100.0, "far water to save: {before} m³");
+        let mut back = far_scene(f);
+        back.water.restore(&bytes, |_| 0).expect("the record");
+        let after = back.water.far.as_ref().unwrap().stored();
+        assert!(
+            (after - before).abs() < 1e-6 * before,
+            "{before} m³ saved, {after} restored"
+        );
+        // Without far water the same record still restores its chunks (an older build reads it).
+        let mut plain = Scene::new(f);
+        assert!(plain.water.restore(&bytes, |_| 0).is_some());
+    }
+);
