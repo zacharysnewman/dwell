@@ -105,3 +105,6 @@ springs' panel in creative.
   skipped the river to way down river, it should dry up eventually whenever the water or lack of water reached it.
   This is a key part of our simulation and may require more thought and design." Being designed, one question at a
   time.
+  - Q1, the model → **"A coarse grid, whole world"**: the same water law on big columns (16–32 m) over both faces,
+    built from the terrain's heights, always running and asleep where still; near players the fine grid takes over
+    and hands its flows back at its edge.

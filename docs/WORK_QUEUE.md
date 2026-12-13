@@ -91,6 +91,9 @@ Starting with just springs as headwaters."
    Told G0's finding (no valleys: the coarse map leaves 15–47 m ridges across a river's course, so a river ponds behind
    each): "I think no valleys, natural filled ponds allowed, soon erosion will carve rivers more naturally." No valleys;
    rivers fill ponds behind the ridges and overflow; erosion comes later.
+   Far water, Q1, the model (a coarse grid over the whole world / a river network / catch-up on load) → "A coarse grid,
+   whole world": the same law on big columns (16–32 m) built from the terrain's heights, running always and sleeping
+   where still; near players the fine grid takes over and hands its flows back at the edge.
    **Owner should see (far water):** a flood released upriver reaching the river's end while the player is elsewhere,
    arriving when the water would; a dammed river drying downstream when the missing water would have reached it.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at
