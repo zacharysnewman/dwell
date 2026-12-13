@@ -100,6 +100,7 @@ Starting with just springs as headwaters."
    steps F1–F3, for the owner's go.
    Owner (2026-12-12): "Let's also keep the catchup on load in mind as a possibility depending on how far water
    performs." Catch-up on load stays the fallback if F1's measurements show the coarse grid too costly.
+   Owner (2026-12-12): "Go" on F1 (the far grid alone, headless, seed 0, measured).
    **Owner should see (far water):** a flood released upriver reaching the river's end while the player is elsewhere,
    arriving when the water would; a dammed river drying downstream when the missing water would have reached it.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at
