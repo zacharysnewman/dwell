@@ -194,6 +194,8 @@ Starting with just springs as headwaters."
    if it's not feasible for a specific reason. Yes continue with release 1" Made a rule in CLAUDE.md ("simulations are
    pure data, drawn by views") and AGENT_QUICKSTART.md. **Go on LIVING_WORLD.md release 1** (weather and water on a
    bare world).
+   Owner (2026-12-13): "Continue, that soil capacity design may need revisiting later." (Release 1 takes soil capacity
+   from the ground's slope and height over the sea, not each block; to revisit.)
    **Separate request (2026-12-13): the 3D (volumetric) clouds rolled back, 2D clouds in every performance setting.**
    **Owner should see:** the 2D clouds on every preset (Low to Ultra), no volumetric clouds anywhere.
    Built (2026-12-13): the Clouds setting is Off or On (the 2D deck) on every preset; a stored Medium or High reads as
