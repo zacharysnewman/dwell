@@ -140,11 +140,19 @@ Starting with just springs as headwaters."
    3. 38 fps at the pond on High (GPU 22 ms), under the M1 Air's 60.
    4. A pond stops at the loaded world's edge (far water not drawn; decided for now).
    5. The map's old river mouths get no river (the water finds its own way); this spring's real course not yet shown.
-      6. A dam doesn't block the far water: a far cell's ground is the seed's, so a dam built and left (its chunks
+   6. A dam doesn't block the far water: a far cell's ground is the seed's, so a dam built and left (its chunks
       unloaded) doesn't hold back the far water (SPRING_RIVERS.md §12 "Open"). Built (0.79.6): an edit measures its
       far cell's sills from the blocks, west to east and north to south; a dam's raises the crest in its direction
       (tests: a dam across, a gap, a bridge, taken down, saved). Digging doesn't lower the far ground yet.
    **Owner should see:** each fixed and shown in a screenshot, or (4) left as decided.
+   Owner (2026-12-13): "Yes go ahead with ponds" (problems 2 and 3: the white patches and 38 fps at the pond).
+   Found (bench on the 0.79.1 release, the last with the spring pond, M1 Air, High): (2) the white patches are
+   **waterfalls**, drawn correctly: the spring poured in above the pond's surface, and water lying on the crowns of the
+   trees standing in it ran off them (leaves hold water like any solid, the same cause as problem 1); the Waterfalls
+   setting off removes every one. Since 0.79.2 there are no springs and a new Living world has no trees. (3) the pond
+   view's GPU frame is 28.4 ms unthrottled; looking away at the forest 11.5; water Low 16.5. Each water term switched
+   off alone: screen-space reflections −3.6 ms, glint −1.8, cloud reflection −1.5, caustics −1.4, under −1.2, the rest
+   under 1 each; all terms off 19.5 (the water's own pass and the scene copy ~8 ms more). Leaf cards and grass: none.
    Asked why real rivers don't have trees standing in them (answered: the water comes first and trees grow round it;
    only a sudden flood makes a drowned forest, of dead trees), the owner (2026-12-13): "That seems important that we're
    reversing the real order. And our goal is definitely that living system: Rivers and rain make grass, plants, and
