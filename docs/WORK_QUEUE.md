@@ -66,6 +66,11 @@ Starting with just springs as headwaters."
    Told filling the basins from springs could take months or years of play: "Let's fill up the seas then for now". The
    seas are generated full (up to sea level, held in by the bedrock rim); lakes are still not generated; rivers still
    grow live from springs.
+   Owner (2026-12-12), on writing it up from G1: "Yes, that sounds good. Is our water simulation built that you could
+   actually run it at high speed before loading the map so no rendering cost just simulation?" Answered: the water runs
+   on the server with no rendering, but only in generated chunks and too slowly for the whole world (one face all
+   awake took ~1,500 water s to balance); G1's fill-and-spill (each spring's flow routed downhill in one pass, seconds)
+   is the fast way, then the live water settles it. In the write-up.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at
    a visible spring.
 
