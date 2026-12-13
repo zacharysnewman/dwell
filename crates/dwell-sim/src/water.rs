@@ -1269,6 +1269,31 @@ impl Water {
         self.far = Some(far);
     }
 
+    /// The weather's ground round a player (`WeatherGround`): the `n` × `n` far cells on face B
+    /// (`face_b`) or A from (`x0`, `z0`); none without far water.
+    pub fn weather_ground(
+        &self,
+        face_b: bool,
+        x0: i32,
+        z0: i32,
+        n: u8,
+    ) -> Option<dwell_protocol::WeatherGround> {
+        let far = self.far.as_ref()?;
+        let (soil, snow) = far.faces[usize::from(face_b)].ground_cells(
+            i64::from(x0),
+            i64::from(z0),
+            usize::from(n),
+        );
+        Some(dwell_protocol::WeatherGround {
+            face_b,
+            x0,
+            z0,
+            n,
+            soil,
+            snow,
+        })
+    }
+
     /// A new world's far water starts dry (springs only) rather than with its rivers ready.
     pub fn set_dry_start(&mut self, dry: bool) {
         if let Some(far) = self.far.as_mut() {

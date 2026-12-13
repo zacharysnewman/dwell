@@ -121,11 +121,40 @@ struct Frame {
     // vec4s each: the box's centre relative to the eye (w 1: there), its half-size (body frame), the
     // body's rotation (a quaternion). No water is drawn inside one.
     dry_hulls: array<vec4f, 12>,
+    // The weather's ground round the eye (LIVING_WORLD.md, `WeatherGround`; mod.rs
+    // `weather_ground_uniforms`): xy the square's corner from the eye (m, x and z), z its side in
+    // 32 m cells, w 1 when it is this face's; then its cells' bytes, row by row, four to a u32:
+    // n² soil water (mm), then n² snow (mm of water / 2).
+    weather_ground: vec4f,
+    weather_cells: array<vec4u, 37>,
     // The day/night cycle (dwell-look `DaySky`): the sun, moon and stars, the viewer's sky and each
     // face's lights.
     day: DaySky,
 };
 @group(0) @binding(0) var<uniform> frame: Frame;
+
+// A byte of the weather's ground (`frame.weather_cells`), by its index.
+fn weather_byte(k: u32) -> f32 {
+    let word = k / 4u;
+    let w = frame.weather_cells[word / 4u][word % 4u];
+    return f32((w >> ((k % 4u) * 8u)) & 0xffu);
+}
+
+// The weather's ground at a point `rel` (x, z) from the eye: x the soil's water, y the snowpack
+// (both mm of water); none outside the square or on another face.
+fn weather_ground_at(rel: vec2f) -> vec2f {
+    let g = frame.weather_ground;
+    if (g.w < 0.5) {
+        return vec2f(0.0);
+    }
+    let n = u32(g.z);
+    let c = floor((rel - g.xy) / 32.0);
+    if (c.x < 0.0 || c.y < 0.0 || c.x >= g.z || c.y >= g.z) {
+        return vec2f(0.0);
+    }
+    let k = u32(c.y) * n + u32(c.x);
+    return vec2f(weather_byte(k), weather_byte(n * n + k) * 2.0);
+}
 @group(0) @binding(1) var atlas: texture_2d<f32>;
 @group(0) @binding(2) var atlas_sampler: sampler;
 // An atlas uv moved to its level-0 texel's centre: with anisotropic filtering on, the sampler's
@@ -894,6 +923,12 @@ fn terrain_fs(i: TerrainOut, @builtin(front_facing) front: bool) -> SceneOut {
     let crack_gx = dpdx(i.crack.xy);
     let crack_gy = dpdy(i.crack.xy);
     var albedo = vcol * texel.rgb * shade * draw.tint.rgb * crack_shade(i.crack, crack_gx, crack_gy);
+    // The weather's ground (LIVING_WORLD.md): wet soil darker (fully from 3 mm of water in it), and
+    // snow lying on the faces that look up (fully white from 20 mm of water).
+    let wg = weather_ground_at(i.rel.xz);
+    let face_upness = dot(n, face_up(face_at(frame.eye.x + i.rel.y)));
+    albedo = albedo * (1.0 - 0.4 * clamp(wg.x / 3.0, 0.0, 1.0));
+    albedo = mix(albedo, vec3f(0.92, 0.94, 0.97), clamp(wg.y / 20.0, 0.0, 1.0) * smoothstep(0.5, 0.8, face_upness));
     // Lava (§17.1): world-space crust plates over the painted tile, thin glowing seams between
     // them, continuous across blocks; a top face takes the world's x z, a side its along and y.
     var crack = smoothstep(0.25, 0.75, max(texel.r, texel.g));

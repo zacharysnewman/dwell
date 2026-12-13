@@ -639,6 +639,26 @@ impl FarGrid {
         put
     }
 
+    /// The weather's ground over the `n` × `n` cells from (`x0`, `z0`), row by row: each cell's soil
+    /// water (mm, at most 255; 0 where no land tile is made) and its snow (mm of water / 2, at most
+    /// 255). For `WeatherGround`.
+    pub fn ground_cells(&self, x0: i64, z0: i64, n: usize) -> (Vec<u8>, Vec<u8>) {
+        let mut soil = vec![0u8; n * n];
+        let mut snow = vec![0u8; n * n];
+        if let Some(w) = &self.weather {
+            for j in 0..n {
+                for i in 0..n {
+                    if let Some((s, sn, _)) = w.cell(x0 + i as i64, z0 + j as i64) {
+                        let k = j * n + i;
+                        soil[k] = (s * 1000.0).round().clamp(0.0, 255.0) as u8;
+                        snow[k] = (sn * 1000.0 / 2.0).round().clamp(0.0, 255.0) as u8;
+                    }
+                }
+            }
+        }
+        (soil, snow)
+    }
+
     /// The wet tiles' water and flows as bytes (the world's save; ground is the seed's, made
     /// again when a tile is). Covered cells hold none (the near water's own record has it).
     pub fn save(&self, out: &mut Vec<u8>) {

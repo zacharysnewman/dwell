@@ -51,6 +51,8 @@ pub enum In {
     Wave(super::Wave),
     /// The players' positions.
     Players(Vec<[f64; 3]>),
+    /// Asks for the weather's ground round players (`Out::Ground`): (session, face B, x0, z0, n).
+    Ground(Vec<(u32, bool, i32, i32, u8)>),
     /// The springs and sinks (`Water::set_sources`), replacing any before.
     Sources(Vec<super::Source>),
     /// Water time to run (s).
@@ -96,6 +98,8 @@ pub enum Out {
     Report(String),
     /// The saved record restored (`Water::restore`: its chunks, or None if unreadable).
     Restored(Option<usize>),
+    /// The weather's ground round players, as asked (`In::Ground`): (session, the square).
+    Ground(Vec<(u32, dwell_protocol::WeatherGround)>),
 }
 
 /// How the water's own side runs (`WaterCore`).
@@ -141,6 +145,8 @@ pub struct WaterCore {
     seq: u32,
     record: bool,
     reports: Vec<([i32; 3], i32)>,
+    /// The weather's ground asked for, answered after the next run.
+    grounds: Vec<(u32, bool, i32, i32, u8)>,
     restored: Vec<Option<usize>>,
     players: Vec<[f64; 3]>,
 }
@@ -156,6 +162,7 @@ impl WaterCore {
             seq: 0,
             record: false,
             reports: Vec::new(),
+            grounds: Vec::new(),
             restored: Vec::new(),
             players: Vec::new(),
         }
@@ -201,6 +208,7 @@ impl WaterCore {
                 }
                 In::Record => self.record = true,
                 In::Report { at, radius } => self.reports.push((at, radius)),
+                In::Ground(asks) => self.grounds.extend(asks),
             }
         }
     }
@@ -254,6 +262,16 @@ impl WaterCore {
         }
         for (at, radius) in self.reports.drain(..) {
             out.push(Out::Report(self.water.report(at, radius)));
+        }
+        if !self.grounds.is_empty() {
+            let answers: Vec<_> = self
+                .grounds
+                .drain(..)
+                .filter_map(|(s, b, x0, z0, n)| {
+                    self.water.weather_ground(b, x0, z0, n).map(|g| (s, g))
+                })
+                .collect();
+            out.push(Out::Ground(answers));
         }
         out
     }
@@ -724,6 +742,17 @@ pub fn encode_in(seq: u32, items: &[In]) -> Vec<u8> {
                     w.f64(s.rate.unwrap_or(f64::NAN));
                 }
             }
+            In::Ground(asks) => {
+                w.u8(11);
+                w.u32(asks.len() as u32);
+                for &(s, b, x0, z0, n) in asks {
+                    w.u32(s);
+                    w.u8(u8::from(b));
+                    w.i32(x0);
+                    w.i32(z0);
+                    w.u8(n);
+                }
+            }
             In::Wave(v) => {
                 w.u8(9);
                 v.at.iter().for_each(|&x| w.f64(x));
@@ -808,6 +837,14 @@ pub fn decode_in(b: &[u8]) -> Option<(u32, Vec<In>)> {
                 }
                 In::Sources(out)
             }
+            11 => {
+                let k = r.u32()? as usize;
+                let mut asks = Vec::with_capacity(k.min(1024));
+                for _ in 0..k {
+                    asks.push((r.u32()?, r.u8()? != 0, r.i32()?, r.i32()?, r.u8()?));
+                }
+                In::Ground(asks)
+            }
             _ => return None,
         });
     }
@@ -885,6 +922,19 @@ pub fn encode_out(seq: u32, outs: &[Out]) -> Vec<u8> {
                 w.u8(3);
                 w.u64(r.map_or(u64::MAX, |n| n as u64));
             }
+            Out::Ground(list) => {
+                w.u8(4);
+                w.u32(list.len() as u32);
+                for (s, g) in list {
+                    w.u32(*s);
+                    w.u8(u8::from(g.face_b));
+                    w.i32(g.x0);
+                    w.i32(g.z0);
+                    w.u8(g.n);
+                    w.bytes(&g.soil);
+                    w.bytes(&g.snow);
+                }
+            }
         }
     }
     w.0
@@ -961,6 +1011,28 @@ pub fn decode_out(b: &[u8]) -> Option<(u32, Vec<Out>)> {
                 let v = r.u64()?;
                 Out::Restored((v != u64::MAX).then_some(v as usize))
             }
+            4 => {
+                let k = r.u32()? as usize;
+                let mut list = Vec::with_capacity(k.min(1024));
+                for _ in 0..k {
+                    let s = r.u32()?;
+                    let face_b = r.u8()? != 0;
+                    let (x0, z0, n) = (r.i32()?, r.i32()?, r.u8()?);
+                    let (soil, snow) = (r.bytes()?, r.bytes()?);
+                    list.push((
+                        s,
+                        dwell_protocol::WeatherGround {
+                            face_b,
+                            x0,
+                            z0,
+                            n,
+                            soil,
+                            snow,
+                        },
+                    ));
+                }
+                Out::Ground(list)
+            }
             _ => return None,
         });
     }
@@ -985,6 +1057,7 @@ mod tests {
                 dry: true,
             },
             In::Restore(vec![1, 2, 3]),
+            In::Ground(vec![(7, true, -3, 40, 17), (9, false, 0, 0, 1)]),
             In::Load {
                 at: ChunkCoord::new(-1, 2, 3),
                 cells: ChunkCells::Uniform(OPEN),
@@ -1068,6 +1141,17 @@ mod tests {
             Out::Report("{\"x\":1}".into()),
             Out::Restored(Some(4)),
             Out::Restored(None),
+            Out::Ground(vec![(
+                7,
+                dwell_protocol::WeatherGround {
+                    face_b: true,
+                    x0: -3,
+                    z0: 40,
+                    n: 2,
+                    soil: vec![0, 10, 200, 255],
+                    snow: vec![1, 2, 3, 4],
+                },
+            )]),
         ];
         let b = encode_out(7, &outs);
         assert_eq!(decode_out(&b), Some((7, outs)));

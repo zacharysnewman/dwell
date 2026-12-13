@@ -269,7 +269,7 @@ pub struct LodIndexEntry {
 
 /// The weather's ground round a player (`WeatherGround`, the `weather.ground` capability): a square
 /// of `n` × `n` far cells on one face from cell (`x0`, `z0`) (32 m cells, face-local), row by row,
-/// each its soil's wetness (0–255 of what it holds) and snowpack (mm of water / 2, 0–255).
+/// each its soil's water (mm, 0–255) and snowpack (mm of water / 2, 0–255).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct WeatherGround {
     pub face_b: bool,
