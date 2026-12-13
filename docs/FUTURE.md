@@ -188,6 +188,34 @@ What 3a builds: placed or changed blocks keep a distance to as-generated ground;
   connection). A big collapse also means a big water, light and far-terrain update.
 Revisit once the placed blocks' distance marks have been measured in play.
 
+## The vision: a living world (owner, 2026-12-13)
+
+A world starts dead and the systems in it bring it alive, in nature's order: water first, life following it.
+
+- **Day one:** bare land, rock and soil as generated, the seas full; inland dry and lifeless. No springs, no plants.
+- **Weather is the water's source:** storms drift over the climate map with the wind, raining where it's mild and
+  snowing where it's cold; snow piles up and melts. It runs everywhere, always, as the far water does.
+- **The ground soaks up rain:** soil holds it up to what its material can (sand little, loam more, rock none) and
+  dries over days; only what it can't hold runs off into streams and rivers. Moist ground is ground that *can*
+  grow plants: it raises a patch's ability to grow, and only moisture that lasts long enough before drying lets a
+  plant take hold.
+- **Life follows the water:** grass and plants sprout where water reaches and stays; trees come later where plants
+  have made soil. Trees in ground too dry or too wet die, fall over under water, their leaves rot quickly, their
+  trunks eventually disappear.
+- **Water shapes the land:** rivers erode their bends; big fast floods wash away trees, buildings and ground.
+- **People use the water:** diverted water irrigates farmland; water wheels drive crafts such as milling.
+- **The pace:** water at real speed; weather, snowmelt and life on the game clock (grass in in-game days, trees in
+  in-game years). Rain is generous at first so rivers appear within an hour of play.
+
+The first steps are designed in [proposals/LIVING_WORLD.md](proposals/LIVING_WORLD.md) (release 1: weather and
+water; release 2: life sprouting; release 3: trees dying by water); 0.79's far water carries the rivers.
+
+### World settings for simulation speeds (owner, 2026-12-13)
+
+"I do like the idea of having world settings for simulation speeds add that as a future item." A world's own speeds
+for its simulations (water, weather, growth, decay), set in the New world form and kept with the world, so one world
+can come alive in an evening and another over months. Not designed yet.
+
 ## Water and life: the living system (owner, 2026-12-13)
 
 "Our goal is definitely that living system: Rivers and rain make grass, plants, and trees grow. Trees in dry or too wet

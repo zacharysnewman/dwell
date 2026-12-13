@@ -53,6 +53,10 @@ or too wet, falling, rotting; erosion; floods carrying things; irrigation; water
 
 1. ~~Rain's strength and storm frequency~~ **Answered: "Fast, within an hour of play time"**: exaggerated rain (data),
    rivers within the first in-game day or two, to see the systems work quickly.
-2. Does weather run where no player is (the far water's cells over the whole world), or only near players with
-   catch-up? (Recommended: everywhere, as the far water does, its cost measured.)
+2. ~~Where weather runs~~ **Answered: "Everywhere, always"**, as the far water does; its cost measured as it is built.
+
+**Soil moisture and growing (owner, 2026-12-13):** "ground should soak up rain. But this should also theoretically make
+the ground moist for plant growing (not inherently allow plant growing, but increase its ability to do so if it's
+enough to grow plants before it dries up)." Release 2 reads it so: moisture raises a patch's chance to grow, and only
+moisture that lasts long enough (enough wet time before it dries) lets a plant take hold.
 3. ~~The existing trees and grass~~ Answered by "Bare land with the sea": new worlds start bare from release 1.

@@ -180,6 +180,13 @@ Starting with just springs as headwaters."
    release 3 trees dying by water. Written up: [proposals/LIVING_WORLD.md](proposals/LIVING_WORLD.md).
    Q8, how soon rivers appear (in-game days / weeks / within an hour of play) → "Fast, within an hour of play time":
    exaggerated rain, tunable data.
+   Q9, where the weather runs (everywhere always / near players with catch-up) → "Everywhere, always".
+   Owner (2026-12-13): "Can you document this as the vision. And yes, ground should soak up rain. But this should also
+   theoretically make the ground moist for plant growing (not inherently allow plant growing, but increase its ability
+   to do so if it's enough to grow plants before it dries up). I do like the idea of having world settings for
+   simulation speeds add that as a future item." Documented as the vision in FUTURE.md; soil moisture raises the
+   ground's ability to grow plants (only moisture that lasts long enough grows them); world settings for simulation
+   speeds added to FUTURE.md.
    **Separate request (2026-12-13): the 3D (volumetric) clouds rolled back, 2D clouds in every performance setting.**
    **Owner should see:** the 2D clouds on every preset (Low to Ultra), no volumetric clouds anywhere.
    Built (2026-12-13): the Clouds setting is Off or On (the 2D deck) on every preset; a stored Medium or High reads as
