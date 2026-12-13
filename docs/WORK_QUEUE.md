@@ -107,6 +107,7 @@ Starting with just springs as headwaters."
    Asked whether to keep the dry start given F1's months → "I want to ensure it works correctly from dry so I think we
    keep it anyway, even if we do a super fast simulation of it on first load." Dry start kept; the ready fill must be
    what the dry run settles to (checked on fixtures), whether computed in one pass or by a fast run.
+   Owner (2026-12-12): "Go" on F2 (the near/far coupling, loading and unloading, saving).
    **Owner should see (far water):** a flood released upriver reaching the river's end while the player is elsewhere,
    arriving when the water would; a dammed river drying downstream when the missing water would have reached it.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at
