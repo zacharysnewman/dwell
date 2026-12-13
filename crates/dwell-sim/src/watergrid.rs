@@ -65,6 +65,26 @@ pub struct Grid {
 /// `Grid::step_tiles`' tile size (columns a side).
 pub const TILE: usize = 32;
 
+/// The law across one face: the new discharge per metre of width (m²/s) from surface `ea` to `eb`
+/// over a bed at `bed`, from `q` last step (the far grid, `farwater.rs`, shares it).
+pub fn face_flow(p: Params, ea: f32, eb: f32, bed: f32, q: f32, dt: f32) -> f32 {
+    let h = ea.max(eb) - bed;
+    if h <= DRY {
+        return 0.0;
+    }
+    let slope = (eb - ea) / p.cell;
+    // Friction: h^(7/3) as h²·∛h (powf is the step's dearest call).
+    let friction = if q == 0.0 {
+        1.0
+    } else {
+        1.0 + p.g * dt * p.manning * p.manning * q.abs() / (h * h * fast_cbrt(h))
+    };
+    let q = (q - p.g * h * dt * slope) / friction;
+    // No faster than critical flow over the face (a weir passes no more).
+    let limit = h * (p.g * h).sqrt();
+    q.clamp(-limit, limit)
+}
+
 /// ∛x for x > 0 to about 1e-4 relative: a bit estimate and two Newton steps (libm's cbrt was
 /// most of a step's time; friction needs no more).
 fn fast_cbrt(x: f32) -> f32 {
@@ -122,24 +142,14 @@ impl Grid {
 
     /// The new discharge across the face from `a` to `b` (m²/s), from `q` last step.
     fn face(&self, a: usize, b: usize, q: f32, dt: f32) -> f32 {
-        let p = self.params;
-        let (ea, eb) = (self.surface(a), self.surface(b));
-        let bed = self.ground[a].max(self.ground[b]);
-        let h = ea.max(eb) - bed;
-        if h <= DRY {
-            return 0.0;
-        }
-        let slope = (eb - ea) / p.cell;
-        // Friction: h^(7/3) as h²·∛h (powf is the step's dearest call).
-        let friction = if q == 0.0 {
-            1.0
-        } else {
-            1.0 + p.g * dt * p.manning * p.manning * q.abs() / (h * h * fast_cbrt(h))
-        };
-        let q = (q - p.g * h * dt * slope) / friction;
-        // No faster than critical flow over the face (a weir passes no more).
-        let limit = h * (p.g * h).sqrt();
-        q.clamp(-limit, limit)
+        face_flow(
+            self.params,
+            self.surface(a),
+            self.surface(b),
+            self.ground[a].max(self.ground[b]),
+            q,
+            dt,
+        )
     }
 
     /// One step of `dt` seconds (at most `max_step()`).

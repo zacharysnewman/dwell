@@ -168,6 +168,10 @@ fn main() {
             return;
         }
         grid.depth = depth;
+        if std::env::var("FAR_SPARSE").is_ok() {
+            sparse(&grid, &g, x0, cell, hours);
+            return;
+        }
     }
     let wet = |g: &Grid| g.depth.iter().filter(|&&d| d > 0.05).count();
     let end = hours * 3600.0;
@@ -388,4 +392,58 @@ fn fill_analysis(g: &Grid, sea: &[bool], cell: f64) -> Vec<f32> {
         cells as f64 * area / 1e6
     );
     depth
+}
+
+/// The ready state on the sparse far grid (`dwell_sim::farwater`), timed.
+fn sparse(grid: &Grid, g: &TerrainGenerator, x0: f64, cell: f64, hours: f64) {
+    use dwell_sim::farwater::{FarGrid, WALL};
+    let terrain = g.clone();
+    let world = g.world();
+    let half = 0.5 * cell;
+    let ground = move |cx: i64, cz: i64| {
+        let (x, z) = (cx as f64 * cell + half, cz as f64 * cell + half);
+        if !world.inside_disc(x as i64, z as i64) {
+            return WALL;
+        }
+        terrain
+            .ground_without_water(x as i32, z as i32)
+            .unwrap_or(WALL)
+    };
+    let sea = dwell_world::SEA_LEVEL_M as f32;
+    let mut far = FarGrid::new(cell as f32, sea, Box::new(ground));
+    // The dense grid's cell (i, j) is centred on x0 + i·cell: far cell cx = i + offset.
+    let off = ((x0 - half) / cell).round() as i64;
+    let t = Instant::now();
+    for (i, &d) in grid.depth.iter().enumerate() {
+        if d > 0.0 {
+            far.set_depth((i % grid.w) as i64 + off, (i / grid.w) as i64 + off, d);
+        }
+    }
+    for &(i, rate) in &grid.springs {
+        far.springs
+            .push((((i % grid.w) as i64 + off, (i / grid.w) as i64 + off), rate));
+    }
+    println!(
+        "sparse: {} tiles made, {:.1} s; stored {:.3e} m³",
+        far.tiles(),
+        t.elapsed().as_secs_f64(),
+        far.stored()
+    );
+    let end = hours * 3600.0;
+    let (mut tt, mut wall, mut deepest) = (0.0f64, 0.0f64, 0.01f32);
+    while tt < end {
+        let dt = f64::from(far.step_limit(deepest)).min(5.0);
+        let s = Instant::now();
+        deepest = far.step(dt as f32);
+        wall += s.elapsed().as_secs_f64();
+        tt += dt;
+    }
+    println!(
+        "sparse: {hours} water h, {:.2} ms a water s, {} tiles ({:.0} MB), wet {} cells, into the sea {:.0} m³",
+        1e3 * wall / tt,
+        far.tiles(),
+        far.tiles() as f64 * 32.0 * 32.0 * 4.0 * 7.0 / 1e6,
+        far.wet_cells(0.05),
+        far.taken
+    );
 }
