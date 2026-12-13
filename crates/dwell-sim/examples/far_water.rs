@@ -162,9 +162,16 @@ fn main() {
         grid.springs.len()
     );
 
+    if std::env::var("FAR_FILL").is_ok() {
+        let depth = fill_analysis(&grid, &sea_mask(&grid), cell);
+        if std::env::var("FAR_READY").is_err() {
+            return;
+        }
+        grid.depth = depth;
+    }
     let wet = |g: &Grid| g.depth.iter().filter(|&&d| d > 0.05).count();
     let end = hours * 3600.0;
-    let report = 3600.0;
+    let report = 600.0;
     let (mut t, mut next) = (0.0f64, report);
     let (mut taken0, mut brought0) = (0.0, 0.0);
     let run = Instant::now();
@@ -223,4 +230,162 @@ fn main() {
     let path = format!("{out}/far_water_seed{seed}_{cell}m_{hours}h.ppm");
     std::fs::write(&path, ppm).expect("write the map");
     println!("map: {path}");
+}
+
+fn sea_mask(g: &Grid) -> Vec<bool> {
+    let mut m = vec![false; g.w * g.h];
+    for &i in &g.sinks {
+        m[i] = true;
+    }
+    m
+}
+
+/// How long the springs take to reach the sea over the natural ground: a priority flood from the
+/// sea gives each land cell its spill level and its way down (the cell it was reached from); the
+/// ponds are the cells below their spill level. Each spring's way to the sea crosses ponds in
+/// turn; a pond fills at the springs' rate that reach it, and a spring's water reaches the sea once
+/// every pond on its way is full (an estimate: ponds in turn, the flow's own travel time ignored).
+fn fill_analysis(g: &Grid, sea: &[bool], cell: f64) -> Vec<f32> {
+    use std::cmp::Reverse;
+    use std::collections::BinaryHeap;
+    let (w, h) = (g.w, g.h);
+    let n = w * h;
+    let area = cell * cell;
+    let t = Instant::now();
+    let mut level = vec![f32::INFINITY; n];
+    let mut down = vec![u32::MAX; n];
+    let mut heap = BinaryHeap::new();
+    let key = |v: f32| Reverse(v.to_bits() as i64 ^ if v < 0.0 { 0x7fff_ffff } else { 0 });
+    for i in 0..n {
+        if sea[i] {
+            level[i] = g.ground[i];
+            heap.push((key(level[i]), i as u32));
+        }
+    }
+    while let Some((_, i)) = heap.pop() {
+        let i = i as usize;
+        let (x, z) = (i % w, i / w);
+        let mut nb = [usize::MAX; 4];
+        if x > 0 {
+            nb[0] = i - 1;
+        }
+        if x + 1 < w {
+            nb[1] = i + 1;
+        }
+        if z > 0 {
+            nb[2] = i - w;
+        }
+        if z + 1 < h {
+            nb[3] = i + w;
+        }
+        for j in nb {
+            if j != usize::MAX && level[j].is_infinite() && g.ground[j] < 1e4 {
+                level[j] = g.ground[j].max(level[i]);
+                down[j] = i as u32;
+                heap.push((key(level[j]), j as u32));
+            }
+        }
+    }
+    // Ponds: connected cells under their spill level.
+    let mut pond = vec![u32::MAX; n];
+    let mut volume: Vec<f64> = Vec::new();
+    for i in 0..n {
+        if pond[i] != u32::MAX || sea[i] || level[i].is_infinite() || level[i] - g.ground[i] < 0.01
+        {
+            continue;
+        }
+        let id = volume.len() as u32;
+        let mut v = 0.0;
+        let mut stack = vec![i];
+        pond[i] = id;
+        while let Some(c) = stack.pop() {
+            v += f64::from(level[c] - g.ground[c]) * area;
+            let (x, z) = (c % w, c / w);
+            for (ok, j) in [
+                (x > 0, c.wrapping_sub(1)),
+                (x + 1 < w, c + 1),
+                (z > 0, c.wrapping_sub(w)),
+                (z + 1 < h, c + w),
+            ] {
+                if ok
+                    && pond[j] == u32::MAX
+                    && !sea[j]
+                    && level[j].is_finite()
+                    && level[j] - g.ground[j] >= 0.01
+                {
+                    pond[j] = id;
+                    stack.push(j);
+                }
+            }
+        }
+        volume.push(v);
+    }
+    // Each spring's ponds on its way down, and each pond's inflow.
+    let mut inflow = vec![0.0f64; volume.len()];
+    let mut paths: Vec<(f64, Vec<u32>)> = Vec::new();
+    for &(s, rate) in &g.springs {
+        let mut seen = Vec::new();
+        let mut c = s;
+        for _ in 0..n {
+            if sea[c] || down[c] == u32::MAX {
+                break;
+            }
+            let p = pond[c];
+            if p != u32::MAX && seen.last() != Some(&p) && !seen.contains(&p) {
+                seen.push(p);
+            }
+            c = down[c] as usize;
+        }
+        for &p in &seen {
+            inflow[p as usize] += f64::from(rate);
+        }
+        paths.push((f64::from(rate), seen));
+    }
+    let crossed: std::collections::BTreeSet<u32> =
+        paths.iter().flat_map(|p| p.1.iter().copied()).collect();
+    let vol: f64 = crossed.iter().map(|&p| volume[p as usize]).sum();
+    let mut days: Vec<f64> = paths
+        .iter()
+        .map(|(_, ps)| {
+            ps.iter()
+                .map(|&p| volume[p as usize] / inflow[p as usize].max(1e-6))
+                .sum::<f64>()
+                / 86400.0
+        })
+        .collect();
+    days.sort_by(f64::total_cmp);
+    let q = |f: f64| days[((days.len() - 1) as f64 * f) as usize];
+    let biggest = crossed
+        .iter()
+        .map(|&p| volume[p as usize])
+        .fold(0.0, f64::max);
+    println!(
+        "fill: flood {:.1} s; {} ponds in all ({:.2e} m³), {} on the springs' ways ({vol:.2e} m³, the largest {biggest:.2e} m³)",
+        t.elapsed().as_secs_f64(),
+        volume.len(),
+        volume.iter().sum::<f64>(),
+        crossed.len()
+    );
+    println!(
+        "time for a spring's water to reach the sea (days of play at real time): fastest {:.1}, 25% {:.1}, median {:.1}, 75% {:.1}, slowest {:.1}",
+        q(0.0),
+        q(0.25),
+        q(0.5),
+        q(0.75),
+        q(1.0)
+    );
+    // The ready fill: the ponds on the springs' ways full to their spill levels.
+    let mut depth = vec![0.0f32; n];
+    let mut cells = 0usize;
+    for i in 0..n {
+        if pond[i] != u32::MAX && crossed.contains(&pond[i]) {
+            depth[i] = level[i] - g.ground[i];
+            cells += 1;
+        }
+    }
+    println!(
+        "ready fill: {cells} cells under water ({:.1} km²)",
+        cells as f64 * area / 1e6
+    );
+    depth
 }

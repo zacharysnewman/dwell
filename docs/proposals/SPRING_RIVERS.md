@@ -159,3 +159,27 @@ decide.
 2. **F2:** the near/far coupling, loading and unloading, saving.
 3. **F3:** the terrain without carving, lakes or the rest layer; the springs on the server; `ready` and `dry` with the
    New world option. Released as **0.79**.
+
+## 11. F1 measured (2026-12-12)
+
+`cargo run --release -p dwell-sim --example far_water -- 0 32 1 <out>` (seed 0, face A, natural ground with no carving,
+springs at the map's river heads, the sea a sink; `FAR_FILL=1` for the pond analysis, with `FAR_READY=1` to start
+from it). The coarse grid is `dwell-sim` `watergrid.rs` (the prototype of the same law) with rate springs and
+`step_tiles`, which steps only tiles holding water and their neighbours (the same results as stepping every column,
+a test).
+
+- **Springs:** 114 river heads, 53 m³/s in all.
+- **Dry start is months:** the natural ground puts 3,160 ponds on the springs' ways down (724 million m³ at 32 m
+  cells; 3,224 and 642 million m³ at 16 m). Filling them in turn, a spring's water reaches the sea after a median
+  174 days of play at real time (fastest 3.7 days, 75 % 374 days). Run for 12 water hours from dry, nothing reached
+  the sea; the water stood in ponds near the heads.
+- **Ready (ponds pre-filled to their spill levels):** 71 km² under water; the ponds along each spring's way join into
+  a river network to the coast with a few larger lakes inland
+  ([map](./spring-rivers-ready-seed0.png): land grey by height, water blue). The flood that finds them takes 1.8 s at
+  32 m (10 s at 16 m).
+- **Cost:** with all of that wet, **23 ms a water second** on one M1 Air core at 32 m (about 2 % of a core at real
+  time); from dry, 2–4 ms. Stepping every column instead cost 21 ms with only 200 cells wet. Memory: 273 MB as a dense
+  grid over the disc at 32 m (tiles allocated only where wet would cut most of it).
+- **Not yet:** an hour after the ready fill, nothing reached the sea either: a full pond must rise a little over its
+  spill level to pass a flow on, and over a big pond that rise is a lot of water. The ready fill must set each pond
+  and reach at the level its flow needs (G1's fill already planned this), not only to its spill.
