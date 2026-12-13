@@ -117,6 +117,27 @@ impl Weather {
             .sum()
     }
 
+    /// Land tile `k`, made (its capacity and temperature from the terrain) if new.
+    fn made(&mut self, k: (i64, i64)) -> &mut LandTile {
+        if !self.tiles.contains_key(&k) {
+            let (x0, z0) = (k.0 * T as i64, k.1 * T as i64);
+            let mut tile = LandTile {
+                soil: Box::new([0.0; TA]),
+                snow: Box::new([0.0; TA]),
+                cap: Box::new([0.0; TA]),
+                celsius: Box::new([NO_LAND; TA]),
+            };
+            for l in 0..TA {
+                if let Some((cap, c)) = (self.land_of)(x0 + (l % T) as i64, z0 + (l / T) as i64) {
+                    tile.cap[l] = cap;
+                    tile.celsius[l] = c.round().clamp(-127.0, 127.0) as i8;
+                }
+            }
+            self.tiles.insert(k, Box::new(tile));
+        }
+        self.tiles.get_mut(&k).expect("made above")
+    }
+
     /// Land tiles made so far.
     pub fn tiles(&self) -> usize {
         self.tiles.len()
@@ -236,6 +257,7 @@ impl FarGrid {
         let half = 0.5 * f64::from(self.params.cell);
         let snow_below = rules.snow_below_c as f32;
         let mut runoff: Vec<((i64, i64), f64)> = Vec::new();
+        let (mut fallen, mut evaporated) = (0.0f64, 0.0f64);
         for k in 0..w.land.len() {
             let (tx, tz) = w.land[k];
             let (x0, z0) = (tx * T as i64, tz * T as i64);
@@ -244,22 +266,7 @@ impl FarGrid {
             if rate <= 0.0 && !w.tiles.contains_key(&(tx, tz)) {
                 continue; // never rained on: nothing held, nothing to dry
             }
-            if !w.tiles.contains_key(&(tx, tz)) {
-                let mut tile = LandTile {
-                    soil: Box::new([0.0; TA]),
-                    snow: Box::new([0.0; TA]),
-                    cap: Box::new([0.0; TA]),
-                    celsius: Box::new([NO_LAND; TA]),
-                };
-                for l in 0..TA {
-                    if let Some((cap, c)) = (w.land_of)(x0 + (l % T) as i64, z0 + (l / T) as i64) {
-                        tile.cap[l] = cap;
-                        tile.celsius[l] = c.round().clamp(-127.0, 127.0) as i8;
-                    }
-                }
-                w.tiles.insert((tx, tz), Box::new(tile));
-            }
-            let tile = w.tiles.get_mut(&(tx, tz)).expect("made above");
+            let tile = w.made((tx, tz));
             let amount = (rate * step) as f32;
             for l in 0..TA {
                 let c = tile.celsius[l];
@@ -269,7 +276,7 @@ impl FarGrid {
                 let c = f32::from(c);
                 let mut input = 0.0f32;
                 if amount > 0.0 {
-                    w.fallen += f64::from(amount) * area;
+                    fallen += f64::from(amount) * area;
                     if c < snow_below {
                         tile.snow[l] += amount;
                     } else {
@@ -285,7 +292,7 @@ impl FarGrid {
                 let soil = tile.soil[l] + input;
                 let e = (dwell_look::weather::evaporation(&rules, f64::from(c), game_days) as f32)
                     .min(soil);
-                w.evaporated += f64::from(e) * area;
+                evaporated += f64::from(e) * area;
                 let soil = soil - e;
                 if soil > tile.cap[l] {
                     let excess = soil - tile.cap[l];
@@ -299,6 +306,8 @@ impl FarGrid {
                 }
             }
         }
+        w.fallen += fallen;
+        w.evaporated += evaporated;
         for ((cx, cz), v) in runoff {
             w.run_off += v;
             if self.covered(cx, cz) {
@@ -649,6 +658,25 @@ impl FarGrid {
                 }
             }
         }
+        // The weather's land tiles: soil and snow (capacity and temperature are the terrain's,
+        // made again), and its clock.
+        match &self.weather {
+            Some(w) => {
+                out.push(1);
+                out.extend_from_slice(&w.clock.to_le_bytes());
+                out.extend_from_slice(&(w.tiles.len() as u32).to_le_bytes());
+                for (&(tx, tz), t) in &w.tiles {
+                    out.extend_from_slice(&tx.to_le_bytes());
+                    out.extend_from_slice(&tz.to_le_bytes());
+                    for a in [&t.soil, &t.snow] {
+                        for v in a.iter() {
+                            out.extend_from_slice(&v.to_le_bytes());
+                        }
+                    }
+                }
+            }
+            None => out.push(0),
+        }
     }
 
     /// Restores [`FarGrid::save`]'s bytes from `b[*at..]`, moving `at` past them; None if short.
@@ -678,6 +706,37 @@ impl FarGrid {
             tile.qx.copy_from_slice(&qx);
             tile.qz.copy_from_slice(&qz);
             tile.wet = d.iter().any(|&v| v > 0.0);
+        }
+        // The weather's land tiles (a record from before 0.80 ends here: its land starts dry).
+        let mut take = |n: usize| -> Option<&[u8]> {
+            let s = b.get(*at..*at + n)?;
+            *at += n;
+            Some(s)
+        };
+        let Some(flag) = take(1) else { return Some(()) };
+        if flag[0] == 1 {
+            let clock = f64::from_le_bytes(take(8)?.try_into().ok()?);
+            let n = u32::from_le_bytes(take(4)?.try_into().ok()?) as usize;
+            let mut land = Vec::with_capacity(n);
+            for _ in 0..n {
+                let tx = i64::from_le_bytes(take(8)?.try_into().ok()?);
+                let tz = i64::from_le_bytes(take(8)?.try_into().ok()?);
+                let mut arrays = [[0.0f32; TA]; 2];
+                for a in &mut arrays {
+                    for v in a.iter_mut() {
+                        *v = f32::from_le_bytes(take(4)?.try_into().ok()?);
+                    }
+                }
+                land.push(((tx, tz), arrays));
+            }
+            if let Some(w) = self.weather.as_mut() {
+                w.clock = clock;
+                for ((tx, tz), [soil, snow]) in land {
+                    let tile = w.made((tx, tz));
+                    tile.soil.copy_from_slice(&soil);
+                    tile.snow.copy_from_slice(&snow);
+                }
+            }
         }
         Some(())
     }
@@ -1506,6 +1565,32 @@ mod tests {
             w.fallen
         );
         assert!((far.stored() + far.taken - w.run_off).abs() < 1e-3 * w.run_off);
+    }
+
+    // face-a-only: as above.
+    #[test]
+    fn soil_and_snow_are_saved_with_the_far_water() {
+        let mut far = rained_on(0.036 / 3600.0, 20.0, 0.03);
+        weather_for(&mut far, 1800.0);
+        let mut bytes = Vec::new();
+        far.save(&mut bytes);
+        let mut back = rained_on(0.036 / 3600.0, 20.0, 0.03);
+        let mut at = 0;
+        back.restore(&bytes, &mut at).expect("the record");
+        assert_eq!(at, bytes.len(), "read to its end");
+        let (a, b) = (
+            far.weather.as_ref().unwrap(),
+            back.weather.as_ref().unwrap(),
+        );
+        assert!(a.held(1024.0) > 0.0);
+        assert!(
+            (a.held(1024.0) - b.held(1024.0)).abs() < 1e-6,
+            "{} vs {}",
+            a.held(1024.0),
+            b.held(1024.0)
+        );
+        assert_eq!(a.clock, b.clock);
+        assert_eq!(a.cell(10, 10), b.cell(10, 10));
     }
 
     // face-a-only: as above.

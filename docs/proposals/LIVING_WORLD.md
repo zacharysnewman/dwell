@@ -65,3 +65,26 @@ the ground moist for plant growing (not inherently allow plant growing, but incr
 enough to grow plants before it dries up)." Release 2 reads it so: moisture raises a patch's chance to grow, and only
 moisture that lasts long enough (enough wet time before it dries) lets a plant take hold.
 3. ~~The existing trees and grass~~ Answered by "Bare land with the sea": new worlds start bare from release 1.
+
+## 4. Release 1 built so far (2026-12-13)
+
+- **R1a, the rules as data:** `shared/weather/weather.json` → `dwell-look` `weather.rs` (rain past `rainFrom`
+  humidity, by depth, snow below `snowBelowC`, soil capacity, melt and evaporation per game day, the storms' game
+  clock); CI checks the generated Rust.
+- **R1b, the far grid's weather layer** (`dwell-sim` `farwater.rs` `Weather`): land tiles found once; every `stepS`,
+  each land tile's rain at its centre; snow below freezing, melting by warmth; the soil holding rain to its capacity,
+  drying by evaporation; the excess running off into the far water. Tests: soaking before runoff, every drop
+  accounted for, snow below freezing.
+- **R1c, wired in:** each face's storms from the clouds' weather field over the map's heights (keyed by the world
+  seed and face as clients bake it); soil capacity by the map's height and slope (owner: "that soil capacity design may
+  need revisiting later"); the climate's temperature; run-off on loaded ground poured into the near water (a test).
+- **R1d, the Living world:** `shared/worldgen/worlds/living.json`, the default terrain's biome made bare (dirt, no
+  decorations or placements), offered first and the New world form's default; no springs (every world starts dry;
+  the Rivers choice removed). The default terrain and its tests are unchanged.
+- **R1f, saved:** soil, snow and the weather's clock after the far water's tiles (a test).
+- **Measured** (seed 0, both faces, one water hour from dry, `FAR_WEATHER=1 far_water`): land found in 4.2 s; runoff
+  within the first 10 minutes; after an hour 43 million m³ fallen, 7 million in soil and snow, 16.5 million run off,
+  155,000 cells wet; **30 ms a water second** (~3 % of a core); memory 47 MB of land tiles and 120 MB of water tiles
+  (heavy for the browser: the water tiles' scratch arrays are the place to cut).
+- **Not yet:** R1e, what's drawn (rain and snow falling, wet ground, snow cover); the 2D clouds following the storms.
+
