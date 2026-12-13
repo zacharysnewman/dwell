@@ -1932,6 +1932,8 @@ pub struct Renderer {
     placed_lights: Vec<lights::PlacedLight>,
     /// The hulls' dry air near the eye (`set_dry_hulls`).
     dry_hulls: Vec<DryHull>,
+    /// The weather's ground round the eye (`WeatherGround`), the last the server sent.
+    weather_ground: Option<dwell_protocol::WeatherGround>,
     draw_buffer: wgpu::Buffer,
     draw_group: wgpu::BindGroup,
     draw_capacity: u64,
@@ -2884,6 +2886,7 @@ impl Renderer {
             torch_cache: Default::default(),
             placed_lights: Vec::new(),
             dry_hulls: Vec::new(),
+            weather_ground: None,
             draw_buffer,
             draw_group,
             draw_capacity: 1024,
@@ -4332,6 +4335,11 @@ impl Renderer {
         for v in dry_hull_uniforms(&self.dry_hulls, self.eye) {
             put(&v);
         }
+        put(&weather_ground_uniforms(
+            self.weather_ground.as_ref(),
+            self.eye,
+            self.face,
+        ));
         let pixel_angle = 2.0 * tan_y / f64::from(self.size.1.max(1));
         let mut day =
             self.day_in_air()
@@ -7202,10 +7210,48 @@ pub(crate) const FRAME_FLOATS: usize = 16
     + dwell_look::shafts::LIGHT_SHAFT_VEC4S * 4
     + DAY_SKY_FLOATS;
 
+/// Floats of the weather's ground (`weather_ground_uniforms`): a vec4, then 37 vec4u of bytes.
+pub(crate) const WEATHER_GROUND_FLOATS: usize = 4 + 37 * 4;
+
+/// The frame's weather's ground (shaders.rs `weather_ground_at`): the square's corner from `eye`
+/// (m), its side, 1 when it is the eye's face's; then its soil and snow bytes packed four to a u32
+/// (as f32 bits). Empty (0s) without one.
+pub(crate) fn weather_ground_uniforms(
+    g: Option<&dwell_protocol::WeatherGround>,
+    eye: [f64; 3],
+    face: FaceFrame,
+) -> [f32; WEATHER_GROUND_FLOATS] {
+    let mut out = [0.0f32; WEATHER_GROUND_FLOATS];
+    let Some(g) = g else { return out };
+    let cells = usize::from(g.n) * usize::from(g.n);
+    if g.face_b != face.is_b()
+        || g.soil.len() != cells
+        || g.snow.len() != cells
+        || 2 * cells > 37 * 16
+    {
+        return out;
+    }
+    let cell = 32.0;
+    out[0] = (f64::from(g.x0) * cell - eye[0]) as f32;
+    out[1] = (f64::from(g.z0) * cell - eye[2]) as f32;
+    out[2] = f32::from(g.n);
+    out[3] = 1.0;
+    let bytes: Vec<u8> = g.soil.iter().chain(&g.snow).copied().collect();
+    for (w, chunk) in bytes.chunks(4).enumerate() {
+        let mut v = 0u32;
+        for (i, b) in chunk.iter().enumerate() {
+            v |= u32::from(*b) << (8 * i);
+        }
+        out[4 + w] = f32::from_bits(v);
+    }
+    out
+}
+
 /// Floats of the tree lean's vec4s (`lean_uniforms`), just before the day/night block.
 /// With the far trees' hand-over after them (`far_trees`, render/impostors.rs).
 /// And the hulls' dry air (`dry_hull_uniforms`: 4 hulls × 3 vec4s) after them.
-pub(crate) const LEAN_FLOATS: usize = 7 * 4 + DRY_HULLS * 3 * 4;
+/// And the weather's ground (`weather_ground_uniforms`) after them, just before the day/night block.
+pub(crate) const LEAN_FLOATS: usize = 7 * 4 + DRY_HULLS * 3 * 4 + WEATHER_GROUND_FLOATS;
 
 /// The hulls whose dry air hides the water (the nearest; docs/CANNONS.md §12 H3).
 pub const DRY_HULLS: usize = 4;
@@ -7586,6 +7632,9 @@ impl crate::game::Scene for Renderer {
     fn set_precip(&mut self, rate: f64, snow: bool) {
         self.flames.precip = (rate, snow);
     }
+    fn set_weather_ground(&mut self, g: dwell_protocol::WeatherGround) {
+        self.weather_ground = Some(g);
+    }
     fn set_storm_cover(&mut self, cover: Option<f64>) {
         self.storm_cover = cover.map(|c| c.clamp(0.0, 1.0));
     }
@@ -7628,6 +7677,30 @@ impl crate::game::Scene for Renderer {
 
 #[cfg(test)]
 mod tests {
+
+    // face-a-only: packs a square for the eye's own face (other faces' covered below).
+    #[test]
+    fn the_weather_ground_packs_its_corner_and_bytes_and_only_for_its_face() {
+        let g = dwell_protocol::WeatherGround {
+            face_b: false,
+            x0: 10,
+            z0: -2,
+            n: 2,
+            soil: vec![1, 2, 3, 4],
+            snow: vec![5, 6, 7, 8],
+        };
+        let eye = [330.0, 700.0, -50.0];
+        let u = weather_ground_uniforms(Some(&g), eye, FaceFrame::A);
+        assert_eq!(&u[..4], &[320.0 - 330.0, -64.0 + 50.0, 2.0, 1.0]);
+        assert_eq!(u[4].to_bits(), 0x0403_0201);
+        assert_eq!(u[5].to_bits(), 0x0807_0605);
+        assert_eq!(
+            weather_ground_uniforms(Some(&g), eye, FaceFrame::B)[3],
+            0.0,
+            "another face's"
+        );
+        assert_eq!(weather_ground_uniforms(None, eye, FaceFrame::A)[3], 0.0);
+    }
 
     #[test]
     fn a_chunk_draws_its_facing_groups_with_neighbours_merged() {
@@ -9506,9 +9579,9 @@ mod tests {
             .split("};")
             .next()
             .unwrap();
-        let arrays: usize = body
-            .split("array<vec4f, ")
-            .skip(1)
+        let arrays: usize = ["array<vec4f, ", "array<vec4u, "]
+            .iter()
+            .flat_map(|a| body.split(a).skip(1))
             .map(|s| s.split('>').next().unwrap().parse::<usize>().unwrap())
             .sum();
         let fields = body.matches(": vec4f,").count() + arrays;

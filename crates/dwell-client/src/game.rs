@@ -311,6 +311,8 @@ pub trait Scene: TerrainRenderer {
     fn set_precip(&mut self, _rate: f64, _snow: bool) {}
     /// The sky's cloud cover over the eye by the storms (none: the clouds' own coverage).
     fn set_storm_cover(&mut self, _cover: Option<f64>) {}
+    /// The weather's ground round the eye (`WeatherGround`): wet ground and snow drawn.
+    fn set_weather_ground(&mut self, _g: dwell_protocol::WeatherGround) {}
     /// Outlines the targeted block: its cell's minimum corner and the box in the cell (min, max
     /// corner; `dwell_world::edit::target_box`), or none.
     fn set_block_outline(&mut self, cell: Option<[f64; 3]>, bounds: ([f32; 3], [f32; 3]));
@@ -2686,6 +2688,7 @@ impl<S: Scene> Game<S> {
             Message::Blueprints(m) => self.blueprints.apply(m),
             Message::Looks(list) => self.looks.apply(list),
             Message::Springs(list) => self.springs.list = list,
+            Message::WeatherGround(g) => self.scene.borrow_mut().set_weather_ground(g),
             Message::Swordplay(dwell_protocol::SwordplayMessage::Guards(list)) => {
                 for g in list {
                     self.remote_guards.insert(g.who, (g.vertical, g.raised));

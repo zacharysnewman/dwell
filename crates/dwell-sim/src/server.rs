@@ -76,6 +76,11 @@ use crate::worldgen_pool::WorldgenPool;
 use dwell_world::explosives::explosive_of;
 
 pub type SessionId = u32;
+
+/// Server ticks between the weather's ground sent to each client (`WeatherGround`): 5 s.
+const WEATHER_GROUND_EVERY: u32 = 5 * SIM_HZ;
+/// Far cells a side of the square sent (17 × 32 m: 544 m across, the player in the middle).
+const WEATHER_GROUND_N: u8 = 17;
 pub type TransportBinding = [u8; 32];
 
 const SNAPSHOT_EVERY: u32 = SIM_HZ / SNAPSHOT_HZ; // ticks
@@ -5748,6 +5753,29 @@ impl Server {
             .filter_map(|s| s.handle)
             .map(|h| self.players.position(&self.physics, h).to_array())
             .collect();
+        // The weather's ground round each player whose client draws it (`weather.ground`), every
+        // few seconds: a square of far cells centred on its far cell.
+        if self.tick.is_multiple_of(WEATHER_GROUND_EVERY) {
+            let cell = crate::water::FLOW.far_cell_m;
+            let half = i32::from(WEATHER_GROUND_N / 2);
+            let asks: Vec<(u32, bool, i32, i32, u8)> = self
+                .sessions
+                .iter()
+                .filter(|(_, s)| {
+                    s.capabilities
+                        .has(dwell_protocol::capability_names::WEATHER_GROUND)
+                })
+                .filter_map(|(&id, s)| {
+                    let p = self.players.position(&self.physics, s.handle?).to_array();
+                    let f = FaceFrame::at_height(p[1]);
+                    let (cx, cz) = ((p[0] / cell).floor() as i32, (p[2] / cell).floor() as i32);
+                    Some((id, f.is_b(), cx - half, cz - half, WEATHER_GROUND_N))
+                })
+                .collect();
+            if !asks.is_empty() {
+                self.water_link.pending.push(WaterIn::Ground(asks));
+            }
+        }
         // Near the bodies and the theater cameras' viewpoints (THEATER_MODE.md §7).
         let players = self.presence_points(&bodies);
         // The world's chunks as the water's copy should have them, then the run.
@@ -5808,6 +5836,13 @@ impl Server {
                     "dwell: the world's saved water can't be read; it is found again by its edits"
                 ),
                 WaterOut::Restored(Some(_)) => {}
+                WaterOut::Ground(list) => {
+                    for (id, g) in list {
+                        if self.sessions.contains_key(&id) {
+                            self.send_reliable(id, &Message::WeatherGround(g), Channel::World);
+                        }
+                    }
+                }
             }
         }
         if !changes.chunks.is_empty() {
