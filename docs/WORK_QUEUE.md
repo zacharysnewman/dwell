@@ -187,6 +187,9 @@ Starting with just springs as headwaters."
    simulation speeds add that as a future item." Documented as the vision in FUTURE.md; soil moisture raises the
    ground's ability to grow plants (only moisture that lasts long enough grows them); world settings for simulation
    speeds added to FUTURE.md.
+   Owner (2026-12-13): "Here's an ideal. If we can make our simulation systems pure data-based systems with visual
+   representations we should more easily be able to run them separately and optimize them." Recorded in FUTURE.md's
+   vision as the systems' shape; LIVING_WORLD.md's weather, snow and soil follow it.
    **Separate request (2026-12-13): the 3D (volumetric) clouds rolled back, 2D clouds in every performance setting.**
    **Owner should see:** the 2D clouds on every preset (Low to Ultra), no volumetric clouds anywhere.
    Built (2026-12-13): the Clouds setting is Off or On (the 2D deck) on every preset; a stored Medium or High reads as

@@ -46,6 +46,11 @@ into the rivers.
   wet, snow on the ground while the pack lasts; the clouds (2D) thicker where the storms are, if it reads well.
 - **Saved:** soil moisture and snowpack with the far water.
 
+**The shape (owner, 2026-12-13: "If we can make our simulation systems pure data-based systems with visual
+representations we should more easily be able to run them separately and optimize them"):** weather, snowpack and
+soil moisture are data on the far grid's cells stepped by their rules, with no blocks or rendering in them; rain and
+snow particles, wet-ground darkening and snow cover are views that read them.
+
 Later releases (each asked when picked): life sprouting from soil moisture and spreading; trees dying where too dry
 or too wet, falling, rotting; erosion; floods carrying things; irrigation; water wheels.
 

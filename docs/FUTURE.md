@@ -210,6 +210,16 @@ A world starts dead and the systems in it bring it alive, in nature's order: wat
 The first steps are designed in [proposals/LIVING_WORLD.md](proposals/LIVING_WORLD.md) (release 1: weather and
 water; release 2: life sprouting; release 3: trees dying by water); 0.79's far water carries the rivers.
 
+### The systems' shape: pure data, drawn by views (owner, 2026-12-13)
+
+"Here's an ideal. If we can make our simulation systems pure data-based systems with visual representations we
+should more easily be able to run them separately and optimize them." Each simulation is its state as data and its
+rules over that data, stepping on its own (headless, on its own thread or worker, measured and optimized alone);
+what the player sees is a view that reads that state, never the state itself. The far water, the water grid behind
+its host (ADR 0062), the lava field and the ecology's day step are close to it; what isn't yet: the near water's
+truth also lives in the water blocks it draws and reads back, and trees and grass exist only as blocks placed by
+the generator. The living world's new systems (weather, snowpack, soil moisture, later growth) start in this shape.
+
 ### World settings for simulation speeds (owner, 2026-12-13)
 
 "I do like the idea of having world settings for simulation speeds add that as a future item." A world's own speeds
