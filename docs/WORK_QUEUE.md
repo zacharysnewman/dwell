@@ -172,6 +172,9 @@ Starting with just springs as headwaters."
    years: a few real hours), water at real speed.
    Q5, the springs once weather is the source (groundwater feeds real springs / no springs, rain and snow only / keep
    the head springs for now) → "No springs, rain and snow only": rivers run from runoff and snowmelt alone.
+   Q6, rain that lands (soaks into soil moisture / all runs off / runs off then evaporates) → "Soaks into soil
+   moisture": soil holds rain up to its capacity by material (sand little, loam more, rock none), dries by
+   evaporation over days, only the excess runs off; life reads the soil moisture.
    **Separate request (2026-12-13): the 3D (volumetric) clouds rolled back, 2D clouds in every performance setting.**
    **Owner should see:** the 2D clouds on every preset (Low to Ultra), no volumetric clouds anywhere.
    Built (2026-12-13): the Clouds setting is Off or On (the 2D deck) on every preset; a stored Medium or High reads as
