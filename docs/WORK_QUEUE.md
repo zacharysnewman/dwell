@@ -157,6 +157,8 @@ Starting with just springs as headwaters."
    snow, snow melt, and rain to be the source of the water." A new direction: a world starts dead and evolves; weather
    (rain, snow, snowmelt) is the water's source, not springs at the map's river heads. Being designed, one question at
    a time; nothing built until "go".
+   Q1, what a new world has on day one (bare land, no water / bare land with the sea / dry with dormant seeds) → "Bare
+   land with the sea": rock and soil as generated, the seas full; inland dry and lifeless.
    **Owner should see (far water):** a flood released upriver reaching the river's end while the player is elsewhere,
    arriving when the water would; a dammed river drying downstream when the missing water would have reached it.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at
