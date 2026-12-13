@@ -31,6 +31,8 @@ struct Tile {
     nqx: Box<[f32; TA]>,
     nqz: Box<[f32; TA]>,
     scale: Box<[f32; TA]>,
+    /// Covered by loaded world (the near water's).
+    cov: Box<[bool; TA]>,
     wet: bool,
 }
 
@@ -99,6 +101,7 @@ impl FarGrid {
             nqx: z(),
             nqz: z(),
             scale: Box::new([1.0; TA]),
+            cov: Box::new([false; TA]),
             wet: false,
         });
         let t = self.tiles.len() - 1;
@@ -125,6 +128,67 @@ impl FarGrid {
             self.tiles[t].wet = true;
         }
         f64::from(d.max(0.0) - before) * f64::from(self.params.cell * self.params.cell)
+    }
+
+    /// The cell's index in its tile, its tile made if new.
+    fn at(&mut self, cx: i64, cz: i64) -> (usize, usize) {
+        let ((tx, x), (tz, z)) = (split(cx), split(cz));
+        (self.tile((tx, tz)), z * T + x)
+    }
+
+    /// A cell's area (m²).
+    pub fn area(&self) -> f64 {
+        f64::from(self.params.cell * self.params.cell)
+    }
+
+    /// Adds `v` m³ to cell (cx, cz) (taking, when negative, at most what it holds); returns the
+    /// volume added (negative: taken).
+    pub fn add_volume(&mut self, cx: i64, cz: i64, v: f64) -> f64 {
+        let a = self.area();
+        let (t, l) = self.at(cx, cz);
+        let d = f64::from(self.tiles[t].depth[l]);
+        let after = (d + v / a).max(0.0);
+        self.tiles[t].depth[l] = after as f32;
+        if after > 0.0 {
+            self.tiles[t].wet = true;
+        }
+        (after - d) * a
+    }
+
+    /// Whether cell (cx, cz) is the sea (its ground at or below sea level).
+    pub fn is_sea(&mut self, cx: i64, cz: i64) -> bool {
+        self.cell(cx, cz).0 <= self.sea
+    }
+
+    /// Whether cell (cx, cz) is covered by loaded world.
+    pub fn covered(&mut self, cx: i64, cz: i64) -> bool {
+        let (t, l) = self.at(cx, cz);
+        self.tiles[t].cov[l]
+    }
+
+    /// Covers cell (cx, cz): returns its water (m³), for the near water to hold (it pours what
+    /// its reloaded blocks lack, or takes what they hold past it); the cell is emptied and steps no
+    /// law until uncovered.
+    pub fn cover(&mut self, cx: i64, cz: i64) -> f64 {
+        let a = self.area();
+        let (t, l) = self.at(cx, cz);
+        let tile = &mut self.tiles[t];
+        let v = f64::from(tile.depth[l]) * a;
+        tile.depth[l] = 0.0;
+        tile.cov[l] = true;
+        v
+    }
+
+    /// Uncovers cell (cx, cz), handing it `v` m³ of the near water (spread over its cell).
+    pub fn uncover(&mut self, cx: i64, cz: i64, v: f64) {
+        let a = self.area();
+        let (t, l) = self.at(cx, cz);
+        let tile = &mut self.tiles[t];
+        tile.cov[l] = false;
+        tile.depth[l] = (v.max(0.0) / a) as f32;
+        if v > 0.0 {
+            tile.wet = true;
+        }
     }
 
     /// The water stored (m³).
@@ -253,6 +317,9 @@ impl FarGrid {
             let tile = &tiles[t];
             let face = |n: Option<(usize, usize)>, l: usize, q: f32| -> f32 {
                 let Some((nt, nl)) = n else { return 0.0 };
+                if tile.cov[l] || tiles[nt].cov[nl] {
+                    return 0.0; // the near water's: the edge exchange moves water across it
+                }
                 let (g, d) = (tile.ground[l], tile.depth[l]);
                 let (ng, nd) = (tiles[nt].ground[nl], tiles[nt].depth[nl]);
                 if d <= 0.0 && nd <= 0.0 {
@@ -437,6 +504,19 @@ impl FarWater {
             faces: [face(a), face(b)],
             deepest: [0.01; 2],
         }
+    }
+
+    /// The far water of two given grids (face A's, face B's): tests and tools.
+    pub fn new(faces: [FarGrid; 2]) -> Self {
+        Self {
+            faces,
+            deepest: [0.01; 2],
+        }
+    }
+
+    /// The water both faces hold (m³).
+    pub fn stored(&self) -> f64 {
+        self.faces.iter().map(FarGrid::stored).sum()
     }
 
     /// The face's grid.
