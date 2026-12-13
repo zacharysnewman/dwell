@@ -267,6 +267,22 @@ pub struct LodIndexEntry {
     pub revision: u32,
 }
 
+/// The weather's ground round a player (`WeatherGround`, the `weather.ground` capability): a square
+/// of `n` × `n` far cells on one face from cell (`x0`, `z0`) (32 m cells, face-local), row by row,
+/// each its soil's wetness (0–255 of what it holds) and snowpack (mm of water / 2, 0–255).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WeatherGround {
+    pub face_b: bool,
+    pub x0: i32,
+    pub z0: i32,
+    pub n: u8,
+    pub soil: Vec<u8>,
+    pub snow: Vec<u8>,
+}
+
+/// The most cells a side `WeatherGround` carries.
+pub const WEATHER_GROUND_MAX_N: u8 = 64;
+
 /// One of a world's scene springs and sinks (`Springs`, the `water.springs` capability).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct SpringEntry {
@@ -576,6 +592,10 @@ pub enum Message {
     /// one changes. u16 count then each: u8 sink, three f64 (finite), f32 rate (≥ 0, NaN a sink's
     /// "everything").
     Springs(Vec<SpringEntry>),
+    /// S→C reliable, world channel, only to a client with the `weather.ground` capability: the
+    /// weather's soil and snow round its player. u8 face B, i32 x0, i32 z0, u8 n (1..=64), then
+    /// n² soil bytes and n² snow bytes.
+    WeatherGround(WeatherGround),
     /// C→S reliable, control channel, only to a server with the `water.springs` capability: turn
     /// spring or sink `u16` (its index in the last `Springs`) up (true) or down; the server doubles
     /// or halves its rate (`FLOW.spring_*`) where the world's mode has the `springs` ability.
@@ -1085,6 +1105,7 @@ impl Message {
             M::LodIndexUpdate(_) => MessageType::LodIndexUpdate,
             M::LodFineUpdate(_) => MessageType::LodFineUpdate,
             M::Springs(_) => MessageType::Springs,
+            M::WeatherGround(_) => MessageType::WeatherGround,
             M::SpringAdjust(..) => MessageType::SpringAdjust,
             M::LodRequest(_) => MessageType::LodRequest,
             M::LodData(_) => MessageType::LodData,
@@ -1694,6 +1715,14 @@ fn write_body(w: &mut ByteWriter, m: &Message) {
                 }
                 w.f32(e.rate);
             }
+        }
+        M::WeatherGround(g) => {
+            w.u8(u8::from(g.face_b));
+            w.i32(g.x0);
+            w.i32(g.z0);
+            w.u8(g.n);
+            w.bytes(&g.soil);
+            w.bytes(&g.snow);
         }
         M::SpringAdjust(i, up) => {
             w.u16(*i);
@@ -3044,6 +3073,30 @@ fn read_body(r: &mut ByteReader, t: MessageType) -> Option<Message> {
             }
             M::Springs(out)
         }
+        T::WeatherGround => {
+            let face_b = match r.u8() {
+                0 => false,
+                1 => true,
+                _ => return None,
+            };
+            let (x0, z0) = (r.i32(), r.i32());
+            let n = r.u8();
+            r.check((1..=WEATHER_GROUND_MAX_N).contains(&n));
+            if !r.ok() {
+                return None;
+            }
+            let cells = usize::from(n) * usize::from(n);
+            let soil = r.bytes(cells);
+            let snow = r.bytes(cells);
+            M::WeatherGround(WeatherGround {
+                face_b,
+                x0,
+                z0,
+                n,
+                soil,
+                snow,
+            })
+        }
         T::SpringAdjust => {
             let i = r.u16();
             M::SpringAdjust(
@@ -3365,5 +3418,33 @@ mod swordplay_tests {
             let m = Message::Chop(ChopAction::Guard { raised });
             assert_eq!(Message::decode(&m.encode()), Some(m));
         }
+    }
+}
+
+#[cfg(test)]
+mod weather_ground_tests {
+    use super::*;
+
+    #[test]
+    fn weather_ground_round_trips_and_rejects_bad_ones() {
+        let n = 3u8;
+        let g = Message::WeatherGround(WeatherGround {
+            face_b: true,
+            x0: -400,
+            z0: 12,
+            n,
+            soil: (0..9).map(|i| i * 20).collect(),
+            snow: vec![0, 0, 5, 9, 255, 1, 2, 3, 4],
+        });
+        let b = g.encode();
+        assert_eq!(b[0], MessageType::WeatherGround as u8);
+        assert_eq!(Message::decode(&b), Some(g.clone()));
+        assert_eq!(Message::decode(&b[..b.len() - 1]), None, "short");
+        // A side of 0, or past the most, is malformed.
+        let mut bad = b.clone();
+        bad[1 + 1 + 4 + 4] = 0;
+        assert_eq!(Message::decode(&bad), None);
+        bad[1 + 1 + 4 + 4] = WEATHER_GROUND_MAX_N + 1;
+        assert_eq!(Message::decode(&bad), None);
     }
 }

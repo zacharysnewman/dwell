@@ -124,6 +124,7 @@
     "LodIndexUpdate": 20,
     "LodFineUpdate": 25,
     "Springs": 26,
+    "WeatherGround": 27,
     "SpringAdjust": 113,
     "LodData": 21,
     "LodRequest": 76,

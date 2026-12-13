@@ -201,6 +201,8 @@ Starting with just springs as headwaters."
    kinds 5–7 are the waterfalls' and 8+ the blasts', so it needs its own number), wet ground, snow cover; the 2D clouds
    following the storms; then the release (a new compatibility line) and a look in the browser.
    Owner (2026-12-13): "Continue" (R1e on).
+   0.79.2 (the Living world, weather as the water's source, rain drawn) and 0.79.3 (the sky follows the storms)
+   released. Owner (2026-12-13): "Continue" (wet ground and snow cover next, then the water tiles' memory).
    **Separate request (2026-12-13): the 3D (volumetric) clouds rolled back, 2D clouds in every performance setting.**
    **Owner should see:** the 2D clouds on every preset (Low to Ultra), no volumetric clouds anywhere.
    Built (2026-12-13): the Clouds setting is Off or On (the 2D deck) on every preset; a stored Medium or High reads as
