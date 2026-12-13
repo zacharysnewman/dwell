@@ -21,7 +21,7 @@ visible. Removing the harsh river banks. Starting with just springs as headwater
 
 **Owner should see:** a new world with no water from unseen rain; every river starting at a visible spring and
 running on natural ground (no cut banks), spilling where the ground beside it is lower; the seas full to sea level
-inside a bedrock rim; and, with the dry-start option, springs on dry ground whose rivers grow in front of the player.
+as a held level; and, with the dry-start option, springs on dry ground whose rivers grow in front of the player.
 
 ## 2. What changes from G1
 
@@ -31,7 +31,7 @@ inside a bedrock rim; and, with the dry-start option, springs on dry ground whos
 | Rain | none at run time ("rain everywhere later") | none at all: the map's rain only **chooses the heads**, it adds no water |
 | River courses | the map's carved channels, banks and levees | **no carving at all**: no channel, valley or levee; water finds its way over the natural ground |
 | Lakes | generated (the map's priority-flood lakes) | **not generated**; a lake forms only where a river pools |
-| Sea | a held level | **generated full** to sea level, held in by the **bedrock rim** |
+| Sea | a held level | **generated full** to sea level, a held level as in G1 (no rim while the seas are generated: §8 Q3) |
 | Creation | fill-and-spill (one pass, seconds), then the live settle | the same pass from the head springs (**"rivers ready"**, the default), or **"dry start"**: springs only |
 
 What is kept from G1: the fill-and-spill pass and its time budget (under a minute, shown), the live water's law
@@ -42,10 +42,9 @@ springs' panel in creative.
 
 - `shared/worldgen/hydrology.json`: `rain` stays as the **placement** model only (the runoff that finds the heads);
   a new `springs` block: which heads get one (`minDischarge`, today's `headwaters` threshold), how a spring's rate
-  comes from the head's discharge (`rateFromDischarge`: a factor, so a spring gives the river it used to feed at its
-  head; downstream growth then comes only from tributaries), its radius.
+  comes from its river's discharge at the mouth, shared among the heads that feed it (§8 Q1), its radius.
 - `shared/worldgen/terrain.json`: `rivers`' valley and levee keys and `lakes`' rims removed or zeroed (one change,
-  the generator then carves nothing); a new `rim`: `material` (`dwell:bedrock`), `widthM`, top at sea level.
+  the generator then carves nothing).
 - World settings (ADR 0054): `waterStart` = `ready` (default) | `dry`, chosen in New world → More options; saved
   with the world.
 
@@ -56,7 +55,7 @@ springs' panel in creative.
 2. **Springs.** One `Source` per head (today's scene `Source`: point, radius, rate), generated from the seed, never
    saved. The rest layer (the per-column implicit spring) is removed for rivers.
 3. **Terrain.** The generator stops carving channels, valleys, levees and lake shores. The sea floor stays as
-   generated; a bedrock rim at the disc's edge rises to sea level.
+   generated.
 4. **Creation, `ready`.** The fill-and-spill routes each spring's flow downhill over the natural ground and sets
    the levels it stands at (pooling where it must, spilling over low ground), in one pass. The sea is filled to sea
    level. Play starts; the live water settles the rest near players.
@@ -71,23 +70,25 @@ springs' panel in creative.
 
 ## 6. Both faces, compatibility, networking
 
-- Both faces: heads, springs, the fill and the rim per face, face-local; tests through `both_faces!`.
-- **A new compatibility line** (0.79): the terrain a seed generates changes (no carving, the rim, no lakes).
+- Both faces: heads, springs, and the fill per face, face-local; tests through `both_faces!`.
+- **A new compatibility line** (0.79): the terrain a seed generates changes (no carving, no lakes).
 - Networking: springs are server-side; clients see only the water. `waterStart` is a world setting sent at join.
 
 ## 7. Tests
 
 - No river column has a run-time supply; water enters only at springs (red on today's rest layer).
 - Every river's water traces back to a spring.
-- No generated lake; the sea is full to sea level and the rim holds it (both faces).
+- No generated lake; the sea is full to sea level (both faces).
 - The terrain beside a river is the natural ground (no column cut or raised for a channel, valley or levee).
 - `dry`: at creation only the sea is water; after N seconds the spawn's spring has a stream.
 
 ## 8. Open questions
 
-1. A spring's rate: the discharge the head had (small creeks), or the whole river's discharge at its mouth (so a
-   river reaches its old size without rain)? The first makes most rivers small; the second makes the heads gush.
-2. Spill: with no banks, a river crossing flat ground will spread wide and shallow. Acceptable, or should the
-   pre-pass let a river cut a minimal bed where it would otherwise sheet out?
-3. The rim's width (one cell or several metres) and whether it shows above the sea floor near the coast.
+1. ~~A spring's rate~~ **Answered (2026-12-12): "The river's flow at its mouth"**: each river's discharge where it
+   meets the sea, shared among the heads that feed it, so rivers keep roughly their old sizes and the heads are
+   strong springs.
+2. ~~Spill on flat ground~~ **Answered (2026-12-12): "Erosion later"**: nothing is cut now, so flat ground gets wide,
+   shallow water; later, flowing water erodes its own bed as a live system (its own design).
+3. ~~The rim's width~~ **Answered (2026-12-12): "We don't need it while oceans are pregenerated."** No rim for now:
+   the sea is generated full and held; the rim comes back only if the seas are ever filled by the rivers.
 4. Visible rain later: its own design (clouds, falling rain, rain adding water) when the owner asks.

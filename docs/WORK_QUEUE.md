@@ -75,6 +75,12 @@ Starting with just springs as headwaters."
    "Both, as a world option": the fill-and-spill from the springs by default; a New world setting starts from dry
    springs to watch the rivers grow.
    Written up: [proposals/SPRING_RIVERS.md](proposals/SPRING_RIVERS.md), for the owner to read before "go".
+   SPRING_RIVERS.md §8, one at a time. Q1, a spring's rate (the river's flow at its mouth / the head's own flow / a
+   data value) → "The river's flow at its mouth": each river's mouth discharge shared among the heads that feed it.
+   Q2, flat ground (cut a shallow bed / let it spread / erosion later) → "Erosion later": no cutting now, flat ground
+   gets wide shallow water; later flowing water erodes its own bed as a live system.
+   Q3, the rim's width → "We don't need it while oceans are pregenerated.": no bedrock rim for now (the sea is a held
+   level); it returns if the seas ever fill from the rivers.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at
    a visible spring.
 
