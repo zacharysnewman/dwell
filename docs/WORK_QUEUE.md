@@ -159,6 +159,9 @@ Starting with just springs as headwaters."
    a time; nothing built until "go".
    Q1, what a new world has on day one (bare land, no water / bare land with the sea / dry with dormant seeds) → "Bare
    land with the sea": rock and soil as generated, the seas full; inland dry and lifeless.
+   Q2, how life first appears (spreads in from the coast / sprouts wherever water reaches / only what players plant) →
+   "Sprouts wherever water reaches": any wet ground can sprout grass and plants by itself; trees later where plants
+   have made soil.
    **Owner should see (far water):** a flood released upriver reaching the river's end while the player is elsewhere,
    arriving when the water would; a dammed river drying downstream when the missing water would have reached it.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at
