@@ -54,7 +54,10 @@ fn main() {
         let clouds = &dwell_look::clouds::CLOUDS;
         let wseed = dwell_look::weather_field::face_seed(seed, false);
         let ground = |x: f64, z: f64| local.map_height(x, z);
-        let depth = (clouds.weather_field.depth_min, clouds.weather_field.depth_max);
+        let depth = (
+            clouds.weather_field.depth_min,
+            clouds.weather_field.depth_max,
+        );
         let mut spots = Vec::new();
         for zi in -45..=45 {
             for xi in -45..=45 {
@@ -65,8 +68,14 @@ fn main() {
                 }
                 let mut least = f64::INFINITY;
                 for t in [60.0, 120.0, 180.0, 240.0] {
-                    let c = dwell_look::weather_field::cell_at(clouds, wseed, x, z, t * 72.0, &ground);
-                    let p = dwell_look::weather::precipitation(&dwell_look::weather::WEATHER, &c, depth, 10.0);
+                    let c =
+                        dwell_look::weather_field::cell_at(clouds, wseed, x, z, t * 72.0, &ground);
+                    let p = dwell_look::weather::precipitation(
+                        &dwell_look::weather::WEATHER,
+                        &c,
+                        depth,
+                        10.0,
+                    );
                     least = least.min(p.rate * 3.6e6);
                 }
                 if least > 0.0 {
