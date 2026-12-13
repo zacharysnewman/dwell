@@ -83,6 +83,8 @@ jobs:
           node --test shared/cannons/gen.test.mjs
           node shared/fluids/gen.mjs
           node --test shared/fluids/gen.test.mjs
+          node shared/weather/gen.mjs
+          node --test shared/weather/gen.test.mjs
           node shared/fluids/falls.mjs
           node --test shared/fluids/falls.test.mjs
           node shared/fluids/lava.mjs --check

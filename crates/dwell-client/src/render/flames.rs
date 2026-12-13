@@ -127,6 +127,94 @@ const KIND_MOTE: u32 = 3;
 /// A fleck on moving water (crate::flecks; docs/WATER_SURFACE_GRID.md §2c): its liquid's index in
 /// `dwell_look::waterflow::LIQUID_FLOWS` in the low byte; lit as the water's foam is, not self-lit.
 const KIND_FLECK: u32 = 4;
+/// Rain or snow falling near the eye (dwell-look `weather::fallers`): the low byte 1 for snow.
+/// Lit as the world is, over what is behind (kinds 5–7 are the waterfalls', 8–12 the blasts').
+const KIND_PRECIP: u32 = 13;
+
+/// The rain or snow falling round `eye` (`rate` m of water a second; dwell-look
+/// `weather::fallers`): rain a thin streak upright along the face's down, facing the camera across;
+/// snow a small flake facing it. Returns the vertices and the drops drawn (none when not
+/// `animated`: a CPU adapter draws no weather).
+pub fn precip_quads(
+    rate: f64,
+    snow: bool,
+    eye: [f64; 3],
+    basis: &Basis,
+    seconds: f64,
+    animated: bool,
+) -> (Vec<f32>, usize) {
+    if !animated || rate <= 0.0 {
+        return (Vec::new(), 0);
+    }
+    let w = dwell_look::weather::WEATHER;
+    let face = FaceFrame::at_height(eye[1]);
+    let down = face.vector([0.0, -1.0, 0.0]);
+    let t = wrapped(seconds);
+    let mut out = Vec::new();
+    let fallers = dwell_look::weather::fallers(&w, eye, face, rate, snow, seconds);
+    for (i, d) in fallers.iter().enumerate() {
+        let rel: [f64; 3] = std::array::from_fn(|k| d.at[k] - eye[k]);
+        if snow {
+            let s = 0.5 * w.flake_size_m;
+            quad(
+                &mut out,
+                |x, y| {
+                    std::array::from_fn(|k| {
+                        rel[k]
+                            + (basis.right[k] * (2.0 * x - 1.0) + basis.up[k] * (2.0 * y - 1.0)) * s
+                    })
+                },
+                |x, y| [(2.0 * x - 1.0) as f32, (2.0 * y - 1.0) as f32],
+                [t, 1.0, 0.0],
+                1 | KIND_PRECIP << 8,
+                i as u32,
+            );
+        } else {
+            let (half_w, len) = (0.5 * w.rain_width_m, w.rain_length_m);
+            quad(
+                &mut out,
+                |x, y| {
+                    std::array::from_fn(|k| {
+                        rel[k]
+                            + basis.right[k] * (2.0 * x - 1.0) * half_w
+                            + down[k] * (y - 0.5) * len
+                    })
+                },
+                |x, y| [(2.0 * x - 1.0) as f32, (2.0 * y - 1.0) as f32],
+                [t, 0.45, 0.0],
+                KIND_PRECIP << 8,
+                i as u32,
+            );
+        }
+    }
+    (out, fallers.len())
+}
+
+/// The rain's and snow's colour (WGSL): lit as the world is, premultiplied.
+fn precip_wgsl() -> &'static str {
+    "// Rain (look 0): a soft streak, its quad's x across and y along; snow (1): a round flake.
+fn precip_colour(snow: u32, uv: vec2f, alpha: f32, rel: vec3f) -> vec4f {
+    var a = 0.0;
+    var c = vec3f(0.72, 0.78, 0.85);
+    if (snow == 1u) {
+        a = 1.0 - smoothstep(0.45, 1.0, length(uv));
+        c = vec3f(0.95, 0.96, 0.98);
+    } else {
+        a = (1.0 - smoothstep(0.3, 1.0, abs(uv.x))) * (1.0 - smoothstep(0.6, 1.0, abs(uv.y)));
+    }
+    a = a * alpha;
+    if (a < 0.01) {
+        return vec4f(0.0);
+    }
+    let y = frame.eye.x + rel.y;
+    let up = face_up(face_at(y));
+    var l = terrain_light(1.0, vec2f(1.0, 0.0));
+    l.direct = shadow_light(rel, up, l.direct);
+    let lit = lambert_lit(c, up, y, l);
+    return vec4f(lit * a, a);
+}
+"
+}
 
 /// The flecks' quads (relative to `eye`), each lying level on the water's surface, drawn out
 /// along its current (`crate::flecks::fleck_shape`: its quad coordinates x along the flow, y
@@ -440,11 +528,12 @@ pub fn quads(flames: &[Flame], basis: &Basis, seconds: f64) -> (Vec<f32>, usize,
 /// dwell-look's flame shading.
 pub fn source(animated: bool) -> String {
     format!(
-        "{}\n{}\n{}\n{}\n{}\n{}\nconst FLAME_PEAK: f32 = {:?};\n{WGSL}",
+        "{}\n{}\n{}\n{}\n{}\n{}\n{}\nconst FLAME_PEAK: f32 = {:?};\n{WGSL}",
         super::shaders::lighting_source(),
         dwell_look::flames::wgsl(animated),
         dwell_look::motes::wgsl(),
         fleck_wgsl(),
+        precip_wgsl(),
         super::waterfalls::wgsl(),
         super::blasts::wgsl(),
         FLAME_TUNABLES.peak as f32,
@@ -546,6 +635,14 @@ fn flame_colour(i: FlameVary) -> vec4f {
             discard;
         }
         return vec4f(flame_light(c), 0.0);
+    }
+    if (kind == 13u) {
+        // Rain or snow (dwell-look weather::fallers): lit, over what is behind.
+        let c = precip_colour(i.info & 0xffu, i.uv, i.rest.y, i.rel);
+        if (c.a < 0.01) {
+            discard;
+        }
+        return c;
     }
     if (kind >= 8u) {
         // A blast's smoke, dust or fireball (render/blasts.rs): smoke and dust lit over what is
@@ -682,6 +779,9 @@ pub struct FlameRenderer {
     pub falls_drawn: usize,
     /// Blast puffs drawn this frame.
     pub puffs_drawn: usize,
+    /// What falls near the eye this frame (m of water a second, as snow) and the drops drawn.
+    pub precip: (f64, bool),
+    pub precip_drawn: usize,
     /// Whether the motes move (a CPU adapter draws its few, still: `cpu_count`).
     animated: bool,
 }
@@ -846,6 +946,8 @@ impl FlameRenderer {
             flecks_drawn: 0,
             falls_drawn: 0,
             puffs_drawn: 0,
+            precip: (0.0, false),
+            precip_drawn: 0,
             animated,
         }
     }
@@ -899,6 +1001,17 @@ impl FlameRenderer {
         let (bq, nb) = super::blasts::blast_quads(puffs, eye, basis);
         data.extend(bq);
         self.puffs_drawn = nb;
+        // Rain or snow near the eye (LIVING_WORLD.md release 1).
+        let (pq, np) = precip_quads(
+            self.precip.0,
+            self.precip.1,
+            eye,
+            basis,
+            seconds,
+            self.animated,
+        );
+        data.extend(pq);
+        self.precip_drawn = np;
         let scene_end = (data.len() / VERTEX_FLOATS) as u32;
         let (arms_data, arms_glows, _) = quads(arms.as_slice(), basis, seconds);
         data.extend(arms_data);
@@ -1122,6 +1235,24 @@ mod tests {
         let colour = WGSL.split("fn flame_colour").nth(1).expect("the colour");
         let first_if = colour.find("if (").expect("a branch");
         assert!(colour.find("fwidth(i.uv)").expect("the footprint") < first_if);
+    }
+
+    #[test]
+    fn rain_and_snow_draw_their_drops_and_none_without_animation() {
+        // face-a-only: drops round an eye on face A; dwell-look's own test covers both faces.
+        let basis = Basis {
+            right: [1.0, 0.0, 0.0],
+            up: [0.0, 1.0, 0.0],
+            back: [0.0, 0.0, -1.0],
+        };
+        let eye = [10.0, 700.0, 10.0];
+        let rate = 10.0 / 1000.0 / 3600.0;
+        let (v, n) = precip_quads(rate, false, eye, &basis, 2.0, true);
+        assert!(n > 0 && v.len() == n * QUAD_VERTICES * VERTEX_FLOATS);
+        let (_, s) = precip_quads(rate, true, eye, &basis, 2.0, true);
+        assert_eq!(s, n, "as many flakes as drops");
+        assert_eq!(precip_quads(rate, false, eye, &basis, 2.0, false).1, 0);
+        assert_eq!(precip_quads(0.0, false, eye, &basis, 2.0, true).1, 0);
     }
 
     #[test]

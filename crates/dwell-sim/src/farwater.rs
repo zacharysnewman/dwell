@@ -48,6 +48,110 @@ struct Tile {
 /// The ground of a face's far cell (cx, cz): its surface (m, face-local), `WALL` outside.
 pub type GroundFn = Box<dyn Fn(i64, i64) -> f32 + Send + Sync>;
 
+/// A land tile's weather state (LIVING_WORLD.md release 1): per cell the soil's water and the
+/// snowpack's (m of water), the water the ground holds before rain runs off (m) and its
+/// temperature (°C; `NO_LAND` for sea and walls). Made the first time rain falls on its tile.
+struct LandTile {
+    soil: Box<[f32; TA]>,
+    snow: Box<[f32; TA]>,
+    cap: Box<[f32; TA]>,
+    celsius: Box<[i8; TA]>,
+}
+
+/// A cell's temperature where it isn't land.
+const NO_LAND: i8 = i8::MIN;
+
+/// What rain falls at a point (face-local x, z m) at the storms' clock (s): m of water a second.
+pub type PrecipFn = Box<dyn Fn(f64, f64, f64) -> f64 + Send + Sync>;
+/// A land cell's (cx, cz) soil capacity (m) and temperature (°C), or None for sea and walls.
+pub type LandFn = Box<dyn Fn(i64, i64) -> Option<(f32, f32)> + Send + Sync>;
+
+/// A face's weather (LIVING_WORLD.md release 1, `shared/weather/weather.json`): rain and snow from
+/// the storms over its land tiles, soaking into the soil, melting and drying, the excess running off
+/// into the far water (or, on covered cells, handed to the near water). Pure data and rules.
+pub struct Weather {
+    precip: PrecipFn,
+    land_of: LandFn,
+    /// The tiles with any land (found at the world's start).
+    land: Vec<(i64, i64)>,
+    tiles: HashMap<(i64, i64), Box<LandTile>>,
+    /// Water seconds run, and owed to the next weather step.
+    pub clock: f64,
+    owed: f64,
+    /// m³ fallen as rain and snow, evaporated from the soil, and run off (into the far water or
+    /// handed to the near).
+    pub fallen: f64,
+    pub evaporated: f64,
+    pub run_off: f64,
+    /// Run-off on covered cells, for the near water: (cell, m³).
+    pub near: Vec<((i64, i64), f64)>,
+}
+
+impl Weather {
+    pub fn new(precip: PrecipFn, land_of: LandFn) -> Self {
+        Self {
+            precip,
+            land_of,
+            land: Vec::new(),
+            tiles: HashMap::new(),
+            clock: 0.0,
+            owed: 0.0,
+            fallen: 0.0,
+            evaporated: 0.0,
+            run_off: 0.0,
+            near: Vec::new(),
+        }
+    }
+
+    /// The water held in soil and snow (m³).
+    pub fn held(&self, area: f64) -> f64 {
+        self.tiles
+            .values()
+            .map(|t| {
+                (0..TA)
+                    .filter(|&l| t.celsius[l] != NO_LAND)
+                    .map(|l| f64::from(t.soil[l]) + f64::from(t.snow[l]))
+                    .sum::<f64>()
+                    * area
+            })
+            .sum()
+    }
+
+    /// Land tile `k`, made (its capacity and temperature from the terrain) if new.
+    fn made(&mut self, k: (i64, i64)) -> &mut LandTile {
+        if !self.tiles.contains_key(&k) {
+            let (x0, z0) = (k.0 * T as i64, k.1 * T as i64);
+            let mut tile = LandTile {
+                soil: Box::new([0.0; TA]),
+                snow: Box::new([0.0; TA]),
+                cap: Box::new([0.0; TA]),
+                celsius: Box::new([NO_LAND; TA]),
+            };
+            for l in 0..TA {
+                if let Some((cap, c)) = (self.land_of)(x0 + (l % T) as i64, z0 + (l / T) as i64) {
+                    tile.cap[l] = cap;
+                    tile.celsius[l] = c.round().clamp(-127.0, 127.0) as i8;
+                }
+            }
+            self.tiles.insert(k, Box::new(tile));
+        }
+        self.tiles.get_mut(&k).expect("made above")
+    }
+
+    /// Land tiles made so far.
+    pub fn tiles(&self) -> usize {
+        self.tiles.len()
+    }
+
+    /// A cell's soil water, snow (m) and capacity, if its land tile is made.
+    pub fn cell(&self, cx: i64, cz: i64) -> Option<(f32, f32, f32)> {
+        let ((tx, x), (tz, z)) = (split(cx), split(cz));
+        let t = self.tiles.get(&(tx, tz))?;
+        let l = z * T + x;
+        Some((t.soil[l], t.snow[l], t.cap[l]))
+    }
+}
+
 /// One face's far water.
 pub struct FarGrid {
     pub params: Params,
@@ -66,6 +170,8 @@ pub struct FarGrid {
     pub sleep_band: f32,
     pub calm_s: f32,
     pub wake_band: f32,
+    /// The face's weather, when it has one.
+    pub weather: Option<Weather>,
 }
 
 fn split(c: i64) -> (i64, usize) {
@@ -89,7 +195,129 @@ impl FarGrid {
             sleep_band: 0.005,
             calm_s: f32::INFINITY,
             wake_band: 0.05,
+            weather: None,
         }
+    }
+
+    /// Finds the land tiles over the cells `lo` ..= `hi` (a tile with any land among a few samples
+    /// of its ground), for the weather.
+    pub fn find_land(&mut self, lo: (i64, i64), hi: (i64, i64)) {
+        let Some(w) = self.weather.as_mut() else {
+            return;
+        };
+        let t = T as i64;
+        let (tx0, tz0) = (lo.0.div_euclid(t), lo.1.div_euclid(t));
+        let (tx1, tz1) = (hi.0.div_euclid(t), hi.1.div_euclid(t));
+        let f = &self.ground_of;
+        let sea = self.sea;
+        w.land.clear();
+        for tz in tz0..=tz1 {
+            for tx in tx0..=tx1 {
+                let land = [
+                    (0, 0),
+                    (16, 16),
+                    (31, 0),
+                    (0, 31),
+                    (31, 31),
+                    (8, 24),
+                    (24, 8),
+                ]
+                .iter()
+                .any(|&(x, z)| {
+                    let g = f(tx * t + x, tz * t + z);
+                    g > sea && g < WALL
+                });
+                if land {
+                    w.land.push((tx, tz));
+                }
+            }
+        }
+    }
+
+    /// The weather over `dt` water seconds (run in steps of `stepS`): rain and snow on every land
+    /// tile from the storms (at its centre, at storm clock `storm` s, the game clock), soaking into
+    /// the soil up to its capacity, snow melting and soil drying by its temperature (`game_days`
+    /// a water second), the excess running off into the far water, or to `Weather::near` on
+    /// covered cells. Rain on standing water joins it.
+    pub fn weather_tick(&mut self, dt: f64, storm_per_s: f64) {
+        let rules = dwell_look::weather::WEATHER;
+        let Some(mut w) = self.weather.take() else {
+            return;
+        };
+        w.owed += dt;
+        w.clock += dt;
+        if w.owed < rules.step_s {
+            self.weather = Some(w);
+            return;
+        }
+        let step = std::mem::take(&mut w.owed);
+        let storm = w.clock * storm_per_s;
+        let game_days = step * storm_per_s / 86_400.0;
+        let area = f64::from(self.params.cell * self.params.cell);
+        let half = 0.5 * f64::from(self.params.cell);
+        let snow_below = rules.snow_below_c as f32;
+        let mut runoff: Vec<((i64, i64), f64)> = Vec::new();
+        let (mut fallen, mut evaporated) = (0.0f64, 0.0f64);
+        for k in 0..w.land.len() {
+            let (tx, tz) = w.land[k];
+            let (x0, z0) = (tx * T as i64, tz * T as i64);
+            let centre = |c: i64| (c + T as i64 / 2) as f64 * f64::from(self.params.cell) + half;
+            let rate = (w.precip)(centre(x0), centre(z0), storm).max(0.0);
+            if rate <= 0.0 && !w.tiles.contains_key(&(tx, tz)) {
+                continue; // never rained on: nothing held, nothing to dry
+            }
+            let tile = w.made((tx, tz));
+            let amount = (rate * step) as f32;
+            for l in 0..TA {
+                let c = tile.celsius[l];
+                if c == NO_LAND {
+                    continue;
+                }
+                let c = f32::from(c);
+                let mut input = 0.0f32;
+                if amount > 0.0 {
+                    fallen += f64::from(amount) * area;
+                    if c < snow_below {
+                        tile.snow[l] += amount;
+                    } else {
+                        input += amount;
+                    }
+                }
+                if tile.snow[l] > 0.0 {
+                    let m = (dwell_look::weather::melt(&rules, f64::from(c), game_days) as f32)
+                        .min(tile.snow[l]);
+                    tile.snow[l] -= m;
+                    input += m;
+                }
+                let soil = tile.soil[l] + input;
+                let e = (dwell_look::weather::evaporation(&rules, f64::from(c), game_days) as f32)
+                    .min(soil);
+                evaporated += f64::from(e) * area;
+                let soil = soil - e;
+                if soil > tile.cap[l] {
+                    let excess = soil - tile.cap[l];
+                    tile.soil[l] = tile.cap[l];
+                    runoff.push((
+                        (x0 + (l % T) as i64, z0 + (l / T) as i64),
+                        f64::from(excess) * area,
+                    ));
+                } else {
+                    tile.soil[l] = soil;
+                }
+            }
+        }
+        w.fallen += fallen;
+        w.evaporated += evaporated;
+        for ((cx, cz), v) in runoff {
+            w.run_off += v;
+            if self.covered(cx, cz) {
+                w.near.push(((cx, cz), v));
+            } else {
+                self.add_volume(cx, cz, v);
+                self.brought += v;
+            }
+        }
+        self.weather = Some(w);
     }
 
     /// Tiles asleep.
@@ -430,6 +658,25 @@ impl FarGrid {
                 }
             }
         }
+        // The weather's land tiles: soil and snow (capacity and temperature are the terrain's,
+        // made again), and its clock.
+        match &self.weather {
+            Some(w) => {
+                out.push(1);
+                out.extend_from_slice(&w.clock.to_le_bytes());
+                out.extend_from_slice(&(w.tiles.len() as u32).to_le_bytes());
+                for (&(tx, tz), t) in &w.tiles {
+                    out.extend_from_slice(&tx.to_le_bytes());
+                    out.extend_from_slice(&tz.to_le_bytes());
+                    for a in [&t.soil, &t.snow] {
+                        for v in a.iter() {
+                            out.extend_from_slice(&v.to_le_bytes());
+                        }
+                    }
+                }
+            }
+            None => out.push(0),
+        }
     }
 
     /// Restores [`FarGrid::save`]'s bytes from `b[*at..]`, moving `at` past them; None if short.
@@ -459,6 +706,37 @@ impl FarGrid {
             tile.qx.copy_from_slice(&qx);
             tile.qz.copy_from_slice(&qz);
             tile.wet = d.iter().any(|&v| v > 0.0);
+        }
+        // The weather's land tiles (a record from before 0.80 ends here: its land starts dry).
+        let mut take = |n: usize| -> Option<&[u8]> {
+            let s = b.get(*at..*at + n)?;
+            *at += n;
+            Some(s)
+        };
+        let Some(flag) = take(1) else { return Some(()) };
+        if flag[0] == 1 {
+            let clock = f64::from_le_bytes(take(8)?.try_into().ok()?);
+            let n = u32::from_le_bytes(take(4)?.try_into().ok()?) as usize;
+            let mut land = Vec::with_capacity(n);
+            for _ in 0..n {
+                let tx = i64::from_le_bytes(take(8)?.try_into().ok()?);
+                let tz = i64::from_le_bytes(take(8)?.try_into().ok()?);
+                let mut arrays = [[0.0f32; TA]; 2];
+                for a in &mut arrays {
+                    for v in a.iter_mut() {
+                        *v = f32::from_le_bytes(take(4)?.try_into().ok()?);
+                    }
+                }
+                land.push(((tx, tz), arrays));
+            }
+            if let Some(w) = self.weather.as_mut() {
+                w.clock = clock;
+                for ((tx, tz), [soil, snow]) in land {
+                    let tile = w.made((tx, tz));
+                    tile.soil.copy_from_slice(&soil);
+                    tile.snow.copy_from_slice(&snow);
+                }
+            }
         }
         Some(())
     }
@@ -846,6 +1124,43 @@ pub fn head_springs(map: &WorldMap) -> Vec<HeadSpring> {
         .collect()
 }
 
+/// A face's weather over its terrain (LIVING_WORLD.md): rain from the clouds' weather field (keyed
+/// by the world seed and face, over the map's heights, as clients bake it) by the weather's rules;
+/// each land cell's soil capacity by its ground's height and slope on the map, its temperature the
+/// climate's (`celsius_at`, as the snow line reads it).
+pub fn weather_for(world_seed: u64, face_b: bool, g: &TerrainGenerator, cell: f32) -> Weather {
+    let rules = dwell_look::weather::WEATHER;
+    let clouds = &dwell_look::clouds::CLOUDS;
+    let seed = dwell_look::weather_field::face_seed(world_seed, face_b);
+    let depth = (
+        clouds.weather_field.depth_min,
+        clouds.weather_field.depth_max,
+    );
+    let t = g.clone();
+    let precip = move |x: f64, z: f64, storm: f64| {
+        let ground = |x: f64, z: f64| t.map_height(x, z);
+        let c = dwell_look::weather_field::cell_at(clouds, seed, x, z, storm, &ground);
+        // Rain or snow is the cell's to decide (by its own temperature): here the amount.
+        dwell_look::weather::precipitation(&rules, &c, depth, 10.0).rate
+    };
+    let t = g.clone();
+    let c = f64::from(cell);
+    let land_of = move |cx: i64, cz: i64| {
+        let (x, z) = ((cx as f64 + 0.5) * c, (cz as f64 + 0.5) * c);
+        let h = t.map_height(x, z)?;
+        if h <= 0.0 {
+            return None; // the sea
+        }
+        let dx = t.map_height(x + c, z).unwrap_or(h) - t.map_height(x - c, z).unwrap_or(h);
+        let dz = t.map_height(x, z + c).unwrap_or(h) - t.map_height(x, z - c).unwrap_or(h);
+        let slope = dx.hypot(dz) / (2.0 * c);
+        let cap = dwell_look::weather::soil_capacity(&rules, h, slope) as f32;
+        let celsius = t.celsius_at(x as i64, z as i64, h) as f32;
+        Some((cap, celsius))
+    };
+    Weather::new(Box::new(precip), Box::new(land_of))
+}
+
 /// A world's far water: one [`FarGrid`] a face, over the face's natural ground (no carving), with
 /// springs at its map's river heads.
 pub struct FarWater {
@@ -863,8 +1178,14 @@ pub struct FarWater {
 }
 
 impl FarWater {
-    /// The far water of both faces of a world's terrain, on `cell` m cells.
-    pub fn for_terrain(a: &TerrainGenerator, b: &TerrainGenerator, cell: f32) -> Self {
+    /// The far water of both faces of a world's terrain (world seed `world_seed`), on `cell` m
+    /// cells, each face with its weather (rain and snow from the storms, LIVING_WORLD.md).
+    pub fn for_terrain(
+        world_seed: u64,
+        a: &TerrainGenerator,
+        b: &TerrainGenerator,
+        cell: f32,
+    ) -> Self {
         let face = |g: &TerrainGenerator| {
             let terrain = g.clone();
             let world = g.world();
@@ -886,16 +1207,14 @@ impl FarWater {
             grid
         };
         let mut far = Self::new([face(a), face(b)]);
+        for (fb, g) in [(false, a), (true, b)] {
+            far.faces[usize::from(fb)].weather = Some(weather_for(world_seed, fb, g, cell));
+        }
         let r = (a.map().size.world_radius_m() as f64 / f64::from(cell)).ceil() as i64;
         far.bounds = ((-r, -r), (r, r));
-        for (fb, g) in [(false, a), (true, b)] {
-            for s in head_springs(g.map()) {
-                let ground = g
-                    .ground_without_water(s.x as i32, s.z as i32)
-                    .unwrap_or(0.0);
-                far.add_spring(fb, s.x, s.z, s.rate as f32, ground);
-            }
-        }
+        // No springs (owner, 2026-12-13: "No springs, rain and snow only", LIVING_WORLD.md): the
+        // weather is the water's only source. `head_springs` and `add_spring` stay for tools,
+        // tests and scenes.
         far
     }
 
@@ -917,6 +1236,10 @@ impl FarWater {
             return;
         }
         self.started = true;
+        let (lo, hi) = self.bounds;
+        for g in &mut self.faces {
+            g.find_land(lo, hi);
+        }
         if self.start_dry {
             return;
         }
@@ -973,6 +1296,11 @@ impl FarWater {
 
     /// Runs `dt` water seconds on both faces, each in steps as long as its deepest water allows.
     pub fn step(&mut self, dt: f64) {
+        // The storms run on the game clock (the build's default day; a world's own day later).
+        let storm_per_s = 86_400.0 / dwell_look::daynight::DAY_NIGHT.day_length_s().max(1.0);
+        for g in &mut self.faces {
+            g.weather_tick(dt, storm_per_s);
+        }
         for (g, deepest) in self.faces.iter_mut().zip(self.deepest.iter_mut()) {
             // Water put in since the last step (an exchange, a fill) may be deeper than any step saw.
             *deepest = deepest.max(g.deepest());
@@ -1171,6 +1499,109 @@ mod tests {
             balance.abs() < 1e-3 * ready.brought,
             "unbalanced by {balance} m³"
         );
+    }
+
+    /// A flat walled patch of land (64 × 64 cells, 2 m up, no sea) under steady rain (`rate` m/s)
+    /// at `celsius`, soil holding `cap` m.
+    fn rained_on(rate: f64, celsius: f32, cap: f32) -> FarGrid {
+        let ground = |x: i64, z: i64| {
+            if (0..64).contains(&x) && (0..64).contains(&z) {
+                2.0
+            } else {
+                WALL
+            }
+        };
+        let mut far = FarGrid::new(32.0, -1.0e9, Box::new(ground));
+        far.weather = Some(Weather::new(
+            Box::new(move |_, _, _| rate),
+            Box::new(move |x, z| {
+                ((0..64).contains(&x) && (0..64).contains(&z)).then_some((cap, celsius))
+            }),
+        ));
+        far.find_land((0, 0), (63, 63));
+        far
+    }
+
+    fn weather_for(far: &mut FarGrid, secs: f64) {
+        let mut t = 0.0;
+        while t < secs {
+            far.weather_tick(1.0, 72.0);
+            far.step(1.0);
+            t += 1.0;
+        }
+    }
+
+    // face-a-only: one face's grid in its own frame.
+    #[test]
+    fn rain_soaks_in_up_to_the_soils_capacity_then_runs_off() {
+        // 36 mm an hour on soil holding 30 mm: dry for the first ~50 minutes (less what dries), then
+        // standing water.
+        let rate = 0.036 / 3600.0;
+        let mut far = rained_on(rate, 20.0, 0.03);
+        weather_for(&mut far, 1200.0);
+        let w = far.weather.as_ref().unwrap();
+        let (soil, snow, cap) = w.cell(10, 10).unwrap();
+        assert!(
+            soil > 0.0 && soil < cap && snow == 0.0,
+            "soaking: {soil} m of {cap}"
+        );
+        assert_eq!(w.run_off, 0.0, "nothing runs off before the soil is full");
+        assert_eq!(far.wet_cells(0.0), 0);
+        weather_for(&mut far, 6000.0);
+        let w = far.weather.as_ref().unwrap();
+        let (soil, _, cap) = w.cell(10, 10).unwrap();
+        assert!((soil - cap).abs() < 1e-6, "full: {soil}");
+        assert!(
+            w.run_off > 0.0 && far.wet_cells(0.0) > 0,
+            "the excess stands as water"
+        );
+        // Every drop accounted for: held in the soil, dried, or run off into the far water.
+        let area = 32.0 * 32.0;
+        let held = w.held(area);
+        let balance = w.fallen - held - w.evaporated - w.run_off;
+        assert!(
+            balance.abs() < 1e-3 * w.fallen,
+            "unbalanced by {balance} m³ of {}",
+            w.fallen
+        );
+        assert!((far.stored() + far.taken - w.run_off).abs() < 1e-3 * w.run_off);
+    }
+
+    // face-a-only: as above.
+    #[test]
+    fn soil_and_snow_are_saved_with_the_far_water() {
+        let mut far = rained_on(0.036 / 3600.0, 20.0, 0.03);
+        weather_for(&mut far, 1800.0);
+        let mut bytes = Vec::new();
+        far.save(&mut bytes);
+        let mut back = rained_on(0.036 / 3600.0, 20.0, 0.03);
+        let mut at = 0;
+        back.restore(&bytes, &mut at).expect("the record");
+        assert_eq!(at, bytes.len(), "read to its end");
+        let (a, b) = (
+            far.weather.as_ref().unwrap(),
+            back.weather.as_ref().unwrap(),
+        );
+        assert!(a.held(1024.0) > 0.0);
+        assert!(
+            (a.held(1024.0) - b.held(1024.0)).abs() < 1e-6,
+            "{} vs {}",
+            a.held(1024.0),
+            b.held(1024.0)
+        );
+        assert_eq!(a.clock, b.clock);
+        assert_eq!(a.cell(10, 10), b.cell(10, 10));
+    }
+
+    // face-a-only: as above.
+    #[test]
+    fn below_freezing_it_snows_and_nothing_runs_off() {
+        let mut far = rained_on(0.036 / 3600.0, -5.0, 0.0);
+        weather_for(&mut far, 3600.0);
+        let w = far.weather.as_ref().unwrap();
+        let (soil, snow, _) = w.cell(10, 10).unwrap();
+        assert!(snow > 0.03 && soil == 0.0, "snow {snow} m, soil {soil} m");
+        assert_eq!(w.run_off, 0.0);
     }
 
     // face-a-only: as above.

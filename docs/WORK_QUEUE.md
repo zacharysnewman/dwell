@@ -167,6 +167,40 @@ Starting with just springs as headwaters."
    the simulation, in fact let's roll those back and just have 2D clouds in all performance settings. And let's go with
    storms over the climate map, it seems like we could use this to show the proper clouds, perhaps." Storms over the
    climate map; the storms may drive the clouds shown.
+   Q4, the pace (life on the game clock, water real-time / everything real-time / a world setting) → "Life on the game
+   clock, water real-time": weather, snowmelt and life on the game clock (grass in in-game days, trees in in-game
+   years: a few real hours), water at real speed.
+   Q5, the springs once weather is the source (groundwater feeds real springs / no springs, rain and snow only / keep
+   the head springs for now) → "No springs, rain and snow only": rivers run from runoff and snowmelt alone.
+   Q6, rain that lands (soaks into soil moisture / all runs off / runs off then evaporates) → "Soaks into soil
+   moisture": soil holds rain up to its capacity by material (sand little, loam more, rock none), dries by
+   evaporation over days, only the excess runs off; life reads the soil moisture.
+   Q7, the first release (weather and water first / bare world and life first / everything in one) → "Weather and
+   water first": release 1 weather, snow, soil moisture and runoff on a bare world; release 2 life sprouting;
+   release 3 trees dying by water. Written up: [proposals/LIVING_WORLD.md](proposals/LIVING_WORLD.md).
+   Q8, how soon rivers appear (in-game days / weeks / within an hour of play) → "Fast, within an hour of play time":
+   exaggerated rain, tunable data.
+   Q9, where the weather runs (everywhere always / near players with catch-up) → "Everywhere, always".
+   Owner (2026-12-13): "Can you document this as the vision. And yes, ground should soak up rain. But this should also
+   theoretically make the ground moist for plant growing (not inherently allow plant growing, but increase its ability
+   to do so if it's enough to grow plants before it dries up). I do like the idea of having world settings for
+   simulation speeds add that as a future item." Documented as the vision in FUTURE.md; soil moisture raises the
+   ground's ability to grow plants (only moisture that lasts long enough grows them); world settings for simulation
+   speeds added to FUTURE.md.
+   Owner (2026-12-13): "Here's an ideal. If we can make our simulation systems pure data-based systems with visual
+   representations we should more easily be able to run them separately and optimize them." Recorded in FUTURE.md's
+   vision as the systems' shape; LIVING_WORLD.md's weather, snow and soil follow it.
+   Owner (2026-12-13): "Yes let's make it a rule with a note to bring it up if that rule needs more thought for a system,
+   if it's not feasible for a specific reason. Yes continue with release 1" Made a rule in CLAUDE.md ("simulations are
+   pure data, drawn by views") and AGENT_QUICKSTART.md. **Go on LIVING_WORLD.md release 1** (weather and water on a
+   bare world).
+   Owner (2026-12-13): "Continue, that soil capacity design may need revisiting later." (Release 1 takes soil capacity
+   from the ground's slope and height over the sea, not each block; to revisit.)
+   Release 1 so far (2026-12-13, branch `claude/dead-world-design`, not merged): R1a–R1d and R1f built and tested
+   (LIVING_WORLD.md §4). Left: R1e, what's drawn (rain and snow falling: a new particle kind in render/flames.rs, whose
+   kinds 5–7 are the waterfalls' and 8+ the blasts', so it needs its own number), wet ground, snow cover; the 2D clouds
+   following the storms; then the release (a new compatibility line) and a look in the browser.
+   Owner (2026-12-13): "Continue" (R1e on).
    **Separate request (2026-12-13): the 3D (volumetric) clouds rolled back, 2D clouds in every performance setting.**
    **Owner should see:** the 2D clouds on every preset (Low to Ultra), no volumetric clouds anywhere.
    Built (2026-12-13): the Clouds setting is Off or On (the 2D deck) on every preset; a stored Medium or High reads as

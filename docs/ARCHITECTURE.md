@@ -3884,6 +3884,18 @@ flow routed down, each pond on a way to its spill plus its critical-flow head, t
 seed 0: 4.7 s natively) unless it **starts dry** (`ServerConfig::dry_start`, the New world form's Rivers, `&rivers=dry`).
 The far water is saved after the near record (`FARW`).
 
+**Weather as the water's source** **[in progress, release 1]** ([`proposals/LIVING_WORLD.md`](./proposals/LIVING_WORLD.md);
+owner, 2026-12-13): no springs; rain and snow are the only water. Rules as data (`shared/weather/weather.json` →
+`dwell-look` `weather.rs`, pure data and rules, CLAUDE.md "simulations are pure data"): rain where the clouds' weather
+field (`weather_field::cell_at`, keyed by the world seed and face, over the map's heights) is humid past `rainFrom`,
+heavier with the cloud's depth; snow below `snowBelowC` by the climate (`celsius_at`); the storms on the game clock.
+Each face's far grid has a `Weather`: land tiles (per 32 m cell: soil water, snow, capacity by the map's height and
+slope, temperature), stepped every `stepS`: rain into the snowpack or the soil, melt and evaporation per game day, the
+excess running off into the far water (or, on covered cells, poured into the near water); saved with the far water.
+Clients draw what falls at the eye by the same rules (`game::precip_at`; `weather::fallers`, the particle pass's kind
+13). The **Living** world (`shared/worldgen/worlds/living.json`, the New world form's default) is the default terrain
+made bare. Not yet: wet ground and snow cover drawn, the 2D clouds following the storms.
+
 [ADR 0060](./adr/0060-water-surface-grid.md), [`WATER_SURFACE_GRID.md`](./WATER_SURFACE_GRID.md). Water is
 a **surface grid**: a depth on each 1 m column of ground, moving to its four neighbours across their
 shared faces by the local-inertial shallow-water law (θ-weighting 0.95, Manning friction from the

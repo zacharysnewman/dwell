@@ -7569,6 +7569,9 @@ impl crate::game::Scene for Renderer {
     fn set_growth_day(&mut self, day: f64) {
         Renderer::set_growth_day(self, day);
     }
+    fn set_precip(&mut self, rate: f64, snow: bool) {
+        self.flames.precip = (rate, snow);
+    }
     fn set_day(&mut self, day: &DayState, seconds: f64) {
         Renderer::set_day(self, day, seconds);
     }

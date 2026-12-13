@@ -1,0 +1,19 @@
+{
+  "$comment": "The living world (owner, 2026-12-13: \"I think what I want is a \\\"initial dead world\\\" to start and then have it evolve from the systems in place\"; docs/proposals/LIVING_WORLD.md): the build's terrain with its default biome made bare (dirt ground, its snow band bare too: snow comes from the weather's snowpack; no decorations, no placements), so a new world starts as bare land with the seas full and the weather brings its water (and, in later releases, its life). The New world form offers it first.",
+  "name": "test:living",
+  "newWorld": {
+    "label": "Living",
+    "description": "Bare land and full seas: rain and snow make the rivers, and life will follow the water."
+  },
+  "biomes": [
+    {
+      "biome": "dwell:default",
+      "bands": [
+        { "name": "meadow", "ground": "dwell:dirt", "under": "dwell:dirt", "rock": "dwell:stone", "shoreBlock": "dwell:sand" },
+        { "name": "snow", "from": 1550, "ground": "dwell:dirt", "under": "dwell:dirt", "rock": "dwell:stone", "shoreBlock": "dwell:sand" }
+      ],
+      "decorations": [],
+      "placements": []
+    }
+  ]
+}

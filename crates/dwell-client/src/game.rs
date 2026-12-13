@@ -144,6 +144,34 @@ impl Default for EffectSettings {
 /// What the game draws through (the wgpu renderer, or a recorder in tests). The terrain part is
 /// [`TerrainRenderer`]'s: each chunk's and section's meshes; the rest is the camera, players,
 /// outline, lines and stats.
+/// What falls at `eye` (world m) at storm clock `storm` s (the server's weather rules,
+/// `dwell_sim::farwater::weather_for`): the rate (m of water a second) and whether as snow.
+pub fn precip_at(
+    terrain: &dwell_worldgen::BifacialTerrain,
+    world_seed: u64,
+    eye: [f64; 3],
+    storm: f64,
+) -> (f64, bool) {
+    let face = FaceFrame::at_height(eye[1]);
+    let local = terrain.local(face.face);
+    let clouds = &dwell_look::clouds::CLOUDS;
+    let seed = dwell_look::weather_field::face_seed(world_seed, face.is_b());
+    let ground = |x: f64, z: f64| local.map_height(x, z);
+    let (x, z) = (eye[0], eye[2]);
+    let Some(h) = ground(x, z) else {
+        return (0.0, false);
+    };
+    let cell = dwell_look::weather_field::cell_at(clouds, seed, x, z, storm, &ground);
+    let depth = (
+        clouds.weather_field.depth_min,
+        clouds.weather_field.depth_max,
+    );
+    let celsius = local.celsius_at(x as i64, z as i64, h.max(0.0));
+    let p =
+        dwell_look::weather::precipitation(&dwell_look::weather::WEATHER, &cell, depth, celsius);
+    (p.rate, p.snow)
+}
+
 pub trait Scene: TerrainRenderer {
     fn set_player(&mut self, id: u32, view: Option<PlayerView>);
     /// The creatures to draw this frame, each with its flood light (ADR 0073).
@@ -277,6 +305,8 @@ pub trait Scene: TerrainRenderer {
     fn set_block_shake(&mut self, _shake: Option<crate::render::BlockShake>) {}
     /// The world's growth day (the server's tree records' days): far trees drawn grown to it.
     fn set_growth_day(&mut self, _day: f64) {}
+    /// What falls at the eye (m of water a second; as snow): rain or snow drawn round it.
+    fn set_precip(&mut self, _rate: f64, _snow: bool) {}
     /// Outlines the targeted block: its cell's minimum corner and the box in the cell (min, max
     /// corner; `dwell_world::edit::target_box`), or none.
     fn set_block_outline(&mut self, cell: Option<[f64; 3]>, bounds: ([f32; 3], [f32; 3]));
@@ -968,6 +998,11 @@ pub struct Game<S: Scene> {
     /// herds seen to ~2.5 km); set by the shell once the world maps are installed, never computed
     /// here. None: such heads wait for the chunks.
     pub far_terrain: Option<std::sync::Arc<dwell_worldgen::BifacialTerrain>>,
+    /// The eye drawn last on the player's own view, what falls there (m of water a second; as
+    /// snow) and when it was last worked out (ms): the weather drawn (LIVING_WORLD.md release 1).
+    precip_eye: Option<[f64; 3]>,
+    precip: (f64, bool),
+    precip_at_ms: f64,
     /// Graphics → Far herds: the far ecology's herds drawn past the near creatures.
     pub far_herds_shown: bool,
     far_stale: bool,
@@ -1577,6 +1612,9 @@ impl<S: Scene> Game<S> {
             ecology: None,
             far_heads: Vec::new(),
             far_terrain: None,
+            precip_eye: None,
+            precip: (0.0, false),
+            precip_at_ms: f64::NEG_INFINITY,
             far_herds_shown: true,
             far_stale: false,
             ecology_on: false,
@@ -6401,6 +6439,7 @@ impl<S: Scene> Game<S> {
             self.scene
                 .borrow_mut()
                 .set_camera(drawn_eye, v.yaw, v.pitch, face, v.roll);
+            self.precip_eye = Some(drawn_eye);
             self.aim_from = (self.helm_blend >= 1.0).then_some(drawn_eye);
             self.listener = listener(eye, yaw, pitch, face);
             let ready = self.terrain_ready();
@@ -6666,6 +6705,23 @@ impl<S: Scene> Game<S> {
         let growth_day =
             self.clock.seconds(now_ms).unwrap_or(0.0) / self.world_day.day_length_s().max(1.0);
         self.scene.borrow_mut().set_growth_day(growth_day);
+        // What falls at the eye, by the server's weather rules (LIVING_WORLD.md release 1), worked
+        // out every half second.
+        if let (Some(eye), Some(terrain)) = (self.precip_eye, self.far_terrain.as_ref()) {
+            if now_ms - self.precip_at_ms > 500.0 {
+                self.precip_at_ms = now_ms;
+                let world_s = self.clock.seconds(now_ms).unwrap_or(0.0);
+                self.precip = precip_at(
+                    terrain,
+                    self.world_seed,
+                    eye,
+                    dwell_look::weather::storm_seconds(world_s, self.world_day.day_length_s()),
+                );
+            }
+            self.scene
+                .borrow_mut()
+                .set_precip(self.precip.0, self.precip.1);
+        }
         self.pool.borrow_mut().day = growth_day;
         // On another grid the view is in its frame: the sky's directions turned into it, its own
         // far disc not drawn (MOON_WORLD.md §7.3).

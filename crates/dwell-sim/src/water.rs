@@ -676,6 +676,7 @@ impl Water {
         };
         let far = (FLOW.far_on == 1).then(|| {
             Box::new(crate::farwater::FarWater::for_terrain(
+                world_seed,
                 terrain.local(dwell_world::Face::A),
                 terrain.local(dwell_world::Face::B),
                 FLOW.far_cell_m as f32,
@@ -1244,6 +1245,27 @@ impl Water {
             }
         }
         far.step(dt);
+        // Rain run off on covered cells: poured over the near columns there, made on the ground
+        // (what has nowhere to go yet waits as owed water).
+        for b in [false, true] {
+            let near = far.faces[usize::from(b)]
+                .weather
+                .as_mut()
+                .map(|w| std::mem::take(&mut w.near))
+                .unwrap_or_default();
+            for ((cx, cz), v) in near {
+                let (ground, _) = far.faces[usize::from(b)].cell(cx, cz);
+                let top = f64::from(ground) + 2.0;
+                let key = (b, cx as i32, cz as i32);
+                let cols = Self::far_cols(key.1, key.2);
+                let put = self.far_pour(far_frame(b), &cols, top, v, false);
+                self.far_in -= put; // the weather's water, not the far water's
+                if put < v {
+                    let owed = self.far_owed.entry(key).or_insert((0.0, top));
+                    owed.0 += v - put;
+                }
+            }
+        }
         self.far = Some(far);
     }
 
