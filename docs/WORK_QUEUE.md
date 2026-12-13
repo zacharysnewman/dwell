@@ -126,6 +126,13 @@ Starting with just springs as headwaters."
    Built (2026-12-12, 0.79.0, a new compatibility line): no carving; springs at the river heads; water on real time;
    the far water on (coupled, sleeping, saved); the ready fill at a new world's start; New world → Rivers (Ready, Dry
    start). SPRING_RIVERS.md §§12–13.
+   Owner (2026-12-13), asked to check 0.79 in the browser (a spring, a pond, a river mouth on seed 0): "Yeah".
+   Looked (0.79, seed 0, M1 Air, High; `examples/far_look.rs` natively, the bench in Chrome): the biggest spring (12050,
+   9850, 2 m³/s) stands in a pond the ready fill made (~12 m deep, 36,000 m³ handed to the near water). Found: trees
+   stand in the ponds (placed for dry ground); white patches on the pond (to look at: cloud reflections?); 38 fps at
+   the pond (GPU 22 ms); the pond stops at the loaded edge (far water not drawn, as decided); the map's old mouth
+   (12150, 19950) has no river reaching it (the water finds its own way to the sea now). A local build must rebuild
+   the wasm after a `flow.json` change (my first shots ran an old wasm with the far water off).
    **Owner should see (far water):** a flood released upriver reaching the river's end while the player is elsewhere,
    arriving when the water would; a dammed river drying downstream when the missing water would have reached it.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at

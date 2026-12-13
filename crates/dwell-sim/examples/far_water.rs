@@ -18,6 +18,34 @@ fn main() {
     let hours: f64 = args.get(2).and_then(|a| a.parse().ok()).unwrap_or(1.0);
     let out = args.get(3).cloned().unwrap_or_else(|| ".".into());
 
+    if std::env::var("FAR_SPRINGS").is_ok() {
+        // Each face A spring: where, its rate and the natural ground there (for a look in game).
+        let g = TerrainGenerator::new(dwell_worldgen::bifacial::face_seed(seed, Face::A));
+        let mut sp = dwell_sim::farwater::head_springs(g.map());
+        sp.sort_by(|a, b| b.rate.total_cmp(&a.rate));
+        for s in sp.iter().take(12) {
+            let ground = g
+                .ground_without_water(s.x as i32, s.z as i32)
+                .unwrap_or(f32::NAN);
+            println!(
+                "spring x {:.0} z {:.0}: {:.2} m³/s, ground {ground:.1} m",
+                s.x, s.z, s.rate
+            );
+        }
+        // The biggest mouths (rivers ending in the sea).
+        let mut mouths: Vec<_> = g
+            .map()
+            .rivers
+            .iter()
+            .filter(|r| r.end == dwell_worldgen::worldmap::RiverEnd::Sea)
+            .filter_map(|r| r.path.last().copied())
+            .collect();
+        mouths.sort_by(|a, b| b.discharge.total_cmp(&a.discharge));
+        for v in mouths.iter().take(4) {
+            println!("mouth x {:.0} z {:.0}: {:.2} m³/s", v.x, v.z, v.discharge);
+        }
+        return;
+    }
     if std::env::var("FAR_WORLD").is_ok() {
         world_start(seed);
         return;
