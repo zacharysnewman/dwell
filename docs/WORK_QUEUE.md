@@ -60,6 +60,8 @@ Starting with just springs as headwaters."
    the lakes", then corrected: "Sorry, no oceans either". No generated water at all: only springs; low ground stays dry
    until rivers reach it. The owner noted an existing design for rivers from springs only: G1 (WATER_SURFACE_GRID.md,
    decided 2026-12-03); these answers go further (heads only, live growth, no banks, no generated lakes or sea).
+   Owner (2026-12-12): "We need to have an edge of bedrock around the world up to "sea level"". A bedrock rim round
+   the disc's edge, its top at sea level, so water that reaches the edge pools instead of pouring off.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at
    a visible spring.
 
