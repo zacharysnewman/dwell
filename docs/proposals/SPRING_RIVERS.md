@@ -191,3 +191,9 @@ a test).
   settles to: tests run small fixtures from dry to steady and compare with the one-pass fill. A literal fast run of
   seed 0 from dry is ~6 months of water time (~100 hours of CPU at today's 23 ms a water second), so first load uses the
   one-pass fill unless the grid gets far faster.
+- **Water on real time (owner, 2026-12-12):** "Let's try real time and we may want to increase it, once we have a
+  build." Built: water time is real time × the world's water speed (default 1). The far grid's 22–27 ms a water second
+  is then ~2 % of a core.
+- **Sleep would save most of it:** six water hours after the ready fill (grids aligned), 863 of 1,149 wet tiles (75 %)
+  moved under 5 mm in the last hour. Far tiles get the near water's sleep (F2b). In those six hours only 1,531 m³
+  reached the sea: the ready fill's flow head (above) is needed.

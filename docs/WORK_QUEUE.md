@@ -115,6 +115,9 @@ Starting with just springs as headwaters."
    the game clock since Phase 53 (72 water seconds a real second). Asked which clock (real time / game clock / in
    between) → "Let's try real time and we may want to increase it, once we have a build." Water time becomes real time
    × the world's water speed (default 1).
+   Built: water on real time (`water_run_s`, tests). Owner: "Calm tiles sleeping seems like a reasonable optimization
+   though, I thought we were doing this already?" (the near water's chunks sleep; the new far grid's tiles don't yet):
+   75 % of the far tiles are calm after six water hours; F2b gives them the near water's sleep.
    **Owner should see (far water):** a flood released upriver reaching the river's end while the player is elsewhere,
    arriving when the water would; a dammed river drying downstream when the missing water would have reached it.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at
