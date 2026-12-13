@@ -197,3 +197,24 @@ a test).
 - **Sleep would save most of it:** six water hours after the ready fill (grids aligned), 863 of 1,149 wet tiles (75 %)
   moved under 5 mm in the last hour. Far tiles get the near water's sleep (F2b). In those six hours only 1,531 m³
   reached the sea: the ready fill's flow head (above) is needed.
+
+## 12. F2 built (2026-12-12; off until F3: `flow.json` `farOn` 0)
+
+- **F2a, the sparse far grid** (`dwell-sim` `farwater.rs`): 32 m cells in 32 × 32 tiles made only where water has
+  been, ground sampled when a tile is made; the same law as `watergrid.rs` (`face_flow`, shared). It steps as the
+  dense grid does (a test, within 0.1 mm). Seed 0's ready state: 27 ms a water second, 53 MB (dense: 273 MB).
+- **F2b, in the water:** `Water::for_world` builds `FarWater` (a grid a face over `ground_without_water`, springs at
+  each face's river heads, `head_springs`: a test checks each river system's springs carry its mouth's flow) when
+  `farOn` is 1; `Water::step` runs it each water tick.
+- **F2c, the coupling:** a far cell is **covered** while any terrain chunk of its column is loaded; its law stops.
+  Each water tick every covered/uncovered edge carries the law's flow between the far cell and the near water's mean
+  level along that side: in, poured into the near edge columns (made where the world has a floor); out, taken from
+  them, the far cell getting exactly what was taken. A newly covered cell's water, less what the near water read
+  from its reloaded blocks, is poured to the far level (what can't be poured yet is owed); an uncovered cell takes
+  the near water there. Edges on the sea exchange nothing (the near water's held sea meets it). Tests on both faces:
+  flow in, flow out, unloading, reloading after a flood came meanwhile; each conserves the water.
+- **F2d, saving:** the far water's wet tiles follow the chunks in the water record; older records end before them.
+- **Open:** far tiles don't sleep yet (75 % could, §11); a far cell's ground is the seed's, so a dam a player built
+  and left doesn't hold the far water back once its chunks unload (to re-measure a cell's ground from the saved
+  chunk); a column whose water spans several chunks heightwise counts only the chunks loaded when it is covered.
+
