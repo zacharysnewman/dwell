@@ -2161,3 +2161,30 @@ dwell_world::both_faces!(
         assert!(plain.water.restore(&bytes, |_| 0).is_some());
     }
 );
+
+dwell_world::both_faces!(
+    fn a_spring_in_loaded_world_pours_into_the_near_water(f: FaceFrame) {
+        let mut s = far_scene(f);
+        s.run(1);
+        let floor = m_of_row(BASE) as f32;
+        let b = f.is_b();
+        s.water
+            .far
+            .as_mut()
+            .unwrap()
+            .add_spring(b, 40.5, 8.5, 0.5, floor);
+        s.run(60);
+        let far = s.water.far.as_ref().unwrap();
+        let brought = far.faces[usize::from(b)].brought;
+        assert!(
+            (brought - 30.0).abs() < 0.5,
+            "0.5 m³/s for 60 s: {brought} m³"
+        );
+        assert!(s.level(40, 8).is_some(), "the spring's column is wet");
+        let total = far_total(&s);
+        assert!(
+            (total - brought).abs() < 1e-3 * brought,
+            "{brought} m³ brought, {total} held"
+        );
+    }
+);

@@ -18,6 +18,12 @@ owner reported live in [`BUGS.md`](BUGS.md); this file links to them rather than
 | Far ecology's look | Not drawn far away or in local worlds | Herds exist as data only away from players | [ECOLOGY.md](ECOLOGY.md) §7 |
 | Superseded design docs kept for history | `ADAPTIVE_BLOCKS.md`, `WATER_FLOW.md`, `WORLD_GENERATION.md` (largely), `FIX_SPEC_LOD_SKY_FLIP.md` | Readers can mistake them for current design | Each says so at its top; candidates for `docs/archive/` |
 
+- **Carving tests parked (0.79):** rivers and lakes are no longer carved (`terrain.json` `rivers.carve`, `lakes.carve`
+  0; docs/proposals/SPRING_RIVERS.md), so the 18 tests of the carving (river beds, valleys, levees, banks, lake
+  shores, cliffs kept off rivers, a river added by data) are `#[ignore]`d with that reason. The carving code stays,
+  switched off by data; turning it back on means running them again. Remove the code and its tests once springs and
+  erosion carve rivers instead.
+
 ## 2. Documentation debt
 
 | Debt | Where | Plan |
@@ -36,11 +42,6 @@ tagged ones locally before a merge that touches their area, and tag (or untag) a
 client sees your body walk…" was a real timing bug (its arms check waited 5 s; fixed), not a CI-only one.
 
 Check these before chasing an e2e failure:
-
-- `dwell-worldgen` `realistic_golden` (not e2e; found 2026-12-08 in the moon world's smoke tests): fails on main with
-  "the golden was written with another block registry". The golden (`shared/worldgen/golden/realistic-hashes.txt`)
-  dates from 2026-11-24; blocks added since (wall torches, cannons) changed the registry hash. Not a terrain change
-  found yet: rewrite it with `REALISTIC_GOLDEN=write` after checking the chunk rows that differ are only state ids.
 
 - `e2e/touch.spec.ts` "touch controls: stick, look, and jump": the jump peak has read short of the
   0.5 m bar on CI, three causes so far. (1) Before 0.15.3 the client caught up at most 250 ms a

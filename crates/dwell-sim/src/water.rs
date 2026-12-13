@@ -1218,6 +1218,29 @@ impl Water {
                 self.far_q.insert(key, scaled);
             }
         }
+        // The springs in covered cells pour into the near columns round them (2 m), made on the
+        // ground where they are; a spring whose ground isn't loaded yet waits.
+        for b in [false, true] {
+            let f = far_frame(b);
+            for k in 0..far.springs[usize::from(b)].len() {
+                let s = far.springs[usize::from(b)][k];
+                let key = (b, s.cell.0 as i32, s.cell.1 as i32);
+                if !self.far_cover.contains_key(&key) {
+                    continue;
+                }
+                let (x0, z0) = (s.x.floor() as i32, s.z.floor() as i32);
+                let cols: Vec<(i32, i32)> = (-2..=2)
+                    .flat_map(|dz| (-2..=2).map(move |dx| (x0 + dx, z0 + dz)))
+                    .filter(|&(x, z)| {
+                        (f64::from(x) + 0.5 - s.x).hypot(f64::from(z) + 0.5 - s.z) <= 2.0
+                    })
+                    .collect();
+                let v = f64::from(s.rate) * dt;
+                let put = self.far_pour(f, &cols, f64::from(s.ground) + 2.0, v, false);
+                self.far_in -= put; // a spring's water, not the far water's
+                far.faces[usize::from(b)].brought += put;
+            }
+        }
         far.step(dt);
         self.far = Some(far);
     }

@@ -1418,6 +1418,7 @@ dwell_world::both_faces!(
     /// more than one cell above a neighbouring column's water. (The joining river's level fell to
     /// the other's only at the other's centreline, so across the other's channel it stood metres
     /// above the water beside it: a wall of water.)
+    #[ignore = "rivers and lakes are not carved since 0.79 (terrain.json rivers.carve and lakes.carve 0, docs/proposals/SPRING_RIVERS.md)"]
     fn rivers_meet_at_one_level(f: FaceFrame) {
         let t = BifacialTerrain::height_field(7);
         let g = t.local(f.face);
@@ -1463,6 +1464,7 @@ dwell_world::both_faces!(
     /// beside a river's water stands a cell above that water with dry ground lower than the
     /// water, or the sea, on its other side. (Banks were raised ½ m over the water wherever the
     /// land was lower, out into the sea at the mouths.)
+    #[ignore = "rivers and lakes are not carved since 0.79 (terrain.json rivers.carve and lakes.carve 0, docs/proposals/SPRING_RIVERS.md)"]
     fn river_banks_are_not_ridges(f: FaceFrame) {
         use terrain::Water;
         let t = BifacialTerrain::height_field(7);
@@ -1563,6 +1565,7 @@ dwell_world::both_faces!(
     /// nearest switched from one river to the other the ground jumped by the difference in their
     /// levels, up the hillsides out to the valleys' reach. Round every confluence of seed 7, no
     /// dry column steps from its neighbour against the slope either side of it.
+    #[ignore = "rivers and lakes are not carved since 0.79 (terrain.json rivers.carve and lakes.carve 0, docs/proposals/SPRING_RIVERS.md)"]
     fn no_seam_where_river_valleys_meet(f: FaceFrame) {
         let t = BifacialTerrain::height_field(7);
         let g = t.local(f.face);
@@ -1820,6 +1823,7 @@ dwell_world::both_faces!(
     /// banks. The default biome with a beach and gentler valley sides (data alone, as a fixture
     /// biome would set them) turns dry bank columns to its shore block and reshapes the valley,
     /// on the same rivers; the map is the same.
+    #[ignore = "rivers and lakes are not carved since 0.79 (terrain.json rivers.carve and lakes.carve 0, docs/proposals/SPRING_RIVERS.md)"]
     fn a_biomes_banks_change_the_bank_columns(f: FaceFrame) {
         use dwell_worldgen::terrain::{BIOMES, Band};
         let t = BifacialTerrain::height_field(7);
@@ -1984,10 +1988,10 @@ fn existing_seeds_spawn_where_they_did() {
     // Since 0.58 the spawn is the shrine nearest the search's point (tests/shrines.rs): the pin is
     // the search's, which is unchanged.
     for (seed, a, b) in [
-        // 0.76: the deeper seas, the 512 m core (the sea 576 m up) and the rivers from the
-        // mountains moved the rivers the search prefers (`examples/spawn_pins` prints these).
-        (0u64, [6498.5, 643.0, 9158.5], [7456.5, -695.5, -2175.5]),
-        (7, [872.5, 684.0, 7928.5], [-10311.5, -638.5, 1344.5]),
+        // 0.79: no river is carved (SPRING_RIVERS.md), so the search finds no river to stand
+        // near and takes the first level land (`examples/spawn_pins` prints these).
+        (0u64, [4950.5, 651.0, 9042.5], [9510.5, -634.5, -965.5]),
+        (7, [1350.5, 641.0, 10250.5], [-10549.5, -616.0, 1510.5]),
     ] {
         let t = dwell_worldgen::BifacialTerrain::new(seed);
         assert_eq!(

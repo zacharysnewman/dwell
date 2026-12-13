@@ -354,8 +354,14 @@ impl WorldMap {
             worldgen: None,
         };
         crate::progress::report(crate::progress::MapStep::Shores, 0.0);
-        map.channels = Channels::build(&map);
-        map.shores = Shores::build(&map);
+        // No carving (0.79, SPRING_RIVERS.md): the map keeps its rivers and lakes (the springs'
+        // heads and flows), but no channel or shore shapes the ground or holds water.
+        if crate::terrain::SURFACE.river_carve {
+            map.channels = Channels::build(&map);
+        }
+        if crate::terrain::SURFACE.lake_carve {
+            map.shores = Shores::build(&map);
+        }
         crate::progress::report(crate::progress::MapStep::Shores, 1.0);
         map
     }

@@ -372,6 +372,9 @@ impl FarGrid {
             let ((cx, cz), rate) = self.springs[k];
             let ((tx, x), (tz, z)) = (split(cx), split(cz));
             let t = self.tile((tx, tz));
+            if self.tiles[t].cov[z * T + x] {
+                continue; // the near water pours a covered cell's spring (`FarWater::springs`)
+            }
             if self.tiles[t].asleep {
                 self.tiles[t].debt += f64::from(rate * dt);
             } else {
@@ -616,6 +619,18 @@ pub struct HeadSpring {
     pub rate: f64,
 }
 
+/// A spring as the far water keeps it: where (face-local m), its far cell, its rate (m³/s) and
+/// the natural ground there (m, face-local), for the near water to pour it when its cell is
+/// covered.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Spring {
+    pub x: f64,
+    pub z: f64,
+    pub cell: (i64, i64),
+    pub rate: f32,
+    pub ground: f32,
+}
+
 /// One spring per river head of a face's map (a river not leaving a lake), each its share of its
 /// river system's discharge at the mouth by what its own river adds (SPRING_RIVERS.md §8 Q1).
 pub fn head_springs(map: &WorldMap) -> Vec<HeadSpring> {
@@ -676,6 +691,8 @@ pub fn head_springs(map: &WorldMap) -> Vec<HeadSpring> {
 /// springs at its map's river heads.
 pub struct FarWater {
     pub faces: [FarGrid; 2],
+    /// Each face's springs (also in its grid's `springs`, by cell).
+    pub springs: [Vec<Spring>; 2],
     deepest: [f32; 2],
 }
 
@@ -700,24 +717,41 @@ impl FarWater {
             grid.sleep_band = flow.sleep_band_m as f32;
             grid.calm_s = flow.calm_s as f32;
             grid.wake_band = flow.wake_band_m as f32;
-            for s in head_springs(g.map()) {
-                let at = ((s.x / c).floor() as i64, (s.z / c).floor() as i64);
-                grid.springs.push((at, s.rate as f32));
-            }
             grid
         };
-        Self {
-            faces: [face(a), face(b)],
-            deepest: [0.01; 2],
+        let mut far = Self::new([face(a), face(b)]);
+        for (fb, g) in [(false, a), (true, b)] {
+            for s in head_springs(g.map()) {
+                let ground = g
+                    .ground_without_water(s.x as i32, s.z as i32)
+                    .unwrap_or(0.0);
+                far.add_spring(fb, s.x, s.z, s.rate as f32, ground);
+            }
         }
+        far
     }
 
     /// The far water of two given grids (face A's, face B's): tests and tools.
     pub fn new(faces: [FarGrid; 2]) -> Self {
         Self {
             faces,
+            springs: [Vec::new(), Vec::new()],
             deepest: [0.01; 2],
         }
+    }
+
+    /// Adds a spring on face `b` (true: face B) at face-local (x, z) over `ground` (m).
+    pub fn add_spring(&mut self, b: bool, x: f64, z: f64, rate: f32, ground: f32) {
+        let c = f64::from(self.faces[0].params.cell);
+        let cell = ((x / c).floor() as i64, (z / c).floor() as i64);
+        self.faces[usize::from(b)].springs.push((cell, rate));
+        self.springs[usize::from(b)].push(Spring {
+            x,
+            z,
+            cell,
+            rate,
+            ground,
+        });
     }
 
     /// The water both faces hold (m³).

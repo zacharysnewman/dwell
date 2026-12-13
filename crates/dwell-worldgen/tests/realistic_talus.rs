@@ -63,8 +63,10 @@ both_faces!(
                         .any(|&k| k < map.height.len() && !map.is_sea(k))
             });
             let coast: Vec<(i32, i32)> = coast
-                .step_by(97)
-                .take(60)
+                // More coast since 0.79: no river or lake water, so the sea's shallows are the
+                // only water talus can lie in (face A: 4 pieces in 160 patches).
+                .step_by(37)
+                .take(160)
                 .map(|c| {
                     let (x, z) = map.centre(c);
                     (x as i32 - PATCH / 2, z as i32 - PATCH / 2)

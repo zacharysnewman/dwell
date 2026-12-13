@@ -114,6 +114,7 @@ export const TERRAIN = {
     lodWidth: [0, 4],
     lodMinShare: [0, 1],
     lodMaxCell: [1, 4096, true],
+    carve: [0, 1, true],
   },
   mouths: {
     reach: [0, 20_000],
@@ -126,6 +127,7 @@ export const TERRAIN = {
     deltaBranchWidth: [{ above: 0 }, 1],
   },
   lakes: {
+    carve: [0, 1, true],
     levee: [0, 1000],
     shoreNoise: [0, 200],
     shoreWavelength: [4, 4096, true],

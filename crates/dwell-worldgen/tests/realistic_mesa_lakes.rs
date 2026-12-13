@@ -20,6 +20,7 @@ const SEEDS: [u64; 2] = [1, 2_741_893_632];
 const GREY: f64 = 0.03;
 
 both_faces!(
+    #[ignore = "rivers and lakes are not carved since 0.79 (terrain.json rivers.carve and lakes.carve 0, docs/proposals/SPRING_RIVERS.md)"]
     fn mesa_lakes_have_red_shores(f: FaceFrame) {
         let (mut n, mut grey) = (0usize, 0usize);
         for world in SEEDS {
