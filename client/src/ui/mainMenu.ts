@@ -238,6 +238,9 @@ export function worldSizeChoices(touch: boolean): { value: string; label: string
   });
 }
 
+/** The living world's file (shared/worldgen/worlds/living.json): the New world form's default. */
+export const LIVING_WORLD = 'test:living';
+
 /** The route the New world form opens: the build that opens it creates the world. */
 export function newWorldRoute(v: NewWorldValues): Record<string, string> {
   return {
@@ -325,8 +328,6 @@ export class MainMenu {
   private sizeField: HTMLLabelElement | null = null;
   /** New world → More options' Sky (REALISTIC_WORLD.md §8): shown for a world that rolls an orbit. */
   private skyField: HTMLLabelElement | null = null;
-  /** New world → More options' Rivers (SPRING_RIVERS.md §10): ready, or dry (springs only). */
-  private riversField: HTMLLabelElement | null = null;
 
   constructor(
     parent: HTMLElement,
@@ -561,7 +562,6 @@ export class MainMenu {
       summary,
       ...(this.sizeField ? [this.sizeField] : []),
       ...(this.skyField ? [this.skyField] : []),
-      ...(this.riversField ? [this.riversField] : []),
       advanced,
     );
     return this.page(
@@ -742,6 +742,9 @@ export class MainMenu {
       if (c.description) option.title = c.description;
       world.append(option);
     }
+    // A new world starts as the living world, bare (owner, 2026-12-13: "an initial dead world to
+    // start"; docs/proposals/LIVING_WORLD.md), when this build offers it.
+    if (WORLD_CHOICES.some((c) => c.name === LIVING_WORLD)) world.value = LIVING_WORLD;
     // The Sky (REALISTIC_WORLD.md §8, desktop and phone): the orbit's preset, for a world that rolls
     // one (its climate reads the sky); hidden for the others, which keep today's sky.
     const sky = document.createElement('select');
@@ -767,28 +770,11 @@ export class MainMenu {
       type.disabled = world.value !== '';
       showSky();
     });
-    // Rivers (SPRING_RIVERS.md §10): a new world's rivers ready (filled from its springs at
-    // creation) or dry (its springs only, the rivers growing as their water runs).
-    const rivers = document.createElement('select');
-    rivers.id = 'world-rivers';
-    for (const [value, label, title] of [
-      ['', 'Ready', 'The rivers run from their springs from the start.'],
-      [
-        'dry',
-        'Dry start',
-        'Only the springs flow at first: the rivers grow as their water runs downhill.',
-      ],
-    ] as const) {
-      const option = document.createElement('option');
-      option.value = value;
-      option.textContent = label;
-      option.title = title;
-      rivers.append(option);
+    // The default world file (Living) is terrain too.
+    if (world.value) {
+      type.value = 'terrain';
+      type.disabled = true;
     }
-    this.riversField = field('Rivers', rivers);
-    this.riversField.id = 'world-rivers-field';
-    this.riversField.title =
-      'Whether a new world starts with its rivers running, or dry with its springs only.';
     const submit = document.createElement('button');
     submit.type = 'submit';
     submit.className = 'block-button';
@@ -837,7 +823,6 @@ export class MainMenu {
       worldgen: world.value,
       ...(sizes.length ? { size: size.value } : {}),
       sky: sky.value,
-      rivers: rivers.value,
     });
     f.addEventListener('submit', (e) => {
       e.preventDefault();

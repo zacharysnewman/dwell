@@ -46,6 +46,13 @@ fn main() {
         }
         return;
     }
+    if std::env::var("FAR_WEATHER").is_ok() {
+        weather_run(
+            seed,
+            args.get(2).and_then(|a| a.parse().ok()).unwrap_or(1.0),
+        );
+        return;
+    }
     if std::env::var("FAR_WORLD").is_ok() {
         world_start(seed);
         return;
@@ -471,4 +478,51 @@ fn world_start(seed: u64) {
         1e3 * t.elapsed().as_secs_f64(),
         1e3 * t.elapsed().as_secs_f64() / 60.0
     );
+}
+
+/// A new bare world under its weather (LIVING_WORLD.md release 1): both faces' far water with
+/// their storms, run `hours` water hours; every 10 water minutes what fell, soaked in and ran off,
+/// the tiles made and the cost.
+fn weather_run(seed: u64, hours: f64) {
+    let terrain = dwell_worldgen::BifacialTerrain::new(seed);
+    let mut far = dwell_sim::farwater::FarWater::for_terrain(
+        seed,
+        terrain.local(Face::A),
+        terrain.local(Face::B),
+        dwell_world::flow::FLOW.far_cell_m as f32,
+    );
+    let t = Instant::now();
+    far.start();
+    println!("start (land found): {:.1} s", t.elapsed().as_secs_f64());
+    let area = 32.0 * 32.0;
+    let (mut wall, mut done) = (0.0f64, 0.0f64);
+    while done < hours * 3600.0 {
+        let s = Instant::now();
+        for _ in 0..600 {
+            far.step(1.0);
+        }
+        wall += s.elapsed().as_secs_f64();
+        done += 600.0;
+        let (mut fell, mut held, mut off, mut land) = (0.0, 0.0, 0.0, 0);
+        for g in &far.faces {
+            if let Some(w) = &g.weather {
+                fell += w.fallen;
+                held += w.held(area);
+                off += w.run_off;
+                land += w.tiles();
+            }
+        }
+        let tiles: usize = far.faces.iter().map(|g| g.tiles()).sum();
+        let wet: usize = far.faces.iter().map(|g| g.wet_cells(0.01)).sum();
+        println!(
+            "{:>4.0} min: fell {:.2e} m³, soil+snow {:.2e}, ran off {:.2e}; {wet} cells wet; land tiles {land} ({:.0} MB), water tiles {tiles} ({:.0} MB); {:.1} ms a water s",
+            done / 60.0,
+            fell,
+            held,
+            off,
+            land as f64 * 13.0 / 1000.0,
+            tiles as f64 * 40.0 / 1000.0,
+            1e3 * wall / done
+        );
+    }
 }

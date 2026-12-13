@@ -5,8 +5,9 @@ import { ORBIT_WORLDS } from './sky';
 import { newWorldRoute } from './mainMenu';
 
 describe('the New world form’s World choices (world files with newWorld)', () => {
-  it('offers the Realistic and starter worlds from their data, and only files that ask', () => {
+  it('offers the Living, Realistic and starter worlds from their data, and only files that ask', () => {
     expect(WORLD_CHOICES.map((c) => [c.name, c.label])).toEqual([
+      ['test:living', 'Living'],
       ['test:realistic', 'Realistic'],
       ['test:starter', 'Starter'],
       ['scene:dam_playground', 'Dam playground'],

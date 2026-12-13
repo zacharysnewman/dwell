@@ -1153,14 +1153,9 @@ impl FarWater {
         }
         let r = (a.map().size.world_radius_m() as f64 / f64::from(cell)).ceil() as i64;
         far.bounds = ((-r, -r), (r, r));
-        for (fb, g) in [(false, a), (true, b)] {
-            for s in head_springs(g.map()) {
-                let ground = g
-                    .ground_without_water(s.x as i32, s.z as i32)
-                    .unwrap_or(0.0);
-                far.add_spring(fb, s.x, s.z, s.rate as f32, ground);
-            }
-        }
+        // No springs (owner, 2026-12-13: "No springs, rain and snow only", LIVING_WORLD.md): the
+        // weather is the water's only source. `head_springs` and `add_spring` stay for tools,
+        // tests and scenes.
         far
     }
 
