@@ -94,6 +94,7 @@ Starting with just springs as headwaters."
    Far water, Q1, the model (a coarse grid over the whole world / a river network / catch-up on load) → "A coarse grid,
    whole world": the same law on big columns (16–32 m) built from the terrain's heights, running always and sleeping
    where still; near players the fine grid takes over and hands its flows back at the edge.
+   Q2, draw far water (yes / not for now) → "Not drawn for now": the coarse grid only simulates; drawing later.
    **Owner should see (far water):** a flood released upriver reaching the river's end while the player is elsewhere,
    arriving when the water would; a dammed river drying downstream when the missing water would have reached it.
    **Owner should see:** no water appearing from unseen rain; rivers without the harsh cut banks; every river starting at

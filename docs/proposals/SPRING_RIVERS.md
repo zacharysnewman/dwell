@@ -108,3 +108,4 @@ springs' panel in creative.
   - Q1, the model → **"A coarse grid, whole world"**: the same water law on big columns (16–32 m) over both faces,
     built from the terrain's heights, always running and asleep where still; near players the fine grid takes over
     and hands its flows back at its edge.
+  - Q2, drawn far away → **"Not drawn for now"**: it only simulates; far water shows once the fine grid takes over.
