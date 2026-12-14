@@ -4539,3 +4539,36 @@ fn smooth_water_keeps_a_wall_at_a_step_past_the_join() {
     assert_eq!(sheets, 0, "sloped triangles spanning the step");
     assert!(walls > 0, "a wall at x = 10 from the lake down to the pool");
 }
+
+// face-a-only: the mesher works face-locally (a face-B chunk is meshed mirrored, its own tests).
+#[test]
+fn water_draws_no_side_against_an_octagonal_log_standing_in_it() {
+    //! BUGS.md #258 (owner, 2026-12-13: "I did notice Z fighting on tree trunks and leaves"): a
+    //! log (an octagon, ADR 0072, covering nothing) standing in water had the water's side faces
+    //! drawn on its cell's square boundary: a dark box round the trunk, fighting its flat sides.
+    let log = dwell_blocks::parse_state("dwell:log[axis=y]").expect("log");
+    let mut cells = Vec::new();
+    for x in 3..8 {
+        for z in 3..8 {
+            cells.push((x, 2, z, dwell_blocks::require("dwell:stone")));
+            cells.push((x, 3, z, if (x, z) == (5, 5) { log } else { water() }));
+        }
+    }
+    let m = mesh(&cells, false).transparent;
+    for t in m.indices.chunks_exact(3) {
+        let [a, b, c] = [t[0], t[1], t[2]].map(|i| vertex(&m.positions, i));
+        let centre = [0, 1, 2].map(|i| (a[i] + b[i] + c[i]) / 3.0);
+        let on_log = (5.0..=6.0).contains(&centre[0])
+            && (5.0..=6.0).contains(&centre[2])
+            && (centre[0] - 5.0)
+                .abs()
+                .min((centre[0] - 6.0).abs())
+                .min((centre[2] - 5.0).abs())
+                .min((centre[2] - 6.0).abs())
+                < 1e-6;
+        assert!(
+            !on_log,
+            "a water face on the log's cell side: {a:?} {b:?} {c:?}"
+        );
+    }
+}

@@ -377,7 +377,14 @@ fn flood_keys(cells: &Cells<'_>, face: usize, front: [i32; 3]) -> CornerKeys {
 /// Is the full-cube face `face` of a cube or water voxel `m` (kind `km`) hidden by neighbour `n`
 /// (kind `kn`)?
 fn hidden(km: &Kind, kn: &Kind, m: StateId, n: StateId, face: usize) -> bool {
-    if km.liquid && (n == m || same_fluid(km, kn) || kn.flooded) {
+        if km.liquid && (n == m || same_fluid(km, kn) || kn.flooded) {
+        return true;
+    }
+    // A fluid draws no side against an octagonal log (ADR 0072; a tree's trunk standing in it):
+    // the log covers nothing, and the water's face on its cell's square side drew a box round
+    // the trunk that fought its flat sides (BUGS.md #258). Its open corners show the water's
+    // floor through the surface.
+    if km.liquid && kn.style.octagon && kn.occludes {
         return true;
     }
     // Between two cells of one see-through block (panes of glass, leaves) no face is drawn.
