@@ -45,6 +45,21 @@ So: about a hundred times fewer jagged columns than the same law without damping
 about 3.5 times the CPU a column, unoptimised (scalar, every column stepped, steps set by the fastest water's speed plus
 its wave speed rather than the wave speed alone).
 
+## 3a. Optimised (owner, 2026-12-13: "Optimise the prototype first")
+
+Velocities found once a step, dry tiles (32 × 32) skipped, friction without `powf`, and the step bound taken over both
+directions' signals together (`u + v + 2c`, CFL 0.9; Ritter's tests still pass): **~204–227 ms a water second** (from
+289–356), the same smoothness (482 → 6 jagged).
+
+Against the game's own water on the same flood (`flood_surface_over_minutes`, the water's own counters): ~42 ns a
+column-substep for its law, settle and balance (batched eight faces at a time, up to two threads); the prototype ~33 ns
+a column-step, scalar, one thread. It takes ~1.4× the steps at real speed here (~55 against ~40 a water second: it
+lets the water run faster, and steps by the water's speed as well as its waves). So a flood would cost about 1.4×
+today's flow law before the prototype is batched as `water/law.rs` is; still water sleeps either way, and the rest of
+the water's time (writing the drawn blocks, the currents) is unchanged. Note: inline (tests) the game's water ran this
+flood under its per-tick step budget (one substep a tick), so it ran slower than real time; its jaggedness here is
+measured on that slower run.
+
 ## 4. What adopting it would take
 
 - **The near water's state:** each column carries momentum instead of each face carrying a discharge; the sleep rule,

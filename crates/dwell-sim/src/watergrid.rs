@@ -87,7 +87,7 @@ pub fn face_flow(p: Params, ea: f32, eb: f32, bed: f32, q: f32, dt: f32) -> f32 
 
 /// ∛x for x > 0 to about 1e-4 relative: a bit estimate and two Newton steps (libm's cbrt was
 /// most of a step's time; friction needs no more).
-fn fast_cbrt(x: f32) -> f32 {
+pub(crate) fn fast_cbrt(x: f32) -> f32 {
     let mut y = f32::from_bits(x.to_bits() / 3 + 709_921_077);
     y = (2.0 * y + x / (y * y)) / 3.0;
     (2.0 * y + x / (y * y)) / 3.0

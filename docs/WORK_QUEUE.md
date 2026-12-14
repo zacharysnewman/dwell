@@ -203,6 +203,13 @@ Starting with just springs as headwaters."
    the dam break's exact solution, then both measured on the 64-block dam (jagged columns, front speed, CPU) before the
    game's water changes (`docs/proposals/RIEMANN_WATER.md`).
    **Owner should see:** the 64-block dam's flood smooth and at real speed (no cap), and its CPU cost against today's.
+   Prototype measured (0.79.12, `docs/proposals/RIEMANN_WATER.md`): 482 → 8 jagged columns on the 64-block dam, against
+   tens of thousands; ~300 ms a water second unoptimised (the game's water on the same flood ~340 ms, server included).
+   Owner (2026-12-13), asked whether to adopt it for the near water: "Optimise the prototype first" (make it fast and
+      measure it against today's water's cost, then decide).
+   Optimised (0.79.13): ~33 ns a column-step against the game's law's ~42 ns, ~1.4× the steps in a fast flood (it lets
+   the water run faster): a flood about 1.4× today's flow cost before batching; still water the same.
+
 
 
 
