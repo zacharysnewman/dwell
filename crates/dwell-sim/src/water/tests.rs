@@ -2122,9 +2122,8 @@ dwell_world::both_faces!(
         let fi = usize::from(f.is_b());
         s.water.far.as_mut().unwrap().faces[fi].add_volume(1, 0, 100.0);
         let start = far_total(&s);
-        // Reloaded (with the water its blocks were drawn with): only the 100 m³ is poured, given
-        // out over `farReleaseS`.
-        s.run(2 + 6 * dwell_world::flow::FLOW.far_release_s as usize);
+        // Reloaded (with the water its blocks were drawn with): only the 100 m³ is poured.
+        s.run(2);
         let poured = s.water.far_in;
         assert!(
             poured >= 100.0 - 1e-6,
@@ -2141,11 +2140,10 @@ dwell_world::both_faces!(
 );
 
 dwell_world::both_faces!(
-    fn a_reloaded_far_cells_water_comes_in_over_the_release_not_at_once(f: FaceFrame) {
-        // BUGS.md #259 (owner, 2026-12-13): a pond the far water filled, walked to, was poured into
-        // the near water at once, cell by cell as its chunks loaded, and broke like many small
-        // dams: its surface stood jagged for a minute and more.
-        let t = dwell_world::flow::FLOW.far_release_s.max(20.0);
+    fn a_reloaded_far_cell_pours_at_once_to_its_level_and_gives_the_rest_back(f: FaceFrame) {
+        // BUGS.md #259 (owner, 2026-12-13: "Ready cells + exact level"): a far cell's water is
+        // handed to the near water at once, at its level and no higher; what the ground there has
+        // no room for under that level goes back to the far water beside it, not on top.
         let mut s = far_scene(f);
         s.run(1);
         let mut chunks: Vec<ChunkCoord> = Vec::new();
@@ -2159,21 +2157,36 @@ dwell_world::both_faces!(
             s.water.unload(c);
             s.water.mirror.forget(c);
         }
+        // Meanwhile a mound fills most of the cell 2 m up (only x 32..40 stays low), and the far
+        // cell gains 1000 m³: a metre over its ground, which the low strip can't hold.
+        s.fill([40, 0, 0], [63, 3, 31], require("dwell:stone"));
         let fi = usize::from(f.is_b());
-        s.water.far.as_mut().unwrap().faces[fi].add_volume(1, 0, 1000.0);
+        let far = s.water.far.as_mut().unwrap();
+        far.faces[fi].add_volume(1, 0, 1000.0);
+        let (g, d) = far.faces[fi].cell(1, 0);
+        let level = f64::from(g + d);
+        let east = far.faces[fi].cell(2, 0).1;
         let start = far_total(&s);
-        s.run(2);
-        let early = s.water.far_in;
+        s.run(1);
+        let poured = s.water.far_in;
+        assert!(poured > 200.0, "poured at once: {poured} m³");
+        let top = (32..40)
+            .flat_map(|x| (0..32).map(move |z| (x, z)))
+            .filter_map(|(x, z)| s.water.level_at(f, x, z))
+            .fold(f64::MIN, f64::max);
         assert!(
-            early < 0.4 * 1000.0,
-            "two seconds after reloading the near water took {early} m³ of 1000: at once"
+            top <= level + 0.02,
+            "the near water stands at {top} m, the far level {level} m"
         );
-        s.run(6 * t as usize);
-        let late = s.water.far_in;
-        assert!(late > 0.99 * 1000.0, "all of it in the end: {late} m³");
+        let far = s.water.far.as_ref().unwrap();
+        let back = far.faces[fi].cell_depth(2, 0) - east;
+        assert!(
+            back > 0.1,
+            "the rest went back to the far cell beside it: {back} m"
+        );
         let end = far_total(&s);
         assert!(
-            (end - start).abs() < 0.05 * start,
+            (end - start).abs() < 0.02 * start,
             "{start} m³ then {end} m³"
         );
     }

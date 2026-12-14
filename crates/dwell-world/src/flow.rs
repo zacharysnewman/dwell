@@ -84,8 +84,6 @@ pub struct FlowData {
     pub far_on: u32,
     /// The far water's cell width (m).
     pub far_cell_m: f64,
-    /// How long a far cell's water handed to the near water takes to be given out (s; 0 at once).
-    pub far_release_s: f64,
     pub liquids: &'static [LiquidFlow],
 }
 

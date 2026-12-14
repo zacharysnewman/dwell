@@ -3877,9 +3877,11 @@ tiles made only where water has been, ground from `ground_without_water`; tiles 
 edges' flows and springs on an account). A far cell is **covered** while any chunk of its column is loaded: its law
 stops, the near grid is the truth there; each water tick every covered/uncovered edge carries the law's flow between
 the far cell and the near water's mean level along it (poured into or taken from the near edge columns, conserved);
-a newly covered cell gives the near water its water less what the near grid read from the reloaded blocks, over
-`farReleaseS` (20 s, by its share of what is left each step, up to the far level; at once it broke a pond walked to like
-many small dams, BUGS.md #259); an uncovered cell takes
+a far cell is covered (handed to the near water) only once the chunks holding its water are loaded, every column's floor
+under its level known (till then the far water keeps it, exchanging at the edges; handed over early, a pond walked to
+broke like many small dams, BUGS.md #259); it then pours at once its water less what the near grid read from the
+reloaded blocks, up to its level and no higher, and what the ground has no room for under that level goes back to the
+lowest far cell beside it not covered; an uncovered cell takes
 the near water there; edges on the sea exchange nothing; a covered cell's spring is poured by the near grid. A new
 world's first water step runs the **ready fill** (`FarGrid::ready_fill`: a priority flood from the sea, the springs'
 flow routed down, each pond on a way to its spill plus its critical-flow head, the rest at Manning's normal depth;

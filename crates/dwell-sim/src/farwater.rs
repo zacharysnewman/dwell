@@ -468,6 +468,14 @@ impl FarGrid {
         &self.measured
     }
 
+    /// Cell (cx, cz)'s depth (m; 0 where no tile is made).
+    pub fn cell_depth(&self, cx: i64, cz: i64) -> f32 {
+        let ((tx, x), (tz, z)) = (split(cx), split(cz));
+        self.index
+            .get(&(tx, tz))
+            .map_or(0.0, |&t| self.tiles[t].depth[z * T + x])
+    }
+
     /// Cell (cx, cz)'s ground and depth (m), its tile made if new.
     pub fn cell(&mut self, cx: i64, cz: i64) -> (f32, f32) {
         let ((tx, x), (tz, z)) = (split(cx), split(cz));
