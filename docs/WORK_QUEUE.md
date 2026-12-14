@@ -194,6 +194,8 @@ Starting with just springs as headwaters."
       Owner (2026-12-13): "Yes go ahead." (1: check the walked-to pond in the browser; 2: trees standing in water, BUGS.md
    #258.) (1) seen in Chrome (shots sent): the pond level at 5 s, calm by 30 s; fixed on the way: a cell with ground over
    the level at a corner never handed over in the browser.
+   (2) water draws no side against a tree's trunk (BUGS.md #258; the striped trunk in the 0.79.1 shot); leaves open
+   until seen again.
 
 
 

@@ -52,6 +52,11 @@ depth; every such face is also shaded as water (overdraw at the pond: 28 ms GPU 
 0.79.1 release at `?seed=0&fresh=1&at=12046,800,9846` (the spring pond; no current world makes trees stand in water:
 no springs since 0.79.2, a new Living world has no trees). Fix where the water's faces against solids are made, with a
 test; measure the pond before and after.
+**Fixed for trunks (0.79.11):** water no longer draws a side against an octagonal log (`mesher.rs` `hidden`); the
+0.79.1 shot's striped trunk was that face on the plane of the trunk's flat side. Red → green:
+`water_draws_no_side_against_an_octagonal_log_standing_in_it`. Not seen again in Chrome either way (the dark square
+under the surface is the trunk seen through the water). Leaves: their flooded water is already inset (`FLOOD_INSET`);
+open until seen again.
 
 ### 257. The moon from the ground: flat slabs and boxes hang in the air (smoke test, 2026-12-08)
 
