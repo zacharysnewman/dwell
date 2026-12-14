@@ -6,6 +6,19 @@ pins it.
 
 ## Open
 
+### 259. A flood's surface is jagged for minutes: columns stand up and down against their neighbours (owner, 2026-12-13)
+
+The owner: "Check the water columns heights over time, I see a ton of chaotic heights, it looks incredibly ugly."
+Measured natively (`cargo test --release -p dwell-sim --test dam_wave flood_surface -- --ignored --nocapture`:
+dam_playground_64's 64 m dam opened; over the valley floor, columns at least 1 m deep whose floor is level with their
+neighbours'; "jagged" a column above or below both neighbours along x or z): up to 5,112 columns jagged by more than
+25 cm at 90 s, thousands for the first two and a half minutes, then smooth (none at 300 s). Single columns stand up to
+35 m over a neighbour at the front (a bore: 40 m to 11 m to dry over two columns). A pond filled from one point is
+smooth (`measure_a_fed_ponds_levels_over_time`: 2 and 20 m³/s, 3.7 m deep, trees in it: at most 0.5 m, only at the
+inflow), so the slow water is fine and fast (supercritical) flow is not: the local-inertial law is known to oscillate
+there. Tried: θ 0.8 (from 0.95): bursts over 20,000 columns at 60 s and 240 s, worse; half-length steps (cfl 0.35):
+fewer early, jagged longer. The 0.79.1 pond's falls were not this (the spring poured from above; water lay on trees).
+
 ### 258. Z-fighting where water meets tree trunks and leaves (owner, 2026-12-13)
 
 The owner, on the 0.79 spring pond's shots: "I did notice Z fighting on tree trunks and leaves. So maybe that has

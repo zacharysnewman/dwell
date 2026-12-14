@@ -2305,3 +2305,120 @@ dwell_world::both_faces!(
         assert!((g - floor).abs() < 0.01, "the ground {g} m, not {floor} m");
     }
 );
+
+/// A measurement, not a check (run by hand with `--ignored --nocapture`): a walled stone basin
+/// (56 × 56 m, 6 m walls) filled by a 2 m³/s inflow at its middle, as the 0.79 spring pond was;
+/// every 10 s of water the spread of the wet columns' levels and how many neighbours differ by
+/// more than 0.25 m and 0.75 m (a drawn fall).
+// face-a-only: a measurement on one face.
+#[test]
+#[ignore]
+fn measure_a_fed_ponds_levels_over_time() {
+    let f = FaceFrame::A;
+    let mut s = Scene::new(f);
+    let stone = require("dwell:stone");
+    s.fill([-21, 0, -21], [37, 12, -21], stone);
+    s.fill([-21, 0, 37], [37, 12, 37], stone);
+    s.fill([-21, 0, -21], [-21, 12, 37], stone);
+    s.fill([37, 0, -21], [37, 12, 37], stone);
+    let walls: i32 = std::env::var("WALLS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(12);
+    if walls > 12 {
+        s.fill([-21, 13, -21], [37, walls, -21], stone);
+        s.fill([-21, 13, 37], [37, walls, 37], stone);
+        s.fill([-21, 13, -21], [-21, walls, 37], stone);
+        s.fill([37, 13, -21], [37, walls, 37], stone);
+    }
+    if std::env::var("TREES").is_ok() {
+        let log = require("dwell:log");
+        let leaves = require("dwell:leaves");
+        for &(tx, tz) in &[(0, 0), (20, 4), (6, 24), (26, 26)] {
+            s.fill([tx - 2, 8, tz - 2], [tx + 2, 14, tz + 2], leaves);
+            s.fill([tx, 0, tz], [tx, 16, tz], log);
+        }
+    }
+    s.run(1);
+    let rate: f64 = std::env::var("RATE")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(2.0);
+    let dt: f64 = std::env::var("DT")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0.1);
+    s.water.set_sources(vec![Source {
+        f,
+        at: [8.0, 8.0],
+        top_m: m_of_row(BASE + 8),
+        radius: 1.0,
+        rate: Some(rate),
+    }]);
+    let ticks = (10.0 / dt).round() as usize;
+    for k in 1..=60 {
+        for _ in 0..ticks {
+            s.water.tick(&mut s.world, &[], dt);
+        }
+        let mut lv = std::collections::HashMap::new();
+        for x in -20..37 {
+            for z in -20..37 {
+                if let Some(l) = s.level(x, z) {
+                    lv.insert((x, z), l);
+                }
+            }
+        }
+        let (mut lo, mut hi) = (f64::MAX, f64::MIN);
+        let (mut d25, mut d75, mut dmax) = (0, 0, 0.0f64);
+        for (&(x, z), &l) in &lv {
+            lo = lo.min(l);
+            hi = hi.max(l);
+            for (dx, dz) in [(1, 0), (0, 1)] {
+                if let Some(&m) = lv.get(&(x + dx, z + dz)) {
+                    let d = (l - m).abs();
+                    dmax = dmax.max(d);
+                    d25 += usize::from(d > 0.25);
+                    d75 += usize::from(d > 0.75);
+                }
+            }
+        }
+        // The drawn water: each column's top water block and its fill.
+        let mut bl = std::collections::HashMap::new();
+        for x in -20..37 {
+            for z in -20..37 {
+                for r in (-2..walls + 2).rev() {
+                    let m = s.get(x, r, z);
+                    if dwell_blocks::try_info(m).is_some_and(|i| i.fluid.is_some()) {
+                        let fill = dwell_blocks::try_info(m)
+                            .map_or(1.0, |i| f64::from(i.fill))
+                            .clamp(0.0, 1.0);
+                        let fill = if fill <= 0.0 { 1.0 } else { fill };
+                        bl.insert((x, z), (f64::from(r) + fill) * dwell_world::CELL_H);
+                        break;
+                    }
+                }
+            }
+        }
+        let (mut b25, mut b75, mut bmax) = (0, 0, 0.0f64);
+        for (&(x, z), &l) in &bl {
+            for (dx, dz) in [(1, 0), (0, 1)] {
+                if let Some(&m) = bl.get(&(x + dx, z + dz)) {
+                    let d = (l - m).abs();
+                    bmax = bmax.max(d);
+                    b25 += usize::from(d > 0.25);
+                    b75 += usize::from(d > 0.75);
+                }
+            }
+        }
+        if k % 3 == 0 {
+            println!(
+                "{:>4} s: {} wet, levels {:.2}..{:.2} m, neighbours > 0.25 m: {d25}, > 0.75 m: {d75}, most {dmax:.2} m; blocks: {} cols, > 0.25 m: {b25}, > 0.75 m: {b75}, most {bmax:.2} m",
+                k * 10,
+                lv.len(),
+                lo,
+                hi,
+                bl.len()
+            );
+        }
+    }
+}

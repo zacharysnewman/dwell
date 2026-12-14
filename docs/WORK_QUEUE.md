@@ -167,6 +167,13 @@ Starting with just springs as headwaters."
    Owner (2026-12-13), on the pond shots: "I did notice Z fighting on tree trunks and leaves. So maybe that has
    coste?" (BUGS.md: water faces drawn on the faces of trunks and leaves standing in it.)
    **Owner should see:** trees standing in water with no flicker where the water meets them.
+   Found so far: water beside an octagonal log draws its side on the cell's plane (a log covers nothing, ADR 0072);
+   a flooded leaf cell's water is already inset (`FLOOD_INSET`). Parked for the next request.
+   Owner (2026-12-13): "Check the water columns heights over time, I see a ton of chaotic heights, it looks incredibly
+   ugly." (The pond and flood shots: neighbouring columns far apart in height, falls all over a pond.)
+   **Owner should see:** a pond fed by a river lying flat, and a flood's surface smooth, not stepped.
+   Measured (BUGS.md #259): a fed pond is smooth; a flood's surface is jagged for its first ~2.5 minutes (thousands of
+   columns 25 cm+ off both neighbours), smooth after ~4.5. θ and shorter steps don't fix it.
    Asked why real rivers don't have trees standing in them (answered: the water comes first and trees grow round it;
    only a sudden flood makes a drowned forest, of dead trees), the owner (2026-12-13): "That seems important that we're
    reversing the real order. And our goal is definitely that living system: Rivers and rain make grass, plants, and

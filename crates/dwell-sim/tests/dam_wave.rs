@@ -120,3 +120,101 @@ fn dam_wave_profile() {
     }
     println!("{hdr}");
 }
+
+/// The flood's surface over minutes (owner, 2026-12-13: "Check the water columns heights over
+/// time, I see a ton of chaotic heights"): every 30 s after the dam goes, over the valley's floor
+/// and sides, how many neighbouring columns' levels differ by more than 0.25 m and 0.75 m (a drawn
+/// fall), the most, and how many columns are held. Run by hand: `cargo test --release -p dwell-sim
+/// --test dam_wave flood_surface -- --ignored --nocapture`.
+#[test]
+#[ignore = "a measurement"]
+fn flood_surface_over_minutes() {
+    let name = std::env::var("DWELL_SCENE").unwrap_or_else(|_| "dam_playground_64".into());
+    let path = format!(
+        "{}/../../shared/theater/scenes/{}.json",
+        env!("CARGO_MANIFEST_DIR"),
+        name
+    );
+    let scene = Scene::parse(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let mut f = Fixture::new(flat());
+    f.server.build_scene(&scene);
+    for _ in 0..120 {
+        f.server.step();
+        f.take_all();
+    }
+    f.server.scene_event(&scene, 0).unwrap();
+    let x0 = scene_origin_x(&path);
+    let minutes: usize = std::env::var("DWELL_MIN")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(5);
+    for k in 1..=(minutes * 2) {
+        let t0 = std::time::Instant::now();
+        for _ in 0..(30 * 60) {
+            f.server.step();
+            f.take_all();
+        }
+        let w = f.server.water();
+        let mut lv = std::collections::HashMap::new();
+        let mut held = 0;
+        for x in x0 - 90..x0 + 90 {
+            for z in 0..600 {
+                // Water at least 1 m deep whose floor is level with its neighbours' (not a film
+                // running down the valley's sides).
+                let Some((fl, d)) = w.column_at(FaceFrame::A, x, z) else {
+                    continue;
+                };
+                if fl.is_nan() || d < 1.0 {
+                    continue;
+                }
+                let flat = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().all(|&(dx, dz)| {
+                    w.column_at(FaceFrame::A, x + dx, z + dz)
+                        .is_some_and(|(nf, _)| !nf.is_nan() && (nf - fl).abs() < 0.6)
+                });
+                if let (true, Some(l)) = (flat, w.level_at(FaceFrame::A, x, z)) {
+                    lv.insert((x, z), l);
+                    held += usize::from(w.held_at(FaceFrame::A, x, z));
+                }
+            }
+        }
+        let (mut d25, mut d75, mut most, mut at) = (0, 0, 0.0f64, (0, 0));
+        for (&(x, z), &l) in &lv {
+            for (dx, dz) in [(1, 0), (0, 1)] {
+                if let Some(&m) = lv.get(&(x + dx, z + dz)) {
+                    let d = (l - m).abs();
+                    if d > most {
+                        most = d;
+                        at = (x, z);
+                    }
+                    d25 += usize::from(d > 0.25);
+                    d75 += usize::from(d > 0.75);
+                }
+            }
+        }
+        // Jagged: a column above or below both its neighbours along x or z by more than 0.1 m.
+        let mut jag = [0usize; 3];
+        for (&(x, z), &l) in &lv {
+            for (dx, dz) in [(1, 0), (0, 1)] {
+                if let (Some(&a), Some(&b)) = (lv.get(&(x - dx, z - dz)), lv.get(&(x + dx, z + dz)))
+                {
+                    let up = (l - a).min(l - b);
+                    let down = (a - l).min(b - l);
+                    let e = up.max(down);
+                    jag[0] += usize::from(e > 0.05);
+                    jag[1] += usize::from(e > 0.1);
+                    jag[2] += usize::from(e > 0.25);
+                }
+            }
+        }
+        println!(
+            "      jagged columns: > 5 cm {}, > 10 cm {}, > 25 cm {}",
+            jag[0], jag[1], jag[2]
+        );
+        println!(
+            "{:>4} s: {} wet ({held} held), neighbours > 0.25 m: {d25}, > 0.75 m: {d75}, most {most:.2} m at {at:?} ({:.1} s to run)",
+            k * 30,
+            lv.len(),
+            t0.elapsed().as_secs_f64()
+        );
+    }
+}
