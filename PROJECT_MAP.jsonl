@@ -158,6 +158,7 @@
 {"path": "docs/proposals/", "what": "Investigated but not adopted plans, each with open questions; README lists them"}
 {"path": "docs/proposals/LIVING_WORLD.md", "what": "A dead world that weather brings alive: storms, snow, soil moisture, runoff into the far water; life in later releases"}
 {"path": "docs/proposals/README.md", "what": "The open proposals and their status"}
+{"path": "docs/proposals/RIEMANN_WATER.md", "what": "Finite-volume (HLL Riemann) water for fast flow: the prototype, measured against the local-inertial law on the 64-block dam"}
 {"path": "docs/proposals/SPRING_RIVERS.md", "what": "Rivers from springs only: no rain, no banks, head springs, no lakes, seas generated full; ready or dry start"}
 {"path": "docs/prototypes/", "what": "Saved design prototypes (Adaptive Block Lab, Shape Playground, …) with published links"}
 {"path": "docs/reference/", "what": "External references kept for implementation"}

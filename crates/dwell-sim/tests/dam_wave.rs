@@ -253,3 +253,127 @@ fn flood_surface_over_minutes() {
         );
     }
 }
+
+/// The 64-block dam's flood on both laws (docs/proposals/RIEMANN_WATER.md): the scene's ground and
+/// lake taken right after the dam goes, then run as finite volumes (`watergrid_fv`, HLL) and as the
+/// local-inertial law (`watergrid::Grid`, the game's law on a dense grid), every 30 s each one's
+/// jagged columns (as `flood_surface_over_minutes` counts them), how far down the valley water 10 cm
+/// deep has reached, and its CPU time. Run by hand: `cargo test --release -p dwell-sim --test
+/// dam_wave flood_schemes -- --ignored --nocapture`.
+#[test]
+#[ignore = "a measurement"]
+fn flood_schemes_compared() {
+    let name = std::env::var("DWELL_SCENE").unwrap_or_else(|_| "dam_playground_64".into());
+    let path = format!(
+        "{}/../../shared/theater/scenes/{}.json",
+        env!("CARGO_MANIFEST_DIR"),
+        name
+    );
+    let scene = Scene::parse(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let mut f = Fixture::new(flat());
+    f.server.build_scene(&scene);
+    for _ in 0..120 {
+        f.server.step();
+        f.take_all();
+    }
+    f.server.scene_event(&scene, 0).unwrap();
+    f.server.step();
+    f.take_all();
+    let x0 = scene_origin_x(&path);
+    let (w, h, xs, zs) = (180usize, 620usize, x0 - 90, 0i32);
+    let mut ground = vec![1.0e4f32; w * h];
+    let mut depth = vec![0.0f32; w * h];
+    {
+        let levels: Vec<Option<f64>> = (0..w * h)
+            .map(|i| {
+                let (x, z) = (xs + (i % w) as i32, zs + (i / w) as i32);
+                f.server.water().level_at(FaceFrame::A, x, z)
+            })
+            .collect();
+        let world = f.server.world();
+        for i in 0..w * h {
+            let (x, z) = (xs + (i % w) as i32, zs + (i / w) as i32);
+            if let Some(r) = (900..1400).rev().find(|&r| {
+                dwell_blocks::try_info(world.get_voxel_if_loaded([x, r, z]))
+                    .is_some_and(|s| s.solid)
+            }) {
+                ground[i] = dwell_world::m_of_row(r + 1) as f32;
+                if let Some(l) = levels[i] {
+                    depth[i] = (l as f32 - ground[i]).max(0.0);
+                }
+            }
+        }
+    }
+    let lake: f64 = depth.iter().map(|&d| f64::from(d)).sum();
+    println!(
+        "the lake: {lake:.0} m³ over {} columns",
+        depth.iter().filter(|&&d| d > 0.0).count()
+    );
+    let jag = |g: &[f32], d: &[f32]| {
+        let mut n = 0;
+        for z in 1..h - 1 {
+            for x in 1..w - 1 {
+                let i = z * w + x;
+                if d[i] < 1.0 {
+                    continue;
+                }
+                for (a, b) in [(i - 1, i + 1), (i - w, i + w)] {
+                    if d[a] < 1.0
+                        || d[b] < 1.0
+                        || (g[a] - g[i]).abs() > 0.6
+                        || (g[b] - g[i]).abs() > 0.6
+                    {
+                        continue;
+                    }
+                    let (l, la, lb) = (g[i] + d[i], g[a] + d[a], g[b] + d[b]);
+                    if (l - la).min(l - lb).max((la - l).min(lb - l)) > 0.25 {
+                        n += 1;
+                    }
+                }
+            }
+        }
+        n
+    };
+    let reach = |d: &[f32]| {
+        (0..h)
+            .rev()
+            .find(|&z| (0..w).any(|x| d[z * w + x] > 0.1))
+            .unwrap_or(0)
+    };
+    let minutes: usize = std::env::var("DWELL_MIN")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(5);
+    // Finite volumes.
+    let mut fv = dwell_sim::watergrid_fv::FvGrid::new(w, h);
+    fv.ground.copy_from_slice(&ground);
+    fv.depth.copy_from_slice(&depth);
+    let mut li = dwell_sim::watergrid::Grid::new(w, h);
+    li.ground.copy_from_slice(&ground);
+    li.depth.copy_from_slice(&depth);
+    let (mut cpu_fv, mut cpu_li) = (0.0, 0.0);
+    for k in 1..=(minutes * 2) {
+        let t0 = std::time::Instant::now();
+        fv.run(30.0);
+        cpu_fv += t0.elapsed().as_secs_f64();
+        let t0 = std::time::Instant::now();
+        let mut left = 30.0f32;
+        while left > 1e-6 {
+            let deepest = li.depth.iter().fold(0.01f32, |m, &d| m.max(d));
+            let dt = li.step_limit(deepest).min(left);
+            li.step(dt);
+            left -= dt;
+        }
+        cpu_li += t0.elapsed().as_secs_f64();
+        println!(
+            "{:>4} s: finite volumes jagged {:>5}, front z {:>3}, {:.0} ms a water s | local-inertial jagged {:>5}, front z {:>3}, {:.0} ms a water s",
+            k * 30,
+            jag(&fv.ground, &fv.depth),
+            reach(&fv.depth),
+            cpu_fv * 1000.0 / (k as f64 * 30.0),
+            jag(&li.ground, &li.depth),
+            reach(&li.depth),
+            cpu_li * 1000.0 / (k as f64 * 30.0)
+        );
+    }
+}
