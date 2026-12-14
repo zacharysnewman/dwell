@@ -1,7 +1,7 @@
 # Riemann water: finite volumes for fast water
 
-> Status: prototype measured (2026-12-13); not adopted. The game's water is the local-inertial law
-> (`docs/WATER_SURFACE_GRID.md`, ADR 0060) until an ADR adopts this.
+> Status: adopted (ADR 0081, owner 2026-12-13: "Adopt it"), being built in stages (§6); the game's water is the
+> local-inertial law (`docs/WATER_SURFACE_GRID.md`, ADR 0060) until the last stage ships.
 
 ## 1. The owner's intent
 
@@ -69,6 +69,23 @@ measured on that slower run.
 - **Cost:** the batched law (`water/law.rs`, eight faces at a time) rewritten for HLL; sleep keeps still water free.
   Target: within the water thread's budget on the 64-block dam on the M1 Air.
 - **The far water** (32 m cells) could keep the local-inertial law (its water is slow at that scale) or move too.
+
+## 6. The stages (ADR 0081)
+
+1. **The law behind a setting** (`flow.json` `law`: `inertial` | `riemann`, default `inertial`): `Layer` gains `hu`,
+   `hv` per column. The Riemann law writes each face's mass flux into `nqx`/`nqz` (so the settle, the outflow limiter,
+   the balance, the sleep accounts, the far edges and the currents read it as today) and each column's momentum change
+   (the faces' momentum fluxes, the bed's push, friction). The **rest layer** (the water as generated, which keeps an
+   untouched river exactly as generated: a column changes by how far its flow differs from the rest's) runs the same
+   law with its depths fixed and its momentum the map's river flow (`flow`); a column's momentum changes, as its depth
+   does, by its own terms less its share of the rest's, so an untouched river stays at rest under the Riemann law too.
+   The outflow limiter's scale applies to a face's momentum flux as to its mass. Scalar; the existing water tests run
+   on both laws.
+2. **Batched** eight faces at a time (`water/law.rs`).
+3. **Sleep, the far handover, currents** (from momentum: velocity per column) checked on it; the slosh drag and the
+   critical cap left to the inertial law.
+4. **The save** (`DWG1` → a record with momentum; an older record read with the water at rest), the default switched,
+   a new compatibility line; measured on both dams (`dam_wave`), a pond (`pond_levels`) and in the browser.
 
 ## 4a. Both faces, networking
 

@@ -209,6 +209,8 @@ Starting with just springs as headwaters."
       measure it against today's water's cost, then decide).
    Optimised (0.79.13): ~33 ns a column-step against the game's law's ~42 ns, ~1.4× the steps in a fast flood (it lets
    the water run faster): a flood about 1.4× today's flow cost before batching; still water the same.
+   Owner (2026-12-13), asked whether to adopt it now: "Adopt it" (ADR 0081: stages 1–4, the local-inertial law the
+   default until the last ships, a new compatibility line).
 
 
 
