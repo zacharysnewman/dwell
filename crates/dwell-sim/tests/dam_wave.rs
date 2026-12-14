@@ -244,6 +244,14 @@ fn flood_surface_over_minutes() {
                 println!("{row}   q {q:?}");
             }
         }
+        let c = w.cost;
+        println!(
+            "      the water's own time so far: flow {:.0} ms (law {:.0}), all {:.0} ms; {} column-substeps",
+            c.flow_ms,
+            c.law_ms,
+            c.prep_ms + c.flow_ms + c.currents_ms + c.draw_ms,
+            w.column_steps
+        );
         println!(
             "{:>4} s: {} wet ({held} held, {} awake chunks), neighbours > 0.25 m: {d25}, > 0.75 m: {d75}, most {most:.2} m at {at:?} ({:.1} s to run)",
             k * every,

@@ -18,7 +18,8 @@ pub struct FvParams {
     pub cell: f32,
     /// Manning's roughness (s/m^⅓).
     pub manning: f32,
-    /// A step's share of the time the fastest signal takes to cross a column (≤ 0.5 in 2D).
+    /// A step's share of the time a column's signals, along x and z together, take to cross it
+    /// (`step_limit`; at most 1).
     pub cfl: f32,
 }
 
@@ -28,7 +29,10 @@ impl Default for FvParams {
             g: 9.81,
             cell: 1.0,
             manning: 0.03,
-            cfl: 0.45,
+            cfl: std::env::var("FV_CFL")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(0.9),
         }
     }
 }
@@ -46,11 +50,21 @@ pub struct FvGrid {
     pub hu: Vec<f32>,
     pub hv: Vec<f32>,
     pub params: FvParams,
-    /// Scratch: each column's change this step (depth, hu, hv).
+    /// Scratch: each column's change this step (depth, hu, hv), and its velocity this step.
     dh: Vec<f32>,
     dhu: Vec<f32>,
     dhv: Vec<f32>,
+    u: Vec<f32>,
+    v: Vec<f32>,
+    /// Tiles of `TILE` × `TILE` columns holding water (`tw` × `th`), kept by each step: a step
+    /// visits only these and the tiles beside them (dry country costs nothing).
+    tw: usize,
+    th: usize,
+    wet: Vec<bool>,
 }
+
+/// The tiles' size (columns a side).
+const TILE: usize = 32;
 
 /// One side of a face: depth and the velocities along and across the face's normal.
 #[derive(Clone, Copy, Debug, Default)]
@@ -112,7 +126,41 @@ impl FvGrid {
             dh: vec![0.0; n],
             dhu: vec![0.0; n],
             dhv: vec![0.0; n],
+            u: vec![0.0; n],
+            v: vec![0.0; n],
+            tw: w.div_ceil(TILE),
+            th: h.div_ceil(TILE),
+            // all tiles looked at by the first step (depths set from outside)
+            wet: vec![true; w.div_ceil(TILE) * h.div_ceil(TILE)],
         }
+    }
+
+    /// The tiles a step visits: those holding water and those beside them.
+    fn active(&self) -> Vec<usize> {
+        let mut out = Vec::new();
+        for ty in 0..self.th {
+            for tx in 0..self.tw {
+                let t = ty * self.tw + tx;
+                let near = self.wet[t]
+                    || (tx > 0 && self.wet[t - 1])
+                    || (tx + 1 < self.tw && self.wet[t + 1])
+                    || (ty > 0 && self.wet[t - self.tw])
+                    || (ty + 1 < self.th && self.wet[t + self.tw]);
+                if near {
+                    out.push(t);
+                }
+            }
+        }
+        out
+    }
+
+    /// Tile `t`'s columns' x and z ranges.
+    fn tile_span(&self, t: usize) -> (std::ops::Range<usize>, std::ops::Range<usize>) {
+        let (tx, ty) = (t % self.tw, t / self.tw);
+        (
+            tx * TILE..((tx + 1) * TILE).min(self.w),
+            ty * TILE..((ty + 1) * TILE).min(self.h),
+        )
     }
 
     pub fn at(&self, x: usize, z: usize) -> usize {
@@ -129,26 +177,28 @@ impl FvGrid {
     pub fn step_limit(&self) -> f32 {
         let g = self.params.g;
         let mut fastest = 1e-3f32;
-        for i in 0..self.depth.len() {
-            let d = self.depth[i];
-            if d <= DRY {
-                continue;
+        for t in (0..self.wet.len()).filter(|&t| self.wet[t]) {
+            let (xs, zs) = self.tile_span(t);
+            for z in zs {
+                for x in xs.clone() {
+                    let i = z * self.w + x;
+                    let d = self.depth[i];
+                    if d <= DRY {
+                        continue;
+                    }
+                    let c = (g * d).sqrt();
+                    let (u, v) = (self.hu[i] / d, self.hv[i] / d);
+                    // Both directions' signals together (the unsplit scheme's bound).
+                    fastest = fastest.max(u.abs() + v.abs() + 2.0 * c);
+                }
             }
-            let c = (g * d).sqrt();
-            let (u, v) = (self.hu[i] / d, self.hv[i] / d);
-            fastest = fastest.max(u.abs() + c).max(v.abs() + c);
         }
         self.params.cfl * self.params.cell / fastest
     }
 
-    /// Velocity of column `i` (u, v).
+    /// Velocity of column `i` (u, v), as found at the step's start.
     fn vel(&self, i: usize) -> (f32, f32) {
-        let d = self.depth[i];
-        if d <= DRY {
-            (0.0, 0.0)
-        } else {
-            (self.hu[i] / d, self.hv[i] / d)
-        }
+        (self.u[i], self.v[i])
     }
 
     /// One face between columns `a` (low side) and `b`, along x (`along_x`) or z: the fluxes
@@ -226,50 +276,82 @@ impl FvGrid {
 
     /// One step of `dt` s (at most [`FvGrid::step_limit`]).
     pub fn step(&mut self, dt: f32) {
-        self.dh.iter_mut().for_each(|v| *v = 0.0);
-        self.dhu.iter_mut().for_each(|v| *v = 0.0);
-        self.dhv.iter_mut().for_each(|v| *v = 0.0);
-        for z in 0..self.h {
-            for x in 0..self.w {
-                let i = self.at(x, z);
-                if x + 1 < self.w {
-                    self.face(i, i + 1, true);
+        let active = self.active();
+        // Each column's velocity once (the faces read it twice).
+        for &t in &active {
+            let (xs, zs) = self.tile_span(t);
+            for z in zs {
+                for x in xs.clone() {
+                    let i = z * self.w + x;
+                    let d = self.depth[i];
+                    let (u, v) = if d <= DRY {
+                        (0.0, 0.0)
+                    } else {
+                        (self.hu[i] / d, self.hv[i] / d)
+                    };
+                    self.u[i] = u;
+                    self.v[i] = v;
                 }
-                if z + 1 < self.h {
-                    self.face(i, i + self.w, false);
-                }
-                // The grid's edges are walls.
-                if x == 0 {
-                    self.wall(i, true, false);
-                }
-                if x + 1 == self.w {
-                    self.wall(i, true, true);
-                }
-                if z == 0 {
-                    self.wall(i, false, false);
-                }
-                if z + 1 == self.h {
-                    self.wall(i, false, true);
+            }
+        }
+        for &t in &active {
+            let (xs, zs) = self.tile_span(t);
+            for z in zs {
+                for x in xs.clone() {
+                    let i = z * self.w + x;
+                    if x + 1 < self.w {
+                        self.face(i, i + 1, true);
+                    }
+                    if z + 1 < self.h {
+                        self.face(i, i + self.w, false);
+                    }
+                    // The grid's edges are walls.
+                    if x == 0 {
+                        self.wall(i, true, false);
+                    }
+                    if x + 1 == self.w {
+                        self.wall(i, true, true);
+                    }
+                    if z == 0 {
+                        self.wall(i, false, false);
+                    }
+                    if z + 1 == self.h {
+                        self.wall(i, false, true);
+                    }
                 }
             }
         }
         let (g, n2) = (self.params.g, self.params.manning * self.params.manning);
-        for i in 0..self.depth.len() {
-            let d = (self.depth[i] + dt * self.dh[i]).max(0.0);
-            let (mut hu, mut hv) = (self.hu[i] + dt * self.dhu[i], self.hv[i] + dt * self.dhv[i]);
-            if d <= DRY {
-                hu = 0.0;
-                hv = 0.0;
-            } else {
-                // Manning friction, semi-implicit: never reverses the flow.
-                let speed = (hu * hu + hv * hv).sqrt() / d;
-                let k = 1.0 + dt * g * n2 * speed / d.powf(4.0 / 3.0);
-                hu /= k;
-                hv /= k;
+        for &t in &active {
+            let (xs, zs) = self.tile_span(t);
+            let mut wet = false;
+            for z in zs {
+                for x in xs.clone() {
+                    let i = z * self.w + x;
+                    let d = (self.depth[i] + dt * self.dh[i]).max(0.0);
+                    let (mut hu, mut hv) =
+                        (self.hu[i] + dt * self.dhu[i], self.hv[i] + dt * self.dhv[i]);
+                    self.dh[i] = 0.0;
+                    self.dhu[i] = 0.0;
+                    self.dhv[i] = 0.0;
+                    if d <= DRY {
+                        hu = 0.0;
+                        hv = 0.0;
+                    } else {
+                        wet = true;
+                        // Manning friction, semi-implicit: never reverses the flow (d^4/3 as
+                        // d·∛d: powf was the step's dearest call).
+                        let speed = (hu * hu + hv * hv).sqrt() / d;
+                        let k = 1.0 + dt * g * n2 * speed / (d * crate::watergrid::fast_cbrt(d));
+                        hu /= k;
+                        hv /= k;
+                    }
+                    self.depth[i] = d;
+                    self.hu[i] = hu;
+                    self.hv[i] = hv;
+                }
             }
-            self.depth[i] = d;
-            self.hu[i] = hu;
-            self.hv[i] = hv;
+            self.wet[t] = wet;
         }
     }
 
