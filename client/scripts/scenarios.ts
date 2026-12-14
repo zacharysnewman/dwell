@@ -174,8 +174,11 @@ export type Step =
    * `rate` [k] scales every vent's rate, `vent` [x, y, z, rateM3s, depthM] places a lake vent.
    */
   | { do: 'lava'; op: 'report' | 'rate' | 'vent' | 'ventNear'; args: number[] }
-  /** A scene (`shared/theater/scenes/<build>.json`) built into the local world, or its `event`. */
-  | { do: 'scene'; build?: string; event?: number }
+  /** A scene (`shared/theater/scenes/<build>.json`) built into the local world, or its `event`; or
+   * `farfill` [x, z, cells, rise(, 1 face B)]: the far cells round (x, z) filled (local.rs `scene_dev`). */
+    | { do: 'scene'; build?: string; event?: number; farfill?: number[] }
+  /** The water's report round world point `at` (`__dwell.waterReport`), printed. */
+  | { do: 'waterReport'; at: [number, number, number]; radius?: number }
   /** The player's feet moved to `feet` (world m; the dev move). */
   | { do: 'teleport'; feet: [number, number, number] }
   /**
@@ -499,7 +502,8 @@ const STEP_FIELDS: Record<Step['do'], readonly string[]> = {
   die: ['maxS'],
   give: ['item', 'count'],
   lava: ['op', 'args'],
-  scene: ['build', 'event'],
+    scene: ['build', 'event', 'farfill'],
+  waterReport: ['at', 'radius'],
   teleport: ['feet'],
   herd: ['kind', 'back'],
   flyTo: ['to', 'face', 'marginM', 'landM', 'maxS'],
@@ -771,8 +775,31 @@ export function parseStep(where: string, v: unknown): Step {
       }
       return { do: d, feet: [v[0], v[1], v[2]] as [number, number, number] };
     }
+            case 'waterReport': {
+      const v = o.at;
+      if (!Array.isArray(v) || v.length !== 3 || !v.every((a) => typeof a === 'number')) {
+        throw new ViewError(`${at('at')}: expected a world point [x, y, z]`);
+      }
+      return {
+        do: d,
+        at: [v[0], v[1], v[2]] as [number, number, number],
+        ...(o.radius === undefined ? {} : { radius: num(at('radius'), o.radius, 0, 16) }),
+      };
+    }
     case 'scene': {
       const build = o.build;
+      if (o.farfill !== undefined) {
+        const v = o.farfill;
+        if (
+          !Array.isArray(v) ||
+          v.length < 4 ||
+          v.length > 5 ||
+          !v.every((a) => typeof a === 'number' && Number.isFinite(a))
+        ) {
+          throw new ViewError(`${at('farfill')}: expected [x, z, cells, rise] (and 1 for face B)`);
+        }
+        return { do: d, farfill: v as number[] };
+      }
       if (build !== undefined && (typeof build !== 'string' || !/^[a-z0-9_]+$/.test(build))) {
         throw new ViewError(`${at('build')}: expected a scene file's name (shared/theater/scenes)`);
       }

@@ -191,6 +191,10 @@ Starting with just springs as headwaters."
       **Owner should see:** walking to a pond that filled while away, the water there at once, level, no jagged steps.
    Built (0.79.9): the release removed; a far cell handed over once its water's chunks are loaded, at once, to its level,
    the rest back to the far cell beside it. Measured: 10 columns jagged by 25 cm+ at 10 s, none from 20 s.
+      Owner (2026-12-13): "Yes go ahead." (1: check the walked-to pond in the browser; 2: trees standing in water, BUGS.md
+   #258.) (1) seen in Chrome (shots sent): the pond level at 5 s, calm by 30 s; fixed on the way: a cell with ground over
+   the level at a corner never handed over in the browser.
+
 
 
    Asked why real rivers don't have trees standing in them (answered: the water comes first and trees grow round it;

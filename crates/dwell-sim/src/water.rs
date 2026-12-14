@@ -210,6 +210,18 @@ fn floor_at(world: &Cells, f: FaceFrame, x: i32, z: i32, at: f64) -> Option<f32>
     }
 }
 
+/// Whether face `f`'s column (x, z) is ready for a far cell's water at `level` (m) to be handed
+/// over: its ground stands above the level there (the cell at the level is solid: it holds none of
+/// that water, whatever is above it, loaded or not), or a floor under the level is known. A
+/// column whose cell at the level isn't loaded waits (BUGS.md #259).
+fn far_column_ready(world: &Cells, f: FaceFrame, x: i32, z: i32, level: f64) -> bool {
+    match cell_kind(world, cell(f, x, row_of_m(level), z)) {
+        Some(Kind::Solid) => true,
+        Some(_) => floor_at(world, f, x, z, level).is_some(),
+        None => false,
+    }
+}
+
 /// How far under a far cell's seed ground `far_sill` starts each column (m): the top of the solid
 /// run met there is the column's height (a dam's crest; a bridge's open span counts as the bed
 /// under it, a cave as its floor).
@@ -970,8 +982,55 @@ impl Water {
             }
         }
         let (held, held_m3) = self.held();
+        // The far handover here (BUGS.md #259): the far cell under `at`, whether it is handed over,
+        // waiting, and its level and first column with no floor known under it.
+        let far = {
+            let f = FaceFrame::at_row(at[1]);
+            let key = (
+                f.is_b(),
+                at[0].div_euclid(CHUNK_SIZE),
+                at[2].div_euclid(CHUNK_SIZE),
+            );
+            let far_cell = self.far.as_ref().and_then(|far| {
+                far.faces[usize::from(key.0)].known_cell(i64::from(key.1), i64::from(key.2))
+            });
+            let missing = far_cell.and_then(|(g, d)| {
+                let level = f64::from(g + d);
+                Self::far_cols(key.1, key.2)
+                    .into_iter()
+                    .find(|&(x, z)| !far_column_ready(&self.cells, f, x, z, level))
+            });
+            let missing_at = missing.map(|(x, z)| {
+                let level = far_cell.map_or(0.0, |(g, d)| f64::from(g + d));
+                let r = row_of_m(level);
+                let kinds: Vec<String> = (r - 4..=r + 2)
+                    .map(|rr| match cell_kind(&self.cells, cell(f, x, rr, z)) {
+                        Some(k) => format!("\"{k:?}\""),
+                        None => "null".into(),
+                    })
+                    .collect();
+                format!(
+                    r#"{{"x":{x},"z":{z},"row":{r},"rows_from_level_minus_4":[{}]}}"#,
+                    kinds.join(",")
+                )
+            });
+            format!(
+                r#"{{"cell":[{},{}],"loaded":{},"covered":{},"waiting":{},"wait_all":{},"cover_all":{},"ground":{},"depth":{},"not_ready":{},"cell_chunks":{}}}"#,
+                key.1,
+                key.2,
+                self.far_loaded.get(&key).copied().unwrap_or(0),
+                self.far_cover.contains_key(&key),
+                self.far_wait.contains(&key),
+                self.far_wait.len(),
+                self.far_cover.len(),
+                far_cell.map_or("null".into(), |c| num(f64::from(c.0))),
+                far_cell.map_or("null".into(), |c| num(f64::from(c.1))),
+                missing_at.unwrap_or_else(|| "null".into()),
+                self.cells.len()
+            )
+        };
         format!(
-            r#"{{"model":"surface grid (docs/WATER_SURFACE_GRID.md), heights face-local m","chunks":{},"awake":{},"t":{},"free_m3":{},"held":{held},"held_m3":{},"substeps":{},"wakes":{},"released":{},"at":[{},{},{}],"columns":[{}]}}"#,
+            r#"{{"model":"surface grid (docs/WATER_SURFACE_GRID.md), heights face-local m","far":{far},"chunks":{},"awake":{},"t":{},"free_m3":{},"held":{held},"held_m3":{},"substeps":{},"wakes":{},"released":{},"at":[{},{},{}],"columns":[{}]}}"#,
             self.chunks.len(),
             self.awake_chunks(),
             num(self.t),
@@ -1069,6 +1128,32 @@ impl Water {
     }
 
     /// A kick to the water round a point, given at the next step ([`Wave`]).
+    /// A dev tool (`In::FarFill`, `__dwell.scene('farfill', …)`): the far cells within `r` cells
+    /// of face `b`'s cell (cx, cz) not handed to the near water filled to `rise` m over that
+    /// cell's ground, as a pond the far water made while no one was near. Returns the m³ put in.
+    pub fn far_fill(&mut self, b: bool, cx: i32, cz: i32, r: i32, rise: f32) -> f64 {
+        let Some(far) = self.far.as_mut() else {
+            return 0.0;
+        };
+        let g = &mut far.faces[usize::from(b)];
+        let (g0, _) = g.cell(i64::from(cx), i64::from(cz));
+        let mut put = 0.0;
+        for dz in -r..=r {
+            for dx in -r..=r {
+                let (x, z) = (cx + dx, cz + dz);
+                if self.far_cover.contains_key(&(b, x, z)) {
+                    continue;
+                }
+                let (gr, d) = g.cell(i64::from(x), i64::from(z));
+                let want = (g0 + rise - gr).max(0.0);
+                if want > d {
+                    put += g.set_depth(i64::from(x), i64::from(z), want);
+                }
+            }
+        }
+        put
+    }
+
     /// The far cells edits touched: their ground measured again from the blocks (`far_sill`), so
     /// a dam left behind holds back the far water (WORK_QUEUE 0.79 problem 6).
     fn far_measure(&mut self, touched: &[[i32; 3]]) {
@@ -1171,7 +1256,7 @@ impl Water {
                 got.push((col, w));
             }
         }
-                let total: f64 = got.iter().map(|g| g.1).sum();
+        let total: f64 = got.iter().map(|g| g.1).sum();
         if total <= 0.0 || v <= 0.0 {
             return 0.0;
         }
@@ -1253,7 +1338,7 @@ impl Water {
             if depth > 0.0
                 && !cols
                     .iter()
-                    .all(|&(x, z)| floor_at(&self.cells, f, x, z, level).is_some())
+                    .all(|&(x, z)| far_column_ready(&self.cells, f, x, z, level))
             {
                 self.far_wait.insert(key);
                 continue;

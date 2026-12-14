@@ -55,6 +55,15 @@ pub enum In {
     Ground(Vec<(u32, bool, i32, i32, u8)>),
     /// The springs and sinks (`Water::set_sources`), replacing any before.
     Sources(Vec<super::Source>),
+    /// A dev tool (`Water::far_fill`): the far cells within `r` cells of face `b`'s cell (`cx`,
+    /// `cz`) filled to `rise` m over its ground (a pond the far water made, to walk to).
+    FarFill {
+        b: bool,
+        cx: i32,
+        cz: i32,
+        r: i32,
+        rise: f32,
+    },
     /// Water time to run (s).
     Run(f64),
     /// Asks for the record (`Out::Record`).
@@ -214,6 +223,9 @@ impl WaterCore {
                 In::Record => self.record = true,
                 In::Report { at, radius } => self.reports.push((at, radius)),
                 In::Ground(asks) => self.grounds.extend(asks),
+                In::FarFill { b, cx, cz, r, rise } => {
+                    self.water.far_fill(b, cx, cz, r, rise);
+                }
             }
         }
     }
@@ -766,6 +778,14 @@ pub fn encode_in(seq: u32, items: &[In]) -> Vec<u8> {
                     w.u8(n);
                 }
             }
+            In::FarFill { b, cx, cz, r, rise } => {
+                w.u8(12);
+                w.u8(u8::from(*b));
+                w.i32(*cx);
+                w.i32(*cz);
+                w.i32(*r);
+                w.f64(f64::from(*rise));
+            }
             In::Wave(v) => {
                 w.u8(9);
                 v.at.iter().for_each(|&x| w.f64(x));
@@ -858,6 +878,13 @@ pub fn decode_in(b: &[u8]) -> Option<(u32, Vec<In>)> {
                 }
                 In::Ground(asks)
             }
+            12 => In::FarFill {
+                b: r.u8()? != 0,
+                cx: r.i32()?,
+                cz: r.i32()?,
+                r: r.i32()?,
+                rise: r.f64()? as f32,
+            },
             _ => return None,
         });
     }
@@ -1071,6 +1098,13 @@ mod tests {
             },
             In::Restore(vec![1, 2, 3]),
             In::Ground(vec![(7, true, -3, 40, 17), (9, false, 0, 0, 1)]),
+            In::FarFill {
+                b: true,
+                cx: -376,
+                cz: 307,
+                r: 3,
+                rise: 6.5,
+            },
             In::Load {
                 at: ChunkCoord::new(-1, 2, 3),
                 cells: ChunkCells::Uniform(OPEN),

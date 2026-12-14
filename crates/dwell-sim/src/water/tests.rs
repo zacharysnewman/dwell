@@ -2475,3 +2475,33 @@ fn measure_a_fed_ponds_levels_over_time() {
         }
     }
 }
+
+dwell_world::both_faces!(
+    fn ground_over_the_far_level_is_ready_unloaded_above(f: FaceFrame) {
+        // BUGS.md #259: in the browser a far pond never came: a corner of its cell lay on the
+        // slope above the pond's level, the chunk over that ground wasn't loaded, and the check
+        // asked for the ground's top there (a floor under the level it never found).
+        use super::cells::{Cells, ChunkCells, OPEN, SOLID};
+        let row = 40;
+        let level = m_of_row(row) + 0.25;
+        // Solid round the level's row, nothing loaded above it.
+        let mut solid = Cells::default();
+        let at = chunk_of(0, f.row(row), 0);
+        solid.insert(at, ChunkCells::Uniform(SOLID));
+        assert!(
+            super::far_column_ready(&solid, f, 3, 3, level),
+            "ground over the level"
+        );
+        // Open at the level and nothing loaded under it: waits.
+        let mut open = Cells::default();
+        open.insert(at, ChunkCells::Uniform(OPEN));
+        let floor_chunk = chunk_of(0, f.row(row - 64), 0);
+        assert!(floor_chunk != at);
+        assert!(
+            !super::far_column_ready(&open, f, 3, 3, level),
+            "no floor known yet"
+        );
+        // Not loaded at the level: waits.
+        assert!(!super::far_column_ready(&Cells::default(), f, 3, 3, level));
+    }
+);
