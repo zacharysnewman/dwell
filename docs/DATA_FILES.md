@@ -7,7 +7,7 @@ holds (the first sentence of its `$comment`), the generator that validates it an
 generated files, and the code that reads it directly. Fixtures and golden outputs are left out.
 Regenerate with `node tools/docs/datafiles.mjs`; CI fails when this page is stale.
 
-38 folders, 153 files.
+38 folders, 154 files.
 
 ## `shared/blocks/`
 
@@ -462,6 +462,7 @@ Regenerate with `node tools/docs/datafiles.mjs`; CI fails when this page is stal
 | `volume.json` | Terrain volumes (docs/proposals/TERRAIN_HYDROLOGY_AND_VOLUMES.md §3 layer 2; ARCHITECTURE.md §6.3): a 3D density per cell over the height field, solid where it… | — |
 | `archipelago.json` | An example world setting (ADR 0074 B4), never a world's own: terrain.json's elevation with the archipelago's knobs, many small islands in a shallow sea | `client/src/chisel/state.ts` |
 | `forest.json` | The tree performance reference world (WORK_QUEUE item 32; owner 2026-11-12: "We should have a tall dense forest biome/climate for performance reference on tree… | — |
+| `living.json` | The living world (owner, 2026-12-13: "I think what I want is a \"initial dead world\" to start and then have it evolve from the systems in place"; docs/proposa… | — |
 | `realistic.json` | The Realistic world (docs/proposals/REALISTIC_WORLD.md, phase R2; owner 2026-11-11: "the seed should determine tectonic plates, rain shadow, ground/rock materi… | — |
 | `starter.json` | The starter world (a candidate default, for the owner to react to; never a world's own yet): the systemic terrain layers (ADR 0075) and the preset biomes (ADR… | `client/src/chisel/state.ts` |
 | `tall_peak.json` | An example world setting (owner, 2026-11-10: "at least 5000m tall elevations like mount rainier is 4392m tall"), never a world's own: terrain.json's elevation… | `client/src/chisel/state.ts` |

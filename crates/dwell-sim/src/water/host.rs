@@ -172,6 +172,11 @@ impl WaterCore {
         &self.water
     }
 
+    /// The water to change (tests, tools).
+    pub fn water_mut(&mut self) -> &mut Water {
+        &mut self.water
+    }
+
     /// The last batch received.
     pub fn seq(&self) -> u32 {
         self.seq
@@ -415,6 +420,14 @@ impl WaterHost {
     pub fn water(&self) -> Option<&Water> {
         match &self.kind {
             Kind::Inline(c) => Some(c.water()),
+            _ => None,
+        }
+    }
+
+    /// The water itself to change, where it runs inline (tests, tools).
+    pub fn water_mut(&mut self) -> Option<&mut Water> {
+        match &mut self.kind {
+            Kind::Inline(c) => Some(c.water_mut()),
             _ => None,
         }
     }

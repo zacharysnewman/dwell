@@ -1219,7 +1219,15 @@ impl Water {
                 continue;
             }
             let cols = Self::far_cols(key.1, key.2);
-            let put = self.far_pour(far_frame(key.0), &cols, level, v, true);
+            // Given out over `farReleaseS`, by its share of what is left each step (BUGS.md #259),
+            // a cubic metre at least so it ends.
+            let t = dwell_world::flow::FLOW.far_release_s;
+            let now = if t > 0.0 {
+                (v * dt / t).max(1.0).min(v)
+            } else {
+                v
+            };
+            let put = self.far_pour(far_frame(key.0), &cols, level, now, true);
             if put < v {
                 self.far_owed.insert(key, (v - put, level));
             }
@@ -1243,7 +1251,10 @@ impl Water {
                 .map(|(c, l)| f64::from(self.chunks[c].w.depth[l]))
                 .sum();
             let delta = far_v - near_v;
-            if delta > 0.0 {
+            if delta > 0.0 && dwell_world::flow::FLOW.far_release_s > 0.0 {
+                // given out over `farReleaseS` from the next step (above), not all at once
+                self.far_owed.insert(key, (delta, level));
+            } else if delta > 0.0 {
                 let put = self.far_pour(f, &cols, level, delta, true);
                 if put < delta {
                     // nowhere (yet) under the far level to pour it: owed, poured at a later step

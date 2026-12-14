@@ -120,3 +120,136 @@ fn dam_wave_profile() {
     }
     println!("{hdr}");
 }
+
+/// The flood's surface over minutes (owner, 2026-12-13: "Check the water columns heights over
+/// time, I see a ton of chaotic heights"): every 30 s after the dam goes, over the valley's floor
+/// and sides, how many neighbouring columns' levels differ by more than 0.25 m and 0.75 m (a drawn
+/// fall), the most, and how many columns are held. Run by hand: `cargo test --release -p dwell-sim
+/// --test dam_wave flood_surface -- --ignored --nocapture`.
+#[test]
+#[ignore = "a measurement"]
+fn flood_surface_over_minutes() {
+    let name = std::env::var("DWELL_SCENE").unwrap_or_else(|_| "dam_playground_64".into());
+    let path = format!(
+        "{}/../../shared/theater/scenes/{}.json",
+        env!("CARGO_MANIFEST_DIR"),
+        name
+    );
+    let scene = Scene::parse(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let mut f = Fixture::new(flat());
+    f.server.build_scene(&scene);
+    for _ in 0..120 {
+        f.server.step();
+        f.take_all();
+    }
+    f.server.scene_event(&scene, 0).unwrap();
+    let x0 = scene_origin_x(&path);
+    let minutes: usize = std::env::var("DWELL_MIN")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(5);
+    let every: usize = std::env::var("DWELL_EVERY")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(30);
+    for k in 1..=(minutes * 60 / every) {
+        let t0 = std::time::Instant::now();
+        for _ in 0..(every * 60) {
+            f.server.step();
+            f.take_all();
+        }
+        let w = f.server.water();
+        let mut lv = std::collections::HashMap::new();
+        let mut held = 0;
+        for x in x0 - 90..x0 + 90 {
+            for z in 0..600 {
+                // Water at least 1 m deep whose floor is level with its neighbours' (not a film
+                // running down the valley's sides).
+                let Some((fl, d)) = w.column_at(FaceFrame::A, x, z) else {
+                    continue;
+                };
+                if fl.is_nan() || d < 1.0 {
+                    continue;
+                }
+                let flat = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().all(|&(dx, dz)| {
+                    w.column_at(FaceFrame::A, x + dx, z + dz)
+                        .is_some_and(|(nf, _)| !nf.is_nan() && (nf - fl).abs() < 0.6)
+                });
+                if let (true, Some(l)) = (flat, w.level_at(FaceFrame::A, x, z)) {
+                    lv.insert((x, z), l);
+                    held += usize::from(w.held_at(FaceFrame::A, x, z));
+                }
+            }
+        }
+        let (mut d25, mut d75, mut most, mut at) = (0, 0, 0.0f64, (0, 0));
+        for (&(x, z), &l) in &lv {
+            for (dx, dz) in [(1, 0), (0, 1)] {
+                if let Some(&m) = lv.get(&(x + dx, z + dz)) {
+                    let d = (l - m).abs();
+                    if d > most {
+                        most = d;
+                        at = (x, z);
+                    }
+                    d25 += usize::from(d > 0.25);
+                    d75 += usize::from(d > 0.75);
+                }
+            }
+        }
+        // Jagged: a column above or below both its neighbours along x or z by more than 0.1 m.
+        let mut jag = [0usize; 3];
+        for (&(x, z), &l) in &lv {
+            for (dx, dz) in [(1, 0), (0, 1)] {
+                if let (Some(&a), Some(&b)) = (lv.get(&(x - dx, z - dz)), lv.get(&(x + dx, z + dz)))
+                {
+                    let up = (l - a).min(l - b);
+                    let down = (a - l).min(b - l);
+                    let e = up.max(down);
+                    jag[0] += usize::from(e > 0.05);
+                    jag[1] += usize::from(e > 0.1);
+                    jag[2] += usize::from(e > 0.25);
+                }
+            }
+        }
+        println!(
+            "      jagged columns: > 5 cm {}, > 10 cm {}, > 25 cm {}",
+            jag[0], jag[1], jag[2]
+        );
+        if std::env::var("DWELL_SHOW").is_ok() && jag[2] > 5000 {
+            let mut keys: Vec<(i32, i32)> = lv.keys().copied().collect();
+            keys.sort();
+            let j = keys
+                .into_iter()
+                .find(|&(x, z)| {
+                    let l = lv[&(x, z)];
+                    [(1, 0), (0, 1)].iter().any(|&(dx, dz)| {
+                        match (lv.get(&(x - dx, z - dz)), lv.get(&(x + dx, z + dz))) {
+                            (Some(&a), Some(&b)) => {
+                                (l - a).min(l - b) > 0.25 || (a - l).min(b - l) > 0.25
+                            }
+                            _ => false,
+                        }
+                    })
+                })
+                .unwrap();
+            println!("      at {j:?}:");
+            for dz in -3..=3 {
+                let mut row = String::from("       ");
+                for dx in -4..=4 {
+                    row += &match lv.get(&(j.0 + dx, j.1 + dz)) {
+                        Some(l) => format!(" {:7.2}", l - 576.0),
+                        None => "       -".into(),
+                    };
+                }
+                let q = w.flows_at(FaceFrame::A, j.0, j.1 + dz);
+                println!("{row}   q {q:?}");
+            }
+        }
+        println!(
+            "{:>4} s: {} wet ({held} held, {} awake chunks), neighbours > 0.25 m: {d25}, > 0.75 m: {d75}, most {most:.2} m at {at:?} ({:.1} s to run)",
+            k * every,
+            lv.len(),
+            w.awake_chunks(),
+            t0.elapsed().as_secs_f64()
+        );
+    }
+}
