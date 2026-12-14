@@ -18,6 +18,13 @@ smooth (`measure_a_fed_ponds_levels_over_time`: 2 and 20 m³/s, 3.7 m deep, tree
 inflow), so the slow water is fine and fast (supercritical) flow is not: the local-inertial law is known to oscillate
 there. Tried: θ 0.8 (from 0.95): bursts over 20,000 columns at 60 s and 240 s, worse; half-length steps (cfl 0.35):
 fewer early, jagged longer. The 0.79.1 pond's falls were not this (the spring poured from above; water lay on trees).
+Also tried (2026-12-13, owner: "Fix the simulation"): an upwind momentum term (u ∂q/∂x, Martins et al. 2016). On the
+64 m dam it smoothed the minutes after the front (0–11 jagged columns at 120–150 s, from 3,000–5,000) but the whole lake
+went jagged when the last held water was released and at the weir (25,000 at 80–90 s); on dam_break (a 10-block dam,
+a 9 m lake), smooth without it (at most 64 of 4,480 columns jagged over 3 minutes), all jagged with it by 2–3 minutes.
+Reverted. So a realistic dam break is nearly smooth as is; the 64 m dam's supercritical flood (20 m/s over the weir) is
+what the law can't take. Next: a scheme built for it (a finite-volume Riemann solver with hydrostatic reconstruction)
+costs more a step; or limit the release of held water.
 
 ### 258. Z-fighting where water meets tree trunks and leaves (owner, 2026-12-13)
 

@@ -174,6 +174,9 @@ Starting with just springs as headwaters."
    **Owner should see:** a pond fed by a river lying flat, and a flood's surface smooth, not stepped.
    Measured (BUGS.md #259): a fed pond is smooth; a flood's surface is jagged for its first ~2.5 minutes (thousands of
    columns 25 cm+ off both neighbours), smooth after ~4.5. θ and shorter steps don't fix it.
+   Owner (2026-12-13), asked how to fix it: "Fix the simulation" (the law for fast flow, not the drawing).
+   Tried an upwind momentum term: worse on a realistic dam break, reverted (BUGS.md #259). A 10-block dam break is
+   nearly smooth as is (at most 64 of 4,480 columns jagged); the 64 m dam's flood is the jagged case.
    Asked why real rivers don't have trees standing in them (answered: the water comes first and trees grow round it;
    only a sudden flood makes a drowned forest, of dead trees), the owner (2026-12-13): "That seems important that we're
    reversing the real order. And our goal is definitely that living system: Rivers and rain make grass, plants, and

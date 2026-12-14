@@ -148,9 +148,13 @@ fn flood_surface_over_minutes() {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(5);
-    for k in 1..=(minutes * 2) {
+    let every: usize = std::env::var("DWELL_EVERY")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(30);
+    for k in 1..=(minutes * 60 / every) {
         let t0 = std::time::Instant::now();
-        for _ in 0..(30 * 60) {
+        for _ in 0..(every * 60) {
             f.server.step();
             f.take_all();
         }
@@ -210,10 +214,41 @@ fn flood_surface_over_minutes() {
             "      jagged columns: > 5 cm {}, > 10 cm {}, > 25 cm {}",
             jag[0], jag[1], jag[2]
         );
+        if std::env::var("DWELL_SHOW").is_ok() && jag[2] > 5000 {
+            let mut keys: Vec<(i32, i32)> = lv.keys().copied().collect();
+            keys.sort();
+            let j = keys
+                .into_iter()
+                .find(|&(x, z)| {
+                    let l = lv[&(x, z)];
+                    [(1, 0), (0, 1)].iter().any(|&(dx, dz)| {
+                        match (lv.get(&(x - dx, z - dz)), lv.get(&(x + dx, z + dz))) {
+                            (Some(&a), Some(&b)) => {
+                                (l - a).min(l - b) > 0.25 || (a - l).min(b - l) > 0.25
+                            }
+                            _ => false,
+                        }
+                    })
+                })
+                .unwrap();
+            println!("      at {j:?}:");
+            for dz in -3..=3 {
+                let mut row = String::from("       ");
+                for dx in -4..=4 {
+                    row += &match lv.get(&(j.0 + dx, j.1 + dz)) {
+                        Some(l) => format!(" {:7.2}", l - 576.0),
+                        None => "       -".into(),
+                    };
+                }
+                let q = w.flows_at(FaceFrame::A, j.0, j.1 + dz);
+                println!("{row}   q {q:?}");
+            }
+        }
         println!(
-            "{:>4} s: {} wet ({held} held), neighbours > 0.25 m: {d25}, > 0.75 m: {d75}, most {most:.2} m at {at:?} ({:.1} s to run)",
-            k * 30,
+            "{:>4} s: {} wet ({held} held, {} awake chunks), neighbours > 0.25 m: {d25}, > 0.75 m: {d75}, most {most:.2} m at {at:?} ({:.1} s to run)",
+            k * every,
             lv.len(),
+            w.awake_chunks(),
             t0.elapsed().as_secs_f64()
         );
     }
