@@ -2122,8 +2122,9 @@ dwell_world::both_faces!(
         let fi = usize::from(f.is_b());
         s.water.far.as_mut().unwrap().faces[fi].add_volume(1, 0, 100.0);
         let start = far_total(&s);
-        // Reloaded (with the water its blocks were drawn with): only the 100 m³ is poured.
-        s.run(2);
+        // Reloaded (with the water its blocks were drawn with): only the 100 m³ is poured, given
+        // out over `farReleaseS`.
+        s.run(2 + 6 * dwell_world::flow::FLOW.far_release_s as usize);
         let poured = s.water.far_in;
         assert!(
             poured >= 100.0 - 1e-6,
@@ -2132,6 +2133,45 @@ dwell_world::both_faces!(
         let end = far_total(&s);
         // The blocks hold the water as drawn (in fill steps), so the reloaded water is within a
         // few per cent of what was handed back.
+        assert!(
+            (end - start).abs() < 0.05 * start,
+            "{start} m³ then {end} m³"
+        );
+    }
+);
+
+dwell_world::both_faces!(
+    fn a_reloaded_far_cells_water_comes_in_over_the_release_not_at_once(f: FaceFrame) {
+        // BUGS.md #259 (owner, 2026-12-13): a pond the far water filled, walked to, was poured into
+        // the near water at once, cell by cell as its chunks loaded, and broke like many small
+        // dams: its surface stood jagged for a minute and more.
+        let t = dwell_world::flow::FLOW.far_release_s.max(20.0);
+        let mut s = far_scene(f);
+        s.run(1);
+        let mut chunks: Vec<ChunkCoord> = Vec::new();
+        for r in -6..=12 {
+            let c = chunk_of(32, s.cell(32, r, 0)[1], 0);
+            if !chunks.contains(&c) {
+                chunks.push(c);
+            }
+        }
+        for &c in &chunks {
+            s.water.unload(c);
+            s.water.mirror.forget(c);
+        }
+        let fi = usize::from(f.is_b());
+        s.water.far.as_mut().unwrap().faces[fi].add_volume(1, 0, 1000.0);
+        let start = far_total(&s);
+        s.run(2);
+        let early = s.water.far_in;
+        assert!(
+            early < 0.4 * 1000.0,
+            "two seconds after reloading the near water took {early} m³ of 1000: at once"
+        );
+        s.run(6 * t as usize);
+        let late = s.water.far_in;
+        assert!(late > 0.99 * 1000.0, "all of it in the end: {late} m³");
+        let end = far_total(&s);
         assert!(
             (end - start).abs() < 0.05 * start,
             "{start} m³ then {end} m³"

@@ -177,6 +177,13 @@ Starting with just springs as headwaters."
    Owner (2026-12-13), asked how to fix it: "Fix the simulation" (the law for fast flow, not the drawing).
    Tried an upwind momentum term: worse on a realistic dam break, reverted (BUGS.md #259). A 10-block dam break is
    nearly smooth as is (at most 64 of 4,480 columns jagged); the 64 m dam's flood is the jagged case.
+   Owner (2026-12-13): "I'm confused though we were seeing these chaotic columns in the regular river flowing in ponds
+   with trees right? That seems like a common case not a dam break." (Yes: the 0.79.1 pond's close-ups show steps and
+      falls all over it; the walled-basin test didn't reproduce it. Next: the real terrain at the pond, with its inflow.)
+   Found and fixed (0.79.8, BUGS.md #259): a pond the far water filled, walked to, was poured into the near water at once
+   as its chunks loaded (885 columns jagged by 25 cm+ at 10 s); now given out over 20 s (`farReleaseS`): 3 at 10 s, none
+   after. A river into a pond on real terrain was smooth all along.
+
    Asked why real rivers don't have trees standing in them (answered: the water comes first and trees grow round it;
    only a sudden flood makes a drowned forest, of dead trees), the owner (2026-12-13): "That seems important that we're
    reversing the real order. And our goal is definitely that living system: Rivers and rain make grass, plants, and

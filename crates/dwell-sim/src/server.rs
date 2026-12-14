@@ -6023,6 +6023,20 @@ impl Server {
         n
     }
 
+    /// Water sources named `name` given to the water beside the scenes' (tools and measurements:
+    /// a spring where the terrain has none; not saved).
+    pub fn set_named_sources(&mut self, name: &str, sources: Vec<crate::water::Source>) {
+        self.water_link.sources.insert(name.to_string(), sources);
+        let all = self
+            .water_link
+            .sources
+            .values()
+            .flatten()
+            .copied()
+            .collect();
+        self.water_link.pending.push(WaterIn::Sources(all));
+    }
+
     /// Runs scene event `i` (`crate::scene::Event`): `remove` sets the named structure's cells
     /// that still hold its material to air, as one edit the water hears (it frees the water by
     /// them, so a lake held behind a dam runs out). Returns its figures as JSON, or what's wrong.
@@ -6096,6 +6110,13 @@ impl Server {
         self.water
             .water()
             .expect("the water runs inline (Server::water): its own thread's isn't here")
+    }
+
+    /// The water to change, for tests and tools, where it runs inline.
+    pub fn water_mut(&mut self) -> &mut crate::water::Water {
+        self.water
+            .water_mut()
+            .expect("the water runs inline (Server::water_mut): its own thread's isn't here")
     }
 
     /// The water's writes come back and not yet applied (applied at the next tick's start; tests).

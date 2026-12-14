@@ -26,6 +26,15 @@ Reverted. So a realistic dam break is nearly smooth as is; the 64 m dam's superc
 what the law can't take. Next: a scheme built for it (a finite-volume Riemann solver with hydrostatic reconstruction)
 costs more a step; or limit the release of held water.
 
+**The common case fixed (0.79.8):** the owner's chaos was a pond the far water filled, walked to, not a dam break
+(`tests/pond_levels.rs`: seed 0's terrain at the old spring pond, the far cells round it filled 6 m, the player 3 km off
+then there). Each far cell's water was poured into the near water at once as its chunks loaded, beside cells not yet
+given theirs: many small dam breaks, 885 columns jagged by 25 cm+ at 10 s, smooth only after ~80 s. Now given out over
+`farReleaseS` (20 s): 3 at 10 s, none from 20 s. A river into a pond on the same terrain was always smooth. Red → green:
+`a_reloaded_far_cells_water_comes_in_over_the_release_not_at_once` (at 0: all 1,000 m³ in 2 s). **Still open:** the 64 m
+dam's supercritical flood (above).
+
+
 ### 258. Z-fighting where water meets tree trunks and leaves (owner, 2026-12-13)
 
 The owner, on the 0.79 spring pond's shots: "I did notice Z fighting on tree trunks and leaves. So maybe that has
