@@ -183,6 +183,15 @@ Starting with just springs as headwaters."
    Found and fixed (0.79.8, BUGS.md #259): a pond the far water filled, walked to, was poured into the near water at once
    as its chunks loaded (885 columns jagged by 25 cm+ at 10 s); now given out over 20 s (`farReleaseS`): 3 at 10 s, none
    after. A river into a pond on real terrain was smooth all along.
+   Owner (2026-12-13), on the 20 s release: "I like to consider carefully anything that "slows" simulation speed
+   (artificially spreading work across time). This doesn't sound realistic? What options do we have?" Answer chosen:
+   "Ready cells + exact level": a far cell is handed to the near water only once the chunks holding its water are
+   loaded, then at once at its true level; poured only up to that level, any excess given back to the far water round
+   it; `farReleaseS` back to 0.
+      **Owner should see:** walking to a pond that filled while away, the water there at once, level, no jagged steps.
+   Built (0.79.9): the release removed; a far cell handed over once its water's chunks are loaded, at once, to its level,
+   the rest back to the far cell beside it. Measured: 10 columns jagged by 25 cm+ at 10 s, none from 20 s.
+
 
    Asked why real rivers don't have trees standing in them (answered: the water comes first and trees grow round it;
    only a sudden flood makes a drowned forest, of dead trees), the owner (2026-12-13): "That seems important that we're

@@ -29,9 +29,13 @@ costs more a step; or limit the release of held water.
 **The common case fixed (0.79.8):** the owner's chaos was a pond the far water filled, walked to, not a dam break
 (`tests/pond_levels.rs`: seed 0's terrain at the old spring pond, the far cells round it filled 6 m, the player 3 km off
 then there). Each far cell's water was poured into the near water at once as its chunks loaded, beside cells not yet
-given theirs: many small dam breaks, 885 columns jagged by 25 cm+ at 10 s, smooth only after ~80 s. Now given out over
-`farReleaseS` (20 s): 3 at 10 s, none from 20 s. A river into a pond on the same terrain was always smooth. Red → green:
-`a_reloaded_far_cells_water_comes_in_over_the_release_not_at_once` (at 0: all 1,000 m³ in 2 s). **Still open:** the 64 m
+given theirs: many small dam breaks, 885 columns jagged by 25 cm+ at 10 s, smooth only after ~80 s. 0.79.8 gave it out
+over 20 s (`farReleaseS`), which the owner turned down as slowing the simulation ("I like to consider carefully anything
+that slows simulation speed"); 0.79.9 instead hands a far cell over only once the chunks holding its water are loaded,
+then at once, poured to its level and no higher (`far_pour` had spread the whole volume by depth with no cap: the rest
+now goes back to the far cell beside it): 10 at 10 s (none by 75 cm), none from 20 s, the water there at once. A river into a pond on the same terrain was always smooth. Red → green:
+`a_reloaded_far_cell_pours_at_once_to_its_level_and_gives_the_rest_back` (before: the strip's water 2.9 m over the
+far level). **Still open:** the 64 m
 dam's supercritical flood (above).
 
 
