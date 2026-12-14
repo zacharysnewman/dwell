@@ -1,0 +1,67 @@
+# Riemann water: finite volumes for fast water
+
+> Status: prototype measured (2026-12-13); not adopted. The game's water is the local-inertial law
+> (`docs/WATER_SURFACE_GRID.md`, ADR 0060) until an ADR adopts this.
+
+## 1. The owner's intent
+
+The owner (2026-12-13), after the water's flood measurements (BUGS.md #259) and why fast water is capped at its wave
+speed: "Ensure everything is pushed up for the latest version and then work on the Riemann solver." Earlier the same
+day: "I like to consider carefully anything that 'slows' simulation speed (artificially spreading work across time)."
+
+The current law (local inertial, Bates et al. 2010, with de Almeida's θ) leaves out the water's own momentum
+travelling with it and caps every face's flow at critical (the water's wave speed). Water faster than its waves (a big
+dam break, a chute) is held back, and where it gets near the cap the surface goes jagged: columns overfill and empty
+in turn (the 64-block dam: thousands of columns jagged by 25 cm+ for 2–5 minutes).
+
+## 2. The prototype
+
+`crates/dwell-sim/src/watergrid_fv.rs` (`FvGrid`, not wired into the game): the shallow-water equations as finite
+volumes. Each column holds its depth and momentum (`hu`, `hv`); each face's flux comes from an approximate Riemann
+solver (HLL) over the two sides rebuilt to the face's higher bed (hydrostatic reconstruction, Audusse et al. 2004:
+still water over steps stays still, no depth below zero); Manning friction, semi-implicit; reflective walls at the
+grid's edges and against high ground. No speed cap. First order, scalar, dense.
+
+Tests (`cargo test -p dwell-sim watergrid_fv`): a dry-bed dam break matches Ritter's exact solution (4/9 of the depth
+at the dam; the profile within 6 %; the front where 10 cm deep within 5 %); still water over steps stays still and
+water is conserved; a 2D dam break down a walled valley has no column jagged by 25 cm or more.
+
+## 3. Measured
+
+`cargo test --release -p dwell-sim --test dam_wave flood_schemes -- --ignored --nocapture`: dam_playground_64's ground
+and lake (1.72 million m³) right after the dam goes, run on both laws over the same 180 × 620 columns, M1 Air.
+
+| after | finite volumes: jagged by 25 cm+ | local inertial (dense, no θ): jagged | finite volumes CPU | local inertial CPU |
+| --- | --- | --- | --- | --- |
+| 30 s | 482 | 59,399 | 356 ms a water s | 71 ms |
+| 90 s | 76 | 65,351 | 323 | 86 |
+| 150 s | 8 | 66,202 | 299 | 90 |
+| 180 s | 64 | 66,236 | 289 | 90 |
+
+The game's own water on this flood (θ 0.95, `flood_surface_over_minutes`): up to 5,112 jagged at 90 s, smooth by
+4.5 minutes. Both fronts reached the measured area's end within 30 s, so this run doesn't compare their speeds.
+
+So: about a hundred times fewer jagged columns than the same law without damping, ten times fewer than the game's, and
+about 3.5 times the CPU a column, unoptimised (scalar, every column stepped, steps set by the fastest water's speed plus
+its wave speed rather than the wave speed alone).
+
+## 4. What adopting it would take
+
+- **The near water's state:** each column carries momentum instead of each face carrying a discharge; the sleep rule,
+  the far-water coupling (edge exchange, handover), the currents, held water and the outflow limiter move to it.
+- **The save:** the water record (`DWG1`) saves face flows; it would save momentum: a new record (older worlds' water
+  is read again from their blocks, as before 0.48), so a new compatibility line.
+- **Cost:** the batched law (`water/law.rs`, eight faces at a time) rewritten for HLL; sleep keeps still water free.
+  Target: within the water thread's budget on the 64-block dam on the M1 Air.
+- **The far water** (32 m cells) could keep the local-inertial law (its water is slow at that scale) or move too.
+
+## 4a. Both faces, networking
+
+Face-local as the current law (`FaceFrame`); clients draw blocks and currents as now, nothing new on the wire.
+
+## 5. Open questions for the owner
+
+1. Adopt it for the near water (a new compatibility line, the water's state and save rewritten)?
+2. The CPU: is up to ~3× the water's cost in a big flood acceptable while it is optimised, or must it match today's
+   before it ships?
+3. The far water: keep its law, or move it too?

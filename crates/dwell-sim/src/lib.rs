@@ -21,4 +21,5 @@ pub mod sky_columns;
 pub mod travel;
 pub mod water;
 pub mod watergrid;
+pub mod watergrid_fv;
 pub mod worldgen_pool;

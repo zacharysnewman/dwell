@@ -196,6 +196,13 @@ Starting with just springs as headwaters."
    the level at a corner never handed over in the browser.
    (2) water draws no side against a tree's trunk (BUGS.md #258; the striped trunk in the 0.79.1 shot); leaves open
    until seen again.
+   Asked why fast water is capped at its wave speed (the water law's "no faster than critical": a guard for the
+   local-inertial law, slower than real water in chutes and floods), the owner (2026-12-13): "Ensure everything is pushed
+   up for the latest version and then work on the Riemann solver." (Everything was on main at 0.79.11.) The plan: a
+   finite-volume Riemann solver (HLL, hydrostatic reconstruction) prototyped beside the current law, checked against
+   the dam break's exact solution, then both measured on the 64-block dam (jagged columns, front speed, CPU) before the
+   game's water changes (`docs/proposals/RIEMANN_WATER.md`).
+   **Owner should see:** the 64-block dam's flood smooth and at real speed (no cap), and its CPU cost against today's.
 
 
 
