@@ -6023,7 +6023,21 @@ impl Server {
         n
     }
 
-    /// Water sources named `name` given to the water beside the scenes' (tools and measurements:
+    /// A dev tool (`Water::far_fill`): the far cells within `r` cells of the one under (x, z) (m)
+    /// on face B or A, not handed to the near water, filled to `rise` m over that cell's ground.
+    pub fn far_fill(&mut self, face_b: bool, x: f64, z: f64, r: i32, rise: f32) {
+        let cell = dwell_world::flow::FLOW.far_cell_m;
+        let (cx, cz) = ((x / cell).floor() as i32, (z / cell).floor() as i32);
+        self.water_link.pending.push(WaterIn::FarFill {
+            b: face_b,
+            cx,
+            cz,
+            r,
+            rise,
+        });
+    }
+
+    /// Water sources named `name` given to the water beside the scenes'  (tools and measurements:
     /// a spring where the terrain has none; not saved).
     pub fn set_named_sources(&mut self, name: &str, sources: Vec<crate::water::Source>) {
         self.water_link.sources.insert(name.to_string(), sources);

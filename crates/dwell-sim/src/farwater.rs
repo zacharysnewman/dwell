@@ -468,6 +468,14 @@ impl FarGrid {
         &self.measured
     }
 
+    /// Cell (cx, cz)'s ground and depth where its tile is made (reports).
+    pub fn known_cell(&self, cx: i64, cz: i64) -> Option<(f32, f32)> {
+        let ((tx, x), (tz, z)) = (split(cx), split(cz));
+        let t = *self.index.get(&(tx, tz))?;
+        let l = z * T + x;
+        Some((self.tiles[t].ground[l], self.tiles[t].depth[l]))
+    }
+
     /// Cell (cx, cz)'s depth (m; 0 where no tile is made).
     pub fn cell_depth(&self, cx: i64, cz: i64) -> f32 {
         let ((tx, x), (tz, z)) = (split(cx), split(cz));

@@ -33,7 +33,11 @@ given theirs: many small dam breaks, 885 columns jagged by 25 cm+ at 10 s, smoot
 over 20 s (`farReleaseS`), which the owner turned down as slowing the simulation ("I like to consider carefully anything
 that slows simulation speed"); 0.79.9 instead hands a far cell over only once the chunks holding its water are loaded,
 then at once, poured to its level and no higher (`far_pour` had spread the whole volume by depth with no cap: the rest
-now goes back to the far cell beside it): 10 at 10 s (none by 75 cm), none from 20 s, the water there at once. A river into a pond on the same terrain was always smooth. Red → green:
+now goes back to the far cell beside it): 10 at 10 s (none by 75 cm), none from 20 s, the water there at once. Seen in
+Chrome (0.79.10, the bench's `scene farfill` dev step): the pond there level at 5 s, calm by 30 s. Found there: a cell
+whose corner's ground stood over the pond's level never counted ready (the check climbed to that ground's top, in a
+chunk not loaded); now a column whose cell at the level is solid is ready. A cell waits while its ground's chunks
+aren't loaded (flying 36 m over it: the game loads the ground only near the player's height). A river into a pond on the same terrain was always smooth. Red → green:
 `a_reloaded_far_cell_pours_at_once_to_its_level_and_gives_the_rest_back` (before: the strip's water 2.9 m over the
 far level). **Still open:** the 64 m
 dam's supercritical flood (above).

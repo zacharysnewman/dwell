@@ -857,6 +857,15 @@ async function step(run: Run, s: Step): Promise<void> {
       );
       return;
     }
+        case 'waterReport': {
+      // The water's report round a world point (`__dwell.waterReport`, water.rs `report`).
+      const r = await call<string | null>(
+        page,
+        `d.waterReport(${s.at.map(String).join(', ')}, ${String(s.radius ?? 0)})`,
+      );
+      console.log(`  water report: ${r ?? 'none (not a local world)'}`);
+      return;
+    }
     case 'probe': {
       const feet = await call<[number, number, number]>(page, 'd.state().feet');
       const points = s.at.flatMap((p) => [feet[0] + p[0], feet[1] + p[1], feet[2] + p[2]]);
@@ -879,8 +888,10 @@ async function step(run: Run, s: Step): Promise<void> {
     case 'scene': {
       // A scene file's text built into the local world, or one of its events (local.rs
       // `scene_dev`; docs/THEATER_MODE.md §6.3).
-      const [op, text] =
-        s.build !== undefined
+            const [op, text] =
+        s.farfill !== undefined
+          ? ['farfill', JSON.stringify(s.farfill)]
+          : s.build !== undefined
           ? [
               'build',
               readFileSync(

@@ -162,8 +162,12 @@ fn a_far_pond_walked_to() {
             g0 + rise
         );
     }
-    // a minute for it to settle in the far water, then go there
-    for _ in 0..3600 {
+    // a minute for it to settle in the far water (`DWELL_WAIT` s), then go there
+    let wait: usize = std::env::var("DWELL_WAIT")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(60);
+    for _ in 0..(wait * 60) {
         f.server.step();
         f.take_all();
     }

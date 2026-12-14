@@ -438,7 +438,7 @@ interface DwellDebug {
    * water's figures (`awake` chunks: the build's lake is still once none are). Null outside a
    * local world.
    */
-  scene(op: 'build' | 'event' | 'status', text?: string): Promise<string | null>;
+    scene(op: 'build' | 'event' | 'status' | 'farfill', text?: string): Promise<string | null>;
   /**
    * The water seam check (docs/DEV_TOOLS.md "Water seams"): `start` records the water surface each
    * shown chunk is drawn with, `stop` ends it, `report` compares them where chunks meet (`drawn`)

@@ -483,7 +483,10 @@ impl LocalCore {
     /// `"build"` with a scene file's text builds it into this world (`Server::build_scene`) and
     /// keeps it for its events; `"sources"` gives a built scene's springs and sinks to the water
     /// again; `"event"` with an event's index runs it (`Server::scene_event`);
-    /// `"status"` the water's figures (its chunks awake: the build's lake is still once none are).
+    /// `"status"` the water's figures (its chunks awake: the build's lake is still once none are);
+    /// `"farfill"` with `[x, z, cells, rise]` (and `"b"` for face B: `[x, z, cells, rise, 1]`) fills
+    /// the far cells within `cells` of the one under (x, z) to `rise` m over its ground (a pond the
+    /// far water made while no one was near, to walk to; `Server::far_fill`).
     pub fn scene_dev(&mut self, op: &str, text: &str) -> String {
         let error = |e: String| serde_json::json!({ "error": e }).to_string();
         match op {
@@ -512,6 +515,15 @@ impl LocalCore {
                     Err(_) => error(format!("event {text:?} is not an index")),
                 }
             }
+            "farfill" => match serde_json::from_str::<Vec<f64>>(text) {
+                Ok(v) if v.len() >= 4 => {
+                    let b = v.get(4).is_some_and(|&b| b != 0.0);
+                    self.server
+                        .far_fill(b, v[0], v[1], v[2] as i32, v[3] as f32);
+                    serde_json::json!({ "farfill": v }).to_string()
+                }
+                _ => error(format!("farfill wants [x, z, cells, rise]: {text:?}")),
+            },
             "status" => {
                 let (stats, _) = self.server.water_stats();
                 serde_json::json!({
