@@ -241,6 +241,11 @@ impl Kinds {
             .map(|(i, s)| {
                 let mut k = make_kind(i as StateId, style_of(s, fluids));
                 k.fill = f64::from(s.fill).clamp(0.0, 1.0);
+                // PROTOTYPE (GROUND_WATER.md §4, owner 2026-12-15: "Prototype the wet look"): water
+                // one drawn step deep (an eighth) is a thin film on the ground, 1 cm, not a 6 cm block.
+                if k.liquid && k.fill > 0.0 && k.fill <= 0.126 {
+                    k.fill = 0.02;
+                }
                 k.base = if s.liquid && s.fill < 1.0 {
                     states
                         .iter()
