@@ -47,7 +47,7 @@ Built 2026-12-13 (branch `claude/beautiful-hypatia-96tpyq`; CHARACTERS.md §9.4)
 preview, data `shared/characters/pane.json`), the WASM `PaintPane` over `dwell_models::paint::Editor`, the launcher's
 menu through `tools.js` `paneDeps`; the old painter removed. Tests: `characterPane.test.ts` (drag direction red with the
 turn inverted, the controller's take and give-back, letting go when left), `paint.rs`
-`the_editor_paints_the_model_where_it_is_aimed`, `looks.rs` (#258, red → green), the main-menu e2e's Character page.
+`the_editor_paints_the_model_where_it_is_aimed`, `looks.rs` (#260, red → green), the main-menu e2e's Character page.
 Checked in Chrome from the title screen (turn, paint, fill, Below view, the look saved). Waiting on the owner's look.
 
 ## The moon rolled back; the planet the default again (owner, 2026-12-12)
