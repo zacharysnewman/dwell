@@ -22,6 +22,9 @@ pub(super) struct Halo {
     pub depth: [f32; HA],
     pub qx: [f32; HA],
     pub qz: [f32; HA],
+    /// Momentum per metre (m²/s; the Riemann law, ADR 0081): 0 where there is no column.
+    pub hu: [f32; HA],
+    pub hv: [f32; HA],
 }
 
 impl Halo {
@@ -31,6 +34,8 @@ impl Halo {
             depth: [0.0; HA],
             qx: [f32::NAN; HA],
             qz: [f32::NAN; HA],
+            hu: [0.0; HA],
+            hv: [0.0; HA],
         }
     }
 
@@ -50,6 +55,14 @@ pub(super) struct Faces {
     /// The river's carried flow (`Water::carried`), one face at a time.
     pub npx: Box<[f32; CA]>,
     pub npz: Box<[f32; CA]>,
+    /// The Riemann law's momentum fluxes over each column's +x and +z face (ADR 0081): the normal
+    /// one as its low side and its high side take it (the bed's push differs), and the tangential.
+    pub mxl: Box<[f32; CA]>,
+    pub mxr: Box<[f32; CA]>,
+    pub tx: Box<[f32; CA]>,
+    pub mzl: Box<[f32; CA]>,
+    pub mzr: Box<[f32; CA]>,
+    pub tz: Box<[f32; CA]>,
 }
 
 impl Faces {
@@ -61,6 +74,12 @@ impl Faces {
             tqz: Box::new([0.0; CA]),
             npx: Box::new([0.0; CA]),
             npz: Box::new([0.0; CA]),
+            mxl: Box::new([0.0; CA]),
+            mxr: Box::new([0.0; CA]),
+            tx: Box::new([0.0; CA]),
+            mzl: Box::new([0.0; CA]),
+            mzr: Box::new([0.0; CA]),
+            tz: Box::new([0.0; CA]),
         }
     }
 }
@@ -233,6 +252,75 @@ pub(super) fn faces(
                 st(&mut out.nqz, l, nq);
                 st(&mut out.tqz, l, clock(q, nq, t));
             }
+        }
+    }
+}
+
+/// The Riemann law (ADR 0081) over a chunk's +x and +z faces: each face's mass flux (into `nqx`,
+/// `nqz`: the discharge the rest of the water reads) and momentum fluxes, from an HLL solver over
+/// the two columns rebuilt to the face's higher floor (hydrostatic reconstruction; the prototype
+/// is `crate::watergrid_fv`). A face to no column is a wall: no mass, the wet side pushed back by
+/// its own water's pressure. No speed cap.
+pub(super) fn riemann_faces(h: &Halo, out: &mut Faces) {
+    let g = G;
+    let vel = |i: usize| -> (f32, f32) {
+        let d = h.depth[i];
+        if d <= DRY || !h.floor[i].is_finite() {
+            (0.0, 0.0)
+        } else {
+            (h.hu[i] / d, h.hv[i] / d)
+        }
+    };
+    // (mass, normal momentum on the low side, on the high side, tangential) for the face from
+    // halo column a to b; `x` the face's normal along x.
+    let face = |a: usize, b: usize, x: bool| -> [f32; 4] {
+        let (fa, fb) = (h.floor[a], h.floor[b]);
+        let (da, db) = (h.depth[a].max(0.0), h.depth[b].max(0.0));
+        if !fa.is_finite() || !fb.is_finite() {
+            // a wall: each wet side held by its own pressure
+            let pa = if fa.is_finite() {
+                0.5 * g * da * da
+            } else {
+                0.0
+            };
+            let pb = if fb.is_finite() {
+                0.5 * g * db * db
+            } else {
+                0.0
+            };
+            return [0.0, pa, pb, 0.0];
+        }
+        if da <= DRY && db <= DRY {
+            return [0.0; 4];
+        }
+        let zf = fa.max(fb);
+        let ha = ((fa - zf) + da).max(0.0);
+        let hb = ((fb - zf) + db).max(0.0);
+        let ((ua, va), (ub, vb)) = (vel(a), vel(b));
+        let (una, uta, unb, utb) = if x {
+            (ua, va, ub, vb)
+        } else {
+            (va, ua, vb, ub)
+        };
+        let f = crate::watergrid_fv::hll_flux(g, (ha, una, uta), (hb, unb, utb));
+        let pa = 0.5 * g * (da * da - ha * ha);
+        let pb = 0.5 * g * (db * db - hb * hb);
+        [f[0], f[1] + pa, f[1] + pb, f[2]]
+    };
+    for z in 0..CS {
+        for x in 0..CS {
+            let i = Halo::at(x, z);
+            let l = (z * CS + x) as usize;
+            let fx = face(i, i + 1, true);
+            out.nqx[l] = fx[0];
+            out.mxl[l] = fx[1];
+            out.mxr[l] = fx[2];
+            out.tx[l] = fx[3];
+            let fz = face(i, i + HW, false);
+            out.nqz[l] = fz[0];
+            out.mzl[l] = fz[1];
+            out.mzr[l] = fz[2];
+            out.tz[l] = fz[3];
         }
     }
 }

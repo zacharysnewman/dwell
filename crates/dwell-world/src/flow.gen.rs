@@ -28,6 +28,7 @@ pub const FLOW: FlowData = FlowData {
     river_current_max_ms: 3.0,
     river_fall_reach_m: 256.0,
     river_current_band_m: 0.2,
+    riemann: 0,
     slosh_damp_s: 30.0,
     slosh_window_s: 120.0,
     slosh_speed_ms: 0.05,

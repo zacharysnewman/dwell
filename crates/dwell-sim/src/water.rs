@@ -105,6 +105,8 @@ pub struct Settings {
     /// `slosh_speed` (m/s). A flow one way (a river, a lake levelling) is never dragged.
     pub slosh_damp: f32,
     pub slosh_window: f32,
+    /// The near water's law is the Riemann solver (ADR 0081).
+    pub riemann: bool,
     pub slosh_speed: f32,
     /// The liquid it draws (the data's first).
     pub liquid: StateId,
@@ -138,6 +140,7 @@ impl Settings {
             river_band: d.river_current_band_m.max(1e-6) as f32,
             slosh_damp: d.slosh_damp_s.max(0.0) as f32,
             slosh_window: d.slosh_window_s.max(0.0) as f32,
+            riemann: d.riemann == 1,
             slosh_speed: d.slosh_speed_ms.max(1e-6) as f32,
             liquid: dwell_blocks::require(first.block),
         }
@@ -467,6 +470,16 @@ struct Layer {
     /// not saved (a loaded world's faces wait for their next reversal).
     tqx: Box<[f32; CA]>,
     tqz: Box<[f32; CA]>,
+    /// The Riemann law (ADR 0081): each column's momentum per metre (m²/s; not saved, a loaded
+    /// world's water starts from rest) and its faces' momentum fluxes (`law::riemann_faces`).
+    hu: Box<[f32; CA]>,
+    hv: Box<[f32; CA]>,
+    mxl: Box<[f32; CA]>,
+    mxr: Box<[f32; CA]>,
+    tx: Box<[f32; CA]>,
+    mzl: Box<[f32; CA]>,
+    mzr: Box<[f32; CA]>,
+    tz: Box<[f32; CA]>,
 }
 
 impl Layer {
@@ -485,6 +498,14 @@ impl Layer {
             scale: Box::new([1.0; CA]),
             tqx: Box::new([f32::INFINITY; CA]),
             tqz: Box::new([f32::INFINITY; CA]),
+            hu: Box::new([0.0; CA]),
+            hv: Box::new([0.0; CA]),
+            mxl: Box::new([0.0; CA]),
+            mxr: Box::new([0.0; CA]),
+            tx: Box::new([0.0; CA]),
+            mzl: Box::new([0.0; CA]),
+            mzr: Box::new([0.0; CA]),
+            tz: Box::new([0.0; CA]),
         }
     }
 }
@@ -1748,7 +1769,27 @@ impl Water {
                 left = 0.0;
                 break;
             }
-            let cfl = f64::from(self.cfg.cfl / (G * deepest).sqrt());
+            let cfl = if self.cfg.riemann {
+                // both directions' signals together (u + v + 2c), at 0.9 (ADR 0081)
+                let fastest = self
+                    .chunks
+                    .iter()
+                    .filter(|k| k.awake)
+                    .flat_map(|k| {
+                        (0..CA).filter(|&l| !k.held[l]).map(move |l| {
+                            let d = k.w.depth[l];
+                            if d <= DRY {
+                                0.0
+                            } else {
+                                (k.w.hu[l].abs() + k.w.hv[l].abs()) / d + 2.0 * (G * d).sqrt()
+                            }
+                        })
+                    })
+                    .fold(1e-3f32, f32::max);
+                f64::from(0.9 / fastest)
+            } else {
+                f64::from(self.cfg.cfl / (G * deepest).sqrt())
+            };
             let steps = (left / cfl).ceil().max(1.0);
             let sub = left / steps;
             self.column_steps += (self.awake_chunks() * CA) as u64;
@@ -2346,6 +2387,14 @@ impl Water {
             std::mem::swap(&mut k.tqz, &mut o.tqz);
             std::mem::swap(&mut k.npx, &mut o.npx);
             std::mem::swap(&mut k.npz, &mut o.npz);
+            if self.cfg.riemann && !rest {
+                std::mem::swap(&mut k.mxl, &mut o.mxl);
+                std::mem::swap(&mut k.mxr, &mut o.mxr);
+                std::mem::swap(&mut k.tx, &mut o.tx);
+                std::mem::swap(&mut k.mzl, &mut o.mzl);
+                std::mem::swap(&mut k.mzr, &mut o.mzr);
+                std::mem::swap(&mut k.tz, &mut o.tz);
+            }
         }
         self.law_out = outs;
     }
@@ -2354,7 +2403,11 @@ impl Water {
     fn law_faces(&self, c: usize, rest: bool, dt: f32, h: &mut law::Halo, out: &mut law::Faces) {
         self.halo(c, rest, h);
         let k = lay(&self.chunks[c], rest);
-        law::faces(&self.cfg, h, &k.tqx, &k.tqz, !rest, dt, out);
+        if self.cfg.riemann && !rest {
+            law::riemann_faces(h, out);
+        } else {
+            law::faces(&self.cfg, h, &k.tqx, &k.tqz, !rest, dt, out);
+        }
         for l in 0..CA {
             out.npx[l] = self.carried(c, l, 0, false, rest);
             out.npz[l] = self.carried(c, l, 2, true, rest);
@@ -2376,6 +2429,8 @@ impl Water {
             h.depth[i] = k.depth[l];
             h.qx[i] = k.qx[l];
             h.qz[i] = k.qz[l];
+            h.hu[i] = k.hu[l];
+            h.hv[i] = k.hv[l];
         };
         let me = c as u32;
         for z in 0..CS {
@@ -2890,10 +2945,45 @@ impl Water {
                     } else {
                         self.runs_on(c, l)
                     };
+                // The Riemann law's momentum (ADR 0081): this column's +x and +z faces' fluxes as
+                // their low side takes them, the west's and north's as their high side does.
+                let mom = cfg.riemann.then(|| {
+                    let k = &self.chunks[c];
+                    let (mut du, mut dv) = (-k.w.mxl[l] - k.w.tz[l], -k.w.mzl[l] - k.w.tx[l]);
+                    if let Some((c4, l4)) = self.step_col(c, l, 1) {
+                        let w = &self.chunks[c4].w;
+                        du += w.mxr[l4];
+                        dv += w.tx[l4];
+                    }
+                    if let Some((c4, l4)) = self.step_col(c, l, 3) {
+                        let w = &self.chunks[c4].w;
+                        dv += w.mzr[l4];
+                        du += w.tz[l4];
+                    }
+                    (du, dv)
+                });
                 let k = &mut self.chunks[c];
                 k.share[l] = share;
                 bal += f64::from(net);
                 k.w.depth[l] = (k.w.depth[l] + net * dt).max(0.0);
+                if let Some((du, dv)) = mom {
+                    let d = k.w.depth[l];
+                    let (mut hu, mut hv) = (k.w.hu[l] + dt * du, k.w.hv[l] + dt * dv);
+                    if d <= DRY {
+                        hu = 0.0;
+                        hv = 0.0;
+                    } else {
+                        // Manning friction, semi-implicit (never reverses the flow).
+                        let speed = (hu * hu + hv * hv).sqrt() / d;
+                        let fr = 1.0
+                            + dt * G * cfg.manning * cfg.manning * speed
+                                / (d * crate::watergrid::fast_cbrt(d));
+                        hu /= fr;
+                        hv /= fr;
+                    }
+                    k.w.hu[l] = hu;
+                    k.w.hv[l] = hv;
+                }
                 // a river's film cut off from its rest (the reach below a dam) still draining soaks into
                 // its bed: run off by `runs_on` in proportion to its depth it would only thin, and
                 // a chunk of it fell asleep still owing its drain, woke to take it and slept again

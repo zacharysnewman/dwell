@@ -70,6 +70,8 @@ pub struct FlowData {
     pub river_current_band_m: f64,
     /// A sloshing face is pulled toward still over this long (water s; 0: none).
     pub slosh_damp_s: f64,
+    /// 1: the near water's law is the Riemann solver (ADR 0081); 0: local inertial.
+    pub riemann: u32,
     /// How long after its flow last reversed a face counts as sloshing (water s).
     pub slosh_window_s: f64,
     /// A swing faster than this (m/s) is dragged less, as `1 / (1 + (u / this)^2)`.

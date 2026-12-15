@@ -74,6 +74,24 @@ struct Side {
     ut: f32,
 }
 
+/// The HLL flux across a face (the near water's Riemann law, `water/law.rs`, shares it): each side's
+/// (depth, normal velocity, tangential velocity); mass, normal and tangential momentum per metre.
+pub fn hll_flux(g: f32, l: (f32, f32, f32), r: (f32, f32, f32)) -> [f32; 3] {
+    hll(
+        g,
+        Side {
+            h: l.0,
+            un: l.1,
+            ut: l.2,
+        },
+        Side {
+            h: r.0,
+            un: r.1,
+            ut: r.2,
+        },
+    )
+}
+
 /// The HLL flux across a face from `l` to `r` (normal along +n): mass, normal momentum, tangential
 /// momentum (per metre of face).
 fn hll(g: f32, l: Side, r: Side) -> [f32; 3] {
