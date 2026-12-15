@@ -1917,8 +1917,6 @@ pub struct Renderer {
     /// Each other player's paint key and your own's (the Character painter, `set_paints`).
     paint_keys: dwell_world::hash::HashMap<u32, u64>,
     paint_own: u64,
-    /// The Character painter's empty stage: the world, your body and others' left undrawn.
-    stage: bool,
     lod_map_full: bool,
     lod_schedule: lod_shadows::Schedule,
     height_pipelines: HashMap<(Kind, bool), pipeline::Lazy>,
@@ -2876,7 +2874,6 @@ impl Renderer {
             lod_map: None,
             paint_keys: Default::default(),
             paint_own: 0,
-            stage: false,
             lod_map_full: false,
             lod_schedule: lod_shadows::Schedule::new(1),
             height_pipelines,
@@ -5381,9 +5378,8 @@ impl Renderer {
                     .map(|v| body(0, v, true, false)),
             )
             .chain(self.own_body.as_ref().map(|v| body(0, v, false, true)))
-            .filter(|_| !self.stage)
             .collect();
-        let arms = self.arms.as_ref().filter(|_| !self.stage);
+        let arms = self.arms.as_ref();
         self.characters.prepare(
             &self.device,
             &self.queue,
@@ -5639,8 +5635,6 @@ impl Renderer {
         let names = [timing::FAR, timing::NEAR];
         let water_names = [timing::FAR_WATER, timing::NEAR_WATER];
         for (i, pass_draws) in draws[..scene_passes].iter().enumerate() {
-            // The Character painter's stage: nothing of the world, the giant alone.
-            let pass_draws: &[_] = if self.stage { &[] } else { pass_draws };
             let query = self.timer.as_mut().and_then(|t| t.pass(names[i]));
             let split = reads_scene
                 .then(|| pass_draws.iter().position(|d| d.water))
@@ -5683,11 +5677,7 @@ impl Renderer {
                 }
                 // The far trees' impostors, with the opaque draws (render/impostors.rs); none
                 // while hidden (`__dwell.hideImpostors`: what else draws a tree there shows).
-                if let Some(imp) = self
-                    .impostors
-                    .as_ref()
-                    .filter(|_| !self.stage && !self.impostors_hidden)
-                {
+                if let Some(imp) = self.impostors.as_ref().filter(|_| !self.impostors_hidden) {
                     let n = triangles;
                     imp.draw(&mut pass, &mut calls, &mut triangles);
                     impostor_triangles += triangles - n;
@@ -5703,7 +5693,7 @@ impl Renderer {
                 );
                 // The flames in the near pass (flames.rs): drawn now, or with see-through water
                 // their mask now and their colour after the water.
-                if i + 1 == scene_passes && !self.stage {
+                if i + 1 == scene_passes {
                     if split.is_some() {
                         self.flames
                             .draw_mask(&mut pass, flames::Group::Scene, &mut calls);
@@ -7512,31 +7502,11 @@ impl crate::game::Scene for Renderer {
     fn set_lod_map(&mut self, map: Option<&crate::lod_map::LodMap>) {
         self.lod_map = map.filter(|_| self.lod_map_supported()).cloned();
     }
-    fn set_stage(&mut self, giant: Option<crate::looks::StageGiant>) {
-        self.stage = giant.is_some();
-        self.characters
-            .set_stage(giant.map(|g| skinned::SkinnedDraw {
-                seed: u32::MAX - 2,
-                model: dwell_models::PLAYER,
-                feet: g.feet,
-                yaw: g.yaw,
-                face: g.face,
-                role: "idle",
-                light: [1.0, 0.0],
-                cast_only: false,
-                rig_pose: None,
-                grip: None,
-                remap: skinned::NO_REMAP,
-                idle_pose: None,
-                tint: skinned::NO_TINT,
-                paint: g.paint,
-                size: g.size,
-                rest: true,
-            }));
-    }
-    fn set_paints(&mut self, looks: &crate::looks::Looks) {
+    fn set_paints(&mut self, looks: &crate::looks::Looks, own_id: u16) {
+        // Your own under your id too: at the helm or defeated your whole body is drawn as a
+        // player (BUGS.md #260).
         self.paint_keys = looks
-            .by_player()
+            .player_keys(own_id)
             .map(|(id, k)| (u32::from(id), k))
             .collect();
         self.paint_own = looks.own().map_or(0, |(k, _)| *k);

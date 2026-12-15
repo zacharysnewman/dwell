@@ -1,0 +1,37 @@
+{
+  "$comment": "The Character pane (docs/CHARACTERS.md §9.4; owner, 2026-12-13): Settings → Character's preview of your character, painted with 7 colour slots, a brush and a connected fill. Its camera's tunables (orbit by drag, zoom, the focus height), the view buttons, the brush's range and the controller's buttons for the pane (names of shared/input/gamepad.json's buttons). Read by client/src/ui/characterPaneConfig.ts, which validates it.",
+  "camera": {
+    "fovDeg": 35,
+    "distanceM": { "min": 0.6, "max": 6, "start": 3.4 },
+    "pitchDeg": { "min": -89, "max": 89 },
+    "dragDegPerPx": 0.4,
+    "wheelStep": 1.12,
+    "padDegPerS": 120,
+    "padZoomPerS": 1.8,
+    "padHeightMps": 1.0,
+    "deadzone": 0.15
+  },
+  "views": [
+    { "name": "front", "label": "Front", "yawDeg": 0, "pitchDeg": 5 },
+    { "name": "back", "label": "Back", "yawDeg": 180, "pitchDeg": 5 },
+    { "name": "left", "label": "Left side", "yawDeg": 90, "pitchDeg": 5 },
+    { "name": "right", "label": "Right side", "yawDeg": -90, "pitchDeg": 5 },
+    { "name": "top", "label": "Top", "yawDeg": 0, "pitchDeg": 85 },
+    { "name": "below", "label": "Below", "yawDeg": 0, "pitchDeg": -85 }
+  ],
+  "brushCm": { "min": 2, "max": 40, "start": 6, "step": 1.25 },
+  "pad": {
+    "engage": "a",
+    "release": "b",
+    "brush": "rt",
+    "fill": "lt",
+    "slotNext": "rb",
+    "slotPrev": "lb",
+    "colourNext": "y",
+    "undo": "x",
+    "heightUp": "up",
+    "heightDown": "down",
+    "brushSmaller": "left",
+    "brushBigger": "right"
+  }
+}

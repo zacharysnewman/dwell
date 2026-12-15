@@ -340,9 +340,8 @@ pub trait Scene: TerrainRenderer {
     /// The LOD colour map's rings this frame (ARCHITECTURE.md §6.6 "Colour map"), or none (off).
     fn set_lod_map(&mut self, _map: Option<&crate::lod_map::LodMap>) {}
     /// The players' looks (the Character painter): each body's paint.
-    fn set_paints(&mut self, _looks: &crate::looks::Looks) {}
-    /// The Character painter's empty stage (None: the world as usual): the giant drawn alone.
-    fn set_stage(&mut self, _giant: Option<crate::looks::StageGiant>) {}
+    /// The players' paints (`own_id`: your own player id, your whole body drawn as a player).
+    fn set_paints(&mut self, _looks: &crate::looks::Looks, _own_id: u16) {}
     /// A strip of ring `ring` rasterised: world texels `rect`, rgba8 sRGB rows of x.
     fn lod_map_tile(&mut self, _ring: usize, _rect: crate::lod_map::Rect, _rgba: &[u8]) {}
     /// Whether the clouds' shape noise is wanted and not yet asked for (docs/CLOUDS.md §9.4): the
@@ -929,7 +928,6 @@ pub struct LodSettings {
 
 mod blueprints;
 mod looks;
-pub use looks::PaintOp;
 pub mod streaming_report;
 
 /// The flood light's sky test for a world (BUGS.md #236): a chunk not held lets the sky in only
@@ -5861,7 +5859,9 @@ impl<S: Scene> Game<S> {
         // Players' looks changed: the renderer's paints (the Character painter).
         if self.looks.drawn_dirty {
             self.looks.drawn_dirty = false;
-            self.scene.borrow_mut().set_paints(&self.looks);
+            self.scene
+                .borrow_mut()
+                .set_paints(&self.looks, self.player_id);
         }
         // Queued region edits (a brush stroke) as the server's cell rate allows.
         self.pump_region(now_ms);

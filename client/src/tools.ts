@@ -9,3 +9,6 @@ export const ping: PingServer = async (url, certHash, rtc, timeoutMs) => {
   await loadWasm();
   return pingServer(url, certHash, rtc, timeoutMs);
 };
+
+/** The Character pane's engine (Settings → Character from the launcher's menu, CHARACTERS.md §9.4). */
+export { wasmPaneDeps as paneDeps } from './ui/characterPaneHost';

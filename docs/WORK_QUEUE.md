@@ -21,7 +21,7 @@ the deep-seas line, PR #1109.)
 
 "The character painter sucks. All kinds of bugs in it. Make a much less integrated version of it with a simple pane
 that allows basic camera adjustments instead of free flying. Shouldn't be a real player driving it. And it should be
-useable from within the settings menu." Replaces [CHARACTERS.md §9.4](CHARACTERS.md#94-choosing-a-look-the-character-painter-built-076)'s
+useable from within the settings menu." Replaces CHARACTERS.md §9.4's
 in-world painter (the 30 m giant on a stage, flown round with theater's free camera).
 Answers (owner, 2026-12-13):
 - Where: "In Settings, everywhere": a preview canvas inside Settings → Character with its own light renderer of the

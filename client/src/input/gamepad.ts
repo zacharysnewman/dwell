@@ -43,6 +43,12 @@ export class GamepadInput {
   private wasMenu = false;
   /** While set, the next newly pressed button's name goes here (and does nothing else). */
   capture: ((button: string) => void) | null = null;
+  /**
+   * While a menu is open, a part of it that may take the controller (the Character pane's preview):
+   * called first each frame; true means it has the controller and the menu ignores this frame.
+   */
+  takeover: ((buttons: readonly number[], axes: readonly number[], now: number) => boolean) | null =
+    null;
 
   constructor(
     private readonly host: GamepadHost,
@@ -94,7 +100,10 @@ export class GamepadInput {
       return;
     }
     const menuOpen = this.host.menuOpen();
-    if (menuOpen) {
+    if (menuOpen && this.takeover?.(values, pad.axes, now)) {
+      // Taken (or just given back): what is held now isn't pressed in the menu after.
+      this.menu.reset(menuHeld(values, pad.axes));
+    } else if (menuOpen) {
       // Opened this frame: what is held already isn't pressed in it.
       if (!this.wasMenu) this.menu.reset(menuHeld(values, pad.axes));
       this.menu.frame(values, pad.axes, now);

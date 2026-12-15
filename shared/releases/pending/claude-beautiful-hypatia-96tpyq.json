@@ -1,0 +1,9 @@
+{
+  "changes": [
+    "The Character painter is now a pane in Settings → Character, from the title screen or in a world: no giant, no flying",
+    "Drag to turn your character, zoom and move up and down the body, or jump to the front, back, side, top and below views",
+    "Paint with the brush and fill from seven colours as before; undo, redo and reset are buttons too",
+    "A controller paints there too: A on the picture to start, B to stop",
+    "At a ship's helm your character now wears your own colours, as your arms do"
+  ]
+}

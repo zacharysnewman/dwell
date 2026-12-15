@@ -57,6 +57,7 @@ test('main menu: a turning panorama, and every setting from the Settings button'
   await expect(menu).toBeVisible();
   await expect(menu.locator('.gm-title')).toHaveText('Settings');
   await expect(menu.locator('.gm-tab')).toHaveText([
+    'Character',
     'Graphics',
     'Sound',
     'Gameplay',
@@ -72,6 +73,16 @@ test('main menu: a turning panorama, and every setting from the Settings button'
   }
   await menu.locator('.gm-tab[data-page="host"]').click();
   await expect(menu.locator('.gm-page[data-page="host"]')).toContainText('Open one of your worlds');
+  // The Character pane works here too, with no world (docs/CHARACTERS.md §9.4): the preview, its
+  // seven colours, and a colour picked from the palette kept on this device.
+  await menu.locator('#menu-character').click();
+  await expect(menu.locator('#character-pane-canvas')).toBeVisible();
+  await expect(menu.locator('.cpane-slot')).toHaveCount(7);
+  await expect(menu.locator('.cpane-status')).toBeHidden();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/desktop-character.png` });
+  await menu.locator('.cpane-slot.on').click();
+  await menu.locator('.cpane-swatch').nth(3).click();
+  expect(await page.evaluate(() => localStorage.getItem('dwell.look'))).toMatch(/"slots"/);
   await menu.locator('.gm-tab[data-page="screen"]').click();
   const choices = menu.locator('.settings-choices[aria-label="Menu background"] button');
   await expect(choices).toHaveText(['Random', 'Beach and peaks', 'River valley', 'Lake shore']);

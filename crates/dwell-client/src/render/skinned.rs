@@ -79,10 +79,6 @@ pub struct SkinnedDraw {
     pub tint: [f32; 4],
     /// Its paint's key (the Character painter, [`Skinned::set_paints`]); 0: the model's colours.
     pub paint: u64,
-    /// Its size over the model's own (1: life size; the Character painter's giant is 30 m tall).
-    pub size: f32,
-    /// Drawn in the model's rest pose, still (the painter's giant), not its clips.
-    pub rest: bool,
 }
 
 /// A body drawn without a flash.
@@ -206,7 +202,7 @@ pub fn body_matrix(d: &SkinnedDraw, data: &ModelData, eye: V3) -> Mat4 {
         [place.t[0], place.t[1], place.t[2], 1.0],
     ];
     let turn = mm::axis_angle([0.0, 1.0, 0.0], data.yaw);
-    mm::mul(&p, &mm::trs([0.0; 3], turn, [data.scale * d.size; 3]))
+    mm::mul(&p, &mm::trs([0.0; 3], turn, [data.scale; 3]))
 }
 
 /// The interleaved vertices of a model's detail level `level` (ADR 0070 §10) and its indices:
@@ -1018,11 +1014,7 @@ impl SkinnedRenderer {
             let mut place = body_matrix(d, data, eye);
             let blend = self.idle_poses.entry((mesh, d.seed)).or_insert((None, 0.0));
             *blend = blend_pose(*blend, d.idle_pose, dt, data.pose_blend_s);
-            let mut local = if d.rest {
-                anim::rest(model)
-            } else {
-                model_pose(data, model, p, d.rig_pose.as_ref(), d.grip)
-            };
+            let mut local = model_pose(data, model, p, d.rig_pose.as_ref(), d.grip);
             if let (Some(name), w) = *blend
                 && let Some(turns) = data.pose(name)
             {
@@ -1295,8 +1287,6 @@ mod tests {
                 idle_pose: None,
                 tint: NO_TINT,
                 paint: 0,
-                size: 1.0,
-                rest: false,
             };
             let place = body_matrix(&d, data, [0.0; 3]);
             let joints: Vec<Mat4> = anim::joint_matrices(model, &anim::rest(model))
@@ -1330,8 +1320,6 @@ mod tests {
             idle_pose: None,
             tint: NO_TINT,
             paint: 0,
-            size: 1.0,
-            rest: false,
         };
         let place = body_matrix(&d, data, [0.0; 3]);
         let mut p = Player::new(data, model, "walk");
@@ -1532,8 +1520,6 @@ mod tests {
                         idle_pose: None,
                         tint: NO_TINT,
                         paint: 0,
-                        size: 1.0,
-                        rest: false,
                     };
                     let place = body_matrix(&d, data, [0.0; 3]);
                     let p = Player::new(data, model, "idle");
@@ -1645,8 +1631,6 @@ mod tests {
                     idle_pose: None,
                     tint: NO_TINT,
                     paint: 0,
-                    size: 1.0,
-                    rest: false,
                 };
                 let place = body_matrix(&d, data, eye);
                 let p = Player::new(data, model, "idle");
@@ -1735,8 +1719,6 @@ mod tests {
                         idle_pose: None,
                         tint: NO_TINT,
                         paint: 0,
-                        size: 1.0,
-                        rest: false,
                     };
                     let place = body_matrix(&d, data, eye);
                     let p = Player::new(data, model, role);

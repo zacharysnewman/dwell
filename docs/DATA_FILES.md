@@ -7,7 +7,7 @@ holds (the first sentence of its `$comment`), the generator that validates it an
 generated files, and the code that reads it directly. Fixtures and golden outputs are left out.
 Regenerate with `node tools/docs/datafiles.mjs`; CI fails when this page is stale.
 
-38 folders, 154 files.
+38 folders, 155 files.
 
 ## `shared/blocks/`
 
@@ -63,6 +63,7 @@ Regenerate with `node tools/docs/datafiles.mjs`; CI fails when this page is stal
 | File | What | Read directly by |
 | --- | --- | --- |
 | `characters.json` | Characters and creatures as data (docs/CHARACTERS.md, ADR 0041): rigs (bones and joints), characters (rest proportions, sockets, colour slots, parts, accessory… | `client/scripts/bench.ts`, `shared/blocks/gen.mjs`, `shared/blueprints/gen.mjs`, `shared/models/gen.mjs`, `+1 more` |
+| `pane.json` | The Character pane (docs/CHARACTERS.md §9.4; owner, 2026-12-13): Settings → Character's preview of your character, painted with 7 colour slots, a brush and a c… | `client/src/ui/characterPaneConfig.ts` |
 
 ## `shared/creatures/`
 
