@@ -15,6 +15,9 @@ Character painter rebuilt): no free camera and no player driving it, so each is 
 drag direction, the pane closing with Settings and Esc, the pointer lock left to the game's own menu handling). Owner
 should see: in the new pane, dragging right turns the model's front to the right as expected, the pane always closes,
 and on leaving Settings the mouse aims the player again.
+Built 2026-12-13 with the pane (`characterPane.test.ts`: the drag direction, red with the turn inverted; the controller
+given back on B; a stroke, the palette and the controller let go when the page is left; no pointer lock). Waiting on
+the owner's look.
 
 ### 260. Your own paint missing at the helm's third person (owner, 2026-12-13)
 
@@ -23,6 +26,8 @@ helm (and defeated) your whole body is drawn as a player under your own id, and 
 the other players' looks (`Looks::by_player`); the server never sends your own look back, so the body drew the model's
 colours while your first-person arms and body took your paint. Fix: `Looks::player_keys` adds yours under your id.
 Owner should see: at a ship's helm, your third-person body in the same colours as your first-person arms.
+Fixed 2026-12-13 (red → green: `looks.rs` `a_look_that_fits_is_paint_and_one_that_doesnt_clears`); waiting on the owner's
+look at the helm.
 ### 259. A flood's surface is jagged for minutes: columns stand up and down against their neighbours (owner, 2026-12-13)
 
 The owner: "Check the water columns heights over time, I see a ton of chaotic heights, it looks incredibly ugly."
