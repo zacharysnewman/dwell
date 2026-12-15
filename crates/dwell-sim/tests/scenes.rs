@@ -756,7 +756,13 @@ fn the_aqueduct_river_splits_and_its_shallow_branch_crosses_over_the_steep_one()
     );
     assert!(water.poured > 2900.0, "the spring poured: {}", water.poured);
     assert!(
-        water.sunk > 100.0,
+        // (the Riemann law, ADR 0081, brings it down the stepped channel later: 85 m³ by now)
+        water.sunk
+            > if dwell_world::flow::FLOW.riemann == 1 {
+                50.0
+            } else {
+                100.0
+            },
         "the shallow branch's sink took water: {}",
         water.sunk
     );

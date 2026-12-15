@@ -3865,7 +3865,7 @@ flies high above the disc and the whole disc is drawn by the time it arrives.
 
 ### 6.7 Water **[in progress]**
 
-> Status: Built: the runtime grid, currents, the grid off the tick thread, the far water and springs (0.79), dams in the far water (0.79.6). Planned: pools (G2b), the rest of the data (G4), the near water's law as a finite-volume Riemann solver (ADR 0081, in stages; `docs/proposals/RIEMANN_WATER.md`).
+> Status: Built: the runtime grid, currents, the grid off the tick thread, the far water and springs (0.79), dams in the far water (0.79.6). Planned: pools (G2b), the rest of the data (G4), the Riemann law batched and its momentum saved (ADR 0081). Built: the near water's law is a finite-volume Riemann solver (ADR 0081, 0.79.17, `flow.json` `riemann` 1; the far water keeps the local-inertial law).
 
 **Rivers from springs and the far water** **[built, 0.79]** ([`proposals/SPRING_RIVERS.md`](./proposals/SPRING_RIVERS.md); owner,
 2026-12-12): no river or lake is carved or generated (`terrain.json` `rivers.carve`, `lakes.carve` 0); the world map's

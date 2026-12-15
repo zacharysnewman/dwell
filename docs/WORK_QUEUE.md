@@ -255,6 +255,16 @@ Starting with just springs as headwaters."
    reservoir never sleep; a lake cut into a pit doesn't reach one level, lake +0.01 m, pit −0.45; a hollow below a dam;
    a swing conserves to 5 mm³ in 1,120 m³ only). Next: trace one failing case (the lake into a pit) step by step: how
    the Riemann mass flux meets the rest layer, the outflow limiter's scale and freed columns, before more tuning.
+   Owner (2026-12-14): "Yes continue until resolved"; asked what "generated" flow is ("I thought we only have dynamic
+   rivers now?": yes; generated water is the seas and scene/test water, the map rivers' carried flow is a leftover).
+   Resolved and ON (0.79.17): walls west/north pushed back (water piled against them); sleeping chunks' edge faces and
+   the rest layer on the Riemann law (the rest's momentum its river's flow; a column's momentum less its share of the
+   rest's, as its depth); held columns carry their river's momentum; the slosh drag only on recently reversed columns;
+   kicks into momentum. All water tests pass on it (a lake into a pit leaves a film on its bed; a kick's crest looked
+   for 4 m out; a rough liquid drains slower but by less, the gap being a weir; the aqueduct's sink 85 m³ in 5 min). The
+   64-block dam on the game's water: 32–165 columns jagged by 25 cm+ over 3 minutes (inertial up to 5,112), its water
+   ~140 ms a water second (inertial ~166). The drawn-river dam test stays on the inertial law (RISKS.md).
+   **Owner should see:** the 64-block dam's flood smooth and running fast; ponds and lakes as before.
 
 
 

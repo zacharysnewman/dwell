@@ -93,6 +93,12 @@ the step by `u + v + 2c` at 0.9). The rest layer and the far water keep the loca
 Left before it is the default: settling (a slosh drag on momentum, sleep with momentum), conservation as chunks fall
 asleep mid-swing, rivers below dams and draining lakes (10 water tests fail on it).
 
+**Stage 1b (0.79.17, on):** the wall's push on a column's west and north sides; sleeping chunks' edge faces and the rest
+layer on the Riemann law (the rest's momentum its river's flow; a column's momentum changes by its terms less its share
+of the rest's, as its depth does); held columns carry their river's momentum; the slosh drag on columns whose flow
+reversed within `sloshWindowS`; a kick's push shared by a face's two columns. All water tests pass on it; the drawn-river
+dam test stays on the inertial law (a carried flow no world makes since 0.79, RISKS.md).
+
 ## 4a. Both faces, networking
 
 Face-local as the current law (`FaceFrame`); clients draw blocks and currents as now, nothing new on the wire.
