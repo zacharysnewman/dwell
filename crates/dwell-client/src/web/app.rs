@@ -828,7 +828,8 @@ impl Client {
     /// deep, `min_area` cells joined at its row and its current `min_current` m/s; on face `face`
     /// (1 face A, -1 face B, 0 the start point's, 2 either). `{ cell, at, surfaceY, face, block,
     /// depth, area, distance, current, flow }` (`at` its surface over the cell's centre; `face` 1
-    /// or -1), or null; with `keep`, kept for `viewFound`. Throws for a query naming no block.
+    /// or -1), or null; with `keep`, kept for `viewFound`; `max_depth` > 0: at most that deep (thin
+    /// water). Throws for a query naming no block.
     #[allow(clippy::too_many_arguments)]
     pub fn find(
         &self,
@@ -841,15 +842,17 @@ impl Client {
         min_depth: f64,
         min_area: u32,
         min_current: f64,
-        face: i32,
+                face: i32,
         keep: bool,
+        max_depth: f64,
     ) -> Result<JsValue, JsError> {
         use crate::find::{Matcher, Query};
         let what = Matcher::parse(query).map_err(err)?;
         let q = Query {
             radius_m: radius,
             surface,
-            min_depth_m: min_depth,
+                        min_depth_m: min_depth,
+            max_depth_m: if max_depth > 0.0 { max_depth } else { f64::INFINITY },
             min_area: min_area.max(1),
             min_current: min_current as f32,
             face: match face {

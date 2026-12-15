@@ -284,6 +284,36 @@ Starting with just springs as headwaters."
    **Owner should see:** rain soaking into the ground by its material (permeability, capacity), the excess running off
    as a thin clear sheet downhill, no hillside floods half a metre deep; and an answer whether today's look is the
    simulation or the drawing.
+   Found (code, 2026-12-15): both. Simulation: the near water soaks nothing in (the only soil is the far weather's, one
+   store per 32 m cell, its capacity by the map's height and slope, not the ground's material); a loaded cell's
+   run-off is poured over the columns under its far ground + 2 m (`water.rs` far_couple: the lower part of a hillside
+   cell takes all of it), and what has no room waits as owed water poured later to that level, so it stacks where it
+   lands. Drawing: water is drawn in eighths of a ½ m cell, so a 1 cm film shows as a 6 cm block.
+   Owner (2026-12-15), on snow: "I didn't notice snow stacking up? That may be another thing to clarify. Snow should
+   stick and layer up on top of the ground. It can be a block. It should be its own thing, on top of whatever ground
+   is there. Let me know if we just haven't implemented it yet." Not built: snow today is one snowpack number per 32 m
+   far cell (mm of water), drawn only as a white tint on up-facing terrain within 17 × 17 cells (full at 20 mm); no
+   block, no layer, nothing stacks.
+   **Owner should see:** snow lying on the ground as its own layer (a block on top of whatever is there), deepening as
+   it keeps snowing and thinning as it melts.
+   Owner (2026-12-15): "I'm imagining snow as solid blocks that melt!" (Snow as real blocks in the world, placed on
+   the ground as it falls, melting back into water.)
+   Asked how a snow block's height works: "Layers in eighths" (1/8 to a full ½ m cell, like water's fill; deeper snow
+   stacks blocks; melting thins the top layer, its water soaking in or running off).
+   Asked what the player can do with snow (its state simulation data per ground column, blocks written from it):
+   "Also collect and place" (solid underfoot, slowed in deep snow; dug by hand or shovel into an item; placed snow
+   joins the world's snow and melts too).
+   Asked whether snow belongs in the water system (proposed: two simulations meeting at melt): "Only melting snow feeds
+   water." Snow is its own simulation (per-column depth in eighths, blocks written from it, dug and placed); its only
+   link to the water is its melt, handed to the ground water as water falling on that column.
+   Asked what happens to water soaked into a column's soil: "Dries over time" (stays in the column, leaves by
+   evaporation, faster in heat and sun; feeds plants later).
+   Asked how thin running water looks: "Clear film on the ground" (water thinner than a drawn step lies on the ground as
+   a clear, glossy sheet with flow streaks, darkening the ground; block water only once deeper than a step).
+   Owner (2026-12-15): "Prototype the wet look though, screenshots for me to review." Then: "It's crazy that you're
+   guessing you should be able to have concrete answers deterministically without having to test camera positions or
+   heights, make that tooling." (The bench already finds places, `goto {find}` and `shot {above}`; added `maxDepth` to
+   find thin water.) Prototype on branch `claude/film-prototype` (eighth-deep water drawn as a 1 cm film; shots sent).
 
 
 

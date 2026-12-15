@@ -2132,7 +2132,7 @@ function findHost(app: App): FindHost {
   const { client } = app;
   return {
     feet: () => (client.debugState() as GameDebugState | null)?.feet ?? null,
-    find: (query, [x, y, z], radius, surface, minDepth, minArea, minCurrent, face, keep) =>
+        find: (query, [x, y, z], radius, surface, minDepth, minArea, minCurrent, face, keep, maxDepth) =>
       client.find(
         query,
         x,
@@ -2145,6 +2145,7 @@ function findHost(app: App): FindHost {
         minCurrent,
         face,
         keep,
+        maxDepth,
       ) as FoundPlace | null,
     viewFound: (height, aim, yaw, [x, y, z], pitch, turn) =>
       client.viewFound(height, aim, yaw, x, y, z, pitch, turn) as Camera,
