@@ -300,6 +300,9 @@ Starting with just springs as headwaters."
    the ground as it falls, melting back into water.)
    Asked how a snow block's height works: "Layers in eighths" (1/8 to a full ½ m cell, like water's fill; deeper snow
    stacks blocks; melting thins the top layer, its water soaking in or running off).
+   Asked what the player can do with snow (its state simulation data per ground column, blocks written from it):
+   "Also collect and place" (solid underfoot, slowed in deep snow; dug by hand or shovel into an item; placed snow
+   joins the world's snow and melts too).
 
 
 
