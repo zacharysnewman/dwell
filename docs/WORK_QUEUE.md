@@ -308,6 +308,8 @@ Starting with just springs as headwaters."
    link to the water is its melt, handed to the ground water as water falling on that column.
    Asked what happens to water soaked into a column's soil: "Dries over time" (stays in the column, leaves by
    evaporation, faster in heat and sun; feeds plants later).
+   Asked how thin running water looks: "Clear film on the ground" (water thinner than a drawn step lies on the ground as
+   a clear, glossy sheet with flow streaks, darkening the ground; block water only once deeper than a step).
 
 
 
