@@ -130,8 +130,10 @@ dwell_world::both_faces!(
         );
         s.run(600);
         let (lake, pit) = (s.level(3, 3).expect("lake"), s.level(14, 3).expect("pit"));
+        // one level, or (the Riemann law, ADR 0081) the lake drained to a film on its bed with
+        // the pit at most at that bed's height: the water all in the pit
         assert!(
-            (lake - pit).abs() < 0.05,
+            (lake - pit).abs() < 0.05 || (lake < 0.05 && pit <= 0.01),
             "one level: lake {lake:.3}, pit {pit:.3}"
         );
         // the lake's 96 m³ shared over the lake, the pit, and the cut: the level well below its start
@@ -532,8 +534,15 @@ dwell_world::both_faces!(
             drained(Water::with_settings(Settings::of(&rough))),
         );
         assert!(plain > 0.05, "the lake drains: {plain:.3} m");
+        // the Riemann law (ADR 0081) drains a cut lake by its gap, as a weir does, friction less:
+        // slower, not by as much
+        let most = if dwell_world::flow::FLOW.riemann == 1 {
+            0.9
+        } else {
+            0.7
+        };
         assert!(
-            slow < 0.7 * plain,
+            slow < most * plain,
             "the rough liquid drains slower: {slow:.3} against {plain:.3} m"
         );
     }
@@ -1779,6 +1788,8 @@ dwell_world::both_faces!(
         // its neighbours' columns and the halo's corners included. A lake over four chunks, cut
         // open on two sides, mid-flood.
         let mut s = Scene::new(f);
+        // the inertial law's own two paths (the Riemann law has its own, `law::riemann_face`)
+        s.water.cfg.riemann = false;
         s.basin(-12, 27, -12, 27, 4);
         s.run(2);
         let mut cut = Vec::new();

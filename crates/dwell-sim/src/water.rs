@@ -474,6 +474,8 @@ struct Layer {
     /// world's water starts from rest) and its faces' momentum fluxes (`law::riemann_faces`).
     hu: Box<[f32; CA]>,
     hv: Box<[f32; CA]>,
+    /// Water s since each column's flow last reversed (the Riemann law's slosh drag).
+    tc: Box<[f32; CA]>,
     mxl: Box<[f32; CA]>,
     mxr: Box<[f32; CA]>,
     tx: Box<[f32; CA]>,
@@ -500,6 +502,7 @@ impl Layer {
             tqz: Box::new([f32::INFINITY; CA]),
             hu: Box::new([0.0; CA]),
             hv: Box::new([0.0; CA]),
+            tc: Box::new([f32::INFINITY; CA]),
             mxl: Box::new([0.0; CA]),
             mxr: Box::new([0.0; CA]),
             tx: Box::new([0.0; CA]),
@@ -1701,8 +1704,23 @@ impl Water {
                 if q == 0.0 {
                     continue;
                 }
+                let other = self
+                    .cfg
+                    .riemann
+                    .then(|| self.step_col(c, l, if zf { 2 } else { 0 }))
+                    .flatten();
+                let riemann = self.cfg.riemann;
                 let k = &mut self.chunks[c].w;
                 *if zf { &mut k.qz[l] } else { &mut k.qx[l] } += q;
+                if riemann {
+                    // the face's push shared by the two columns it parts (ADR 0081)
+                    *if zf { &mut k.hv[l] } else { &mut k.hu[l] } += 0.5 * q;
+                    if let Some((c2, l2)) = other {
+                        self.free(c2, l2);
+                        let k2 = &mut self.chunks[c2].w;
+                        *if zf { &mut k2.hv[l2] } else { &mut k2.hu[l2] } += 0.5 * q;
+                    }
+                }
             }
             // the water round it freed (held water takes a wave in), so the wave runs to the banks
             let rf = w.free.max(w.reach).ceil() as i32;
@@ -1960,6 +1978,9 @@ impl Water {
                 k.rest_moving = true;
                 k.river[l] = [0.0; 2];
                 k.flow[l] = Self::flow_of(self.flows.as_ref(), f, x, z, k.r.depth[l]);
+                // held as generated: its momentum its river's (the Riemann law, ADR 0081)
+                k.w.hu[l] = k.flow[l][0];
+                k.w.hv[l] = k.flow[l][1];
                 if let Some(rivers) = &self.rivers
                     && let Some([u, v]) = rivers(f, x, z, f64::from(k.w.depth[l]))
                 {
@@ -2087,6 +2108,9 @@ impl Water {
         if k.held[l] {
             k.held[l] = false;
             self.released += 1;
+            // the Riemann law: a freed column starts with its river's momentum (ADR 0081)
+            k.w.hu[l] = k.flow[l][0];
+            k.w.hv[l] = k.flow[l][1];
         }
         self.wake(c);
     }
@@ -2212,24 +2236,35 @@ impl Water {
                     let (mut nq, np, t) = self.face_at(c, l, d, zf, rest, dt);
                     // The Riemann law's face toward an awake neighbour (ADR 0081): its mass and
                     // momentum, as the awake chunk's own faces have them.
-                    let rf = (self.cfg.riemann && !rest)
+                    let rf = self
+                        .cfg
+                        .riemann
                         .then(|| self.step_col(c, l, d))
                         .flatten()
                         .map(|(c2, l2)| {
-                            let (a, b) = (&self.chunks[c].w, &self.chunks[c2].w);
+                            let m = |c: usize, l: usize| {
+                                let k = &self.chunks[c];
+                                if rest {
+                                    (k.flow[l][0], k.flow[l][1])
+                                } else {
+                                    (k.w.hu[l], k.w.hv[l])
+                                }
+                            };
+                            let (a, b) = (lay(&self.chunks[c], rest), lay(&self.chunks[c2], rest));
                             law::riemann_face(
                                 a.floor[l],
                                 a.depth[l],
-                                (a.hu[l], a.hv[l]),
+                                m(c, l),
                                 b.floor[l2],
                                 b.depth[l2],
-                                (b.hu[l2], b.hv[l2]),
+                                m(c2, l2),
                                 !zf,
                             )
                         });
                     if let Some(f) = rf {
                         nq = f[0];
-                        let w = &mut self.chunks[c].w;
+                        let k = &mut self.chunks[c];
+                        let w = if rest { &mut k.r } else { &mut k.w };
                         if zf {
                             w.mzl[l] = f[1];
                             w.mzr[l] = f[2];
@@ -2417,7 +2452,7 @@ impl Water {
             std::mem::swap(&mut k.tqz, &mut o.tqz);
             std::mem::swap(&mut k.npx, &mut o.npx);
             std::mem::swap(&mut k.npz, &mut o.npz);
-            if self.cfg.riemann && !rest {
+            if self.cfg.riemann {
                 std::mem::swap(&mut k.mxl, &mut o.mxl);
                 std::mem::swap(&mut k.mxr, &mut o.mxr);
                 std::mem::swap(&mut k.tx, &mut o.tx);
@@ -2433,7 +2468,7 @@ impl Water {
     fn law_faces(&self, c: usize, rest: bool, dt: f32, h: &mut law::Halo, out: &mut law::Faces) {
         self.halo(c, rest, h);
         let k = lay(&self.chunks[c], rest);
-        if self.cfg.riemann && !rest {
+        if self.cfg.riemann {
             law::riemann_faces(h, out);
         } else {
             law::faces(&self.cfg, h, &k.tqx, &k.tqz, !rest, dt, out);
@@ -2459,8 +2494,15 @@ impl Water {
             h.depth[i] = k.depth[l];
             h.qx[i] = k.qx[l];
             h.qz[i] = k.qz[l];
-            h.hu[i] = k.hu[l];
-            h.hv[i] = k.hv[l];
+            // the rest layer's momentum is its river's flow (fixed, as its depths are)
+            let (hu, hv) = if rest {
+                let f = self.chunks[n as usize].flow[l];
+                (f[0], f[1])
+            } else {
+                (k.hu[l], k.hv[l])
+            };
+            h.hu[i] = hu;
+            h.hv[i] = hv;
         };
         let me = c as u32;
         for z in 0..CS {
@@ -2978,28 +3020,43 @@ impl Water {
                 // The Riemann law's momentum (ADR 0081): this column's +x and +z faces' fluxes as
                 // their low side takes them, the west's and north's as their high side does.
                 let mom = cfg.riemann.then(|| {
-                    let k = &self.chunks[c];
-                    let (mut du, mut dv) = (-k.w.mxl[l] - k.w.tz[l], -k.w.mzl[l] - k.w.tx[l]);
-                    // Against a wall west or north (no column there, or none held), the wall
-                    // pushes back with this column's own pressure: no face computed it.
-                    let wall = 0.5 * G * k.w.depth[l] * k.w.depth[l];
-                    match self.step_col(c, l, 1) {
-                        Some((c4, l4)) if !self.chunks[c4].w.floor[l4].is_nan() => {
-                            let w = &self.chunks[c4].w;
-                            du += w.mxr[l4];
-                            dv += w.tx[l4];
+                    // one layer's momentum change at this column: its +x and +z faces as their low
+                    // side takes them, the west's and north's as their high side does; against a
+                    // wall west or north (no column there), the wall's push
+                    let terms = |rest: bool| -> (f32, f32) {
+                        let k = lay(&self.chunks[c], rest);
+                        if k.floor[l].is_nan() {
+                            return (0.0, 0.0);
                         }
-                        _ => du += wall,
-                    }
-                    match self.step_col(c, l, 3) {
-                        Some((c4, l4)) if !self.chunks[c4].w.floor[l4].is_nan() => {
-                            let w = &self.chunks[c4].w;
-                            dv += w.mzr[l4];
-                            du += w.tz[l4];
+                        let (mut du, mut dv) = (-k.mxl[l] - k.tz[l], -k.mzl[l] - k.tx[l]);
+                        let wall = 0.5 * G * k.depth[l] * k.depth[l];
+                        match self.step_col(c, l, 1) {
+                            Some((c4, l4)) if !lay(&self.chunks[c4], rest).floor[l4].is_nan() => {
+                                let w = lay(&self.chunks[c4], rest);
+                                du += w.mxr[l4];
+                                dv += w.tx[l4];
+                            }
+                            _ => du += wall,
                         }
-                        _ => dv += wall,
+                        match self.step_col(c, l, 3) {
+                            Some((c4, l4)) if !lay(&self.chunks[c4], rest).floor[l4].is_nan() => {
+                                let w = lay(&self.chunks[c4], rest);
+                                dv += w.mzr[l4];
+                                du += w.tz[l4];
+                            }
+                            _ => dv += wall,
+                        }
+                        (du, dv)
+                    };
+                    let (du, dv) = terms(false);
+                    // as the depth does: less its share of the rest's, so an untouched river,
+                    // freed, stays as generated (ADR 0081)
+                    if share > 0.0 && !still {
+                        let (ru, rv) = terms(true);
+                        (du - share * ru, dv - share * rv)
+                    } else {
+                        (du, dv)
                     }
-                    (du, dv)
                 });
                 let k = &mut self.chunks[c];
                 k.share[l] = share;
@@ -3007,7 +3064,15 @@ impl Water {
                 k.w.depth[l] = (k.w.depth[l] + net * dt).max(0.0);
                 if let Some((du, dv)) = mom {
                     let d = k.w.depth[l];
-                    let (mut hu, mut hv) = (k.w.hu[l] + dt * du, k.w.hv[l] + dt * dv);
+                    let (hu0, hv0) = (k.w.hu[l], k.w.hv[l]);
+                    let (mut hu, mut hv) = (hu0 + dt * du, hv0 + dt * dv);
+                    // the column's clock since its flow last reversed, for the slosh's drag
+                    let clock = if hu * hu0 < 0.0 || hv * hv0 < 0.0 {
+                        0.0
+                    } else {
+                        k.w.tc[l] + dt
+                    };
+                    k.w.tc[l] = clock;
                     if d <= DRY {
                         hu = 0.0;
                         hv = 0.0;
@@ -3020,7 +3085,7 @@ impl Water {
                         // The slosh's drag (as the inertial law's, BUGS.md #41b): slow water pulled
                         // toward still over sloshDampS, weighted 1 / (1 + (u / sloshSpeedMs)²), so a
                         // flood or a river hardly feels it and the slosh it leaves dies and sleeps.
-                        if cfg.slosh_damp > 0.0 {
+                        if cfg.slosh_damp > 0.0 && clock <= cfg.slosh_window {
                             let r = speed / cfg.slosh_speed;
                             fr += dt / cfg.slosh_damp / (1.0 + r * r);
                         }
