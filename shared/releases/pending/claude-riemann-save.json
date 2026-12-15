@@ -1,0 +1,6 @@
+{
+  "changes": [
+    "Moving water keeps moving when you save and reopen a world.",
+    "The new water simulation runs a little faster."
+  ]
+}

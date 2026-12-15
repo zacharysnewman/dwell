@@ -266,6 +266,9 @@ Starting with just springs as headwaters."
    ~140 ms a water second (inertial ~166). The drawn-river dam test stays on the inertial law (RISKS.md).
    **Owner should see:** the 64-block dam's flood smooth and running fast; ponds and lakes as before.
    Owner (2026-12-15): "Yes save momentum. And add batching." (ADR 0081 stages 4 and 2.)
+   Built (0.79.19): momentum saved (`MOM1`, after the far water's; older builds ignore it, older worlds load at rest;
+   red → green); the Riemann faces eight at a time (a test matches them to one at a time); the law's time on the
+   64-block dam −15 %.
    Then, to discuss before building (owner, 2026-12-15, the water and the ground): "water looks like it drains from a
    water flow into dirt like a bucket until it's filled up and can pour out, I would expect the various ground
    materials to both have stats for a permeability (how quickly water absorbs into the ground) and a capacity (how much
