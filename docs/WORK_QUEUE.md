@@ -298,6 +298,8 @@ Starting with just springs as headwaters."
    it keeps snowing and thinning as it melts.
    Owner (2026-12-15): "I'm imagining snow as solid blocks that melt!" (Snow as real blocks in the world, placed on
    the ground as it falls, melting back into water.)
+   Asked how a snow block's height works: "Layers in eighths" (1/8 to a full ½ m cell, like water's fill; deeper snow
+   stacks blocks; melting thins the top layer, its water soaking in or running off).
 
 
 
