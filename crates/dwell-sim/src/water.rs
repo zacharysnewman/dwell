@@ -2383,7 +2383,7 @@ impl Water {
             let k = if rest { &mut k.r } else { &mut k.w };
             std::mem::swap(&mut k.nqx, &mut o.nqx);
             std::mem::swap(&mut k.nqz, &mut o.nqz);
-            std::mem::swap(&mut k.tqx, &mut o.tqx);
+                                    std::mem::swap(&mut k.tqx, &mut o.tqx);
             std::mem::swap(&mut k.tqz, &mut o.tqz);
             std::mem::swap(&mut k.npx, &mut o.npx);
             std::mem::swap(&mut k.npz, &mut o.npz);
@@ -2967,17 +2967,24 @@ impl Water {
                 bal += f64::from(net);
                 k.w.depth[l] = (k.w.depth[l] + net * dt).max(0.0);
                 if let Some((du, dv)) = mom {
-                    let d = k.w.depth[l];
-                    let (mut hu, mut hv) = (k.w.hu[l] + dt * du, k.w.hv[l] + dt * dv);
+                                        let d = k.w.depth[l];
+                                        let (mut hu, mut hv) = (k.w.hu[l] + dt * du, k.w.hv[l] + dt * dv);
                     if d <= DRY {
                         hu = 0.0;
                         hv = 0.0;
                     } else {
                         // Manning friction, semi-implicit (never reverses the flow).
                         let speed = (hu * hu + hv * hv).sqrt() / d;
-                        let fr = 1.0
+                                                let mut fr = 1.0
                             + dt * G * cfg.manning * cfg.manning * speed
                                 / (d * crate::watergrid::fast_cbrt(d));
+                        // The slosh's drag (as the inertial law's, BUGS.md #41b): slow water pulled
+                        // toward still over sloshDampS, weighted 1 / (1 + (u / sloshSpeedMs)²), so a
+                        // flood or a river hardly feels it and the slosh it leaves dies and sleeps.
+                                                                        if cfg.slosh_damp > 0.0 {
+                            let r = speed / cfg.slosh_speed;
+                            fr += dt / cfg.slosh_damp / (1.0 + r * r);
+                        }
                         hu /= fr;
                         hv /= fr;
                     }
@@ -3059,7 +3066,10 @@ impl Water {
                 k.calm_t = t;
                 k.win = k.w.depth;
             } else if t - k.calm_t >= cfg.calm_s && k.owed == 0.0 {
-                k.awake = false;
+                                k.awake = false;
+                // still water asleep: no momentum to carry (ADR 0081)
+                k.w.hu.fill(0.0);
+                k.w.hv.fill(0.0);
                 slept.push((c, bal));
                 *k.w.scale = [1.0; CA];
                 *k.r.scale = [1.0; CA];
