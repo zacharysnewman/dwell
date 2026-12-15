@@ -1,7 +1,7 @@
 # ADR 0081: the near water's law is a finite-volume Riemann solver
 
-- **Status:** accepted (owner, 2026-12-13: "Adopt it"), being built in stages; the local-inertial law stays the
-  default until the last stage ships.
+- **Status:** accepted (owner, 2026-12-13: "Adopt it"); the near water's default since 0.79.17 (stages 1 and 1b);
+  batching (stage 2) and the save with momentum (stage 4) still to come.
 - **Context:** the near water (ADR 0060, `docs/WATER_SURFACE_GRID.md`) runs the local-inertial law (Bates et al. 2010,
   de Almeida's θ), which leaves out the water's own momentum and caps every face's flow at critical. Fast water is held
   below its real speed, and near the cap the surface goes jagged (BUGS.md #259: the 64-block dam, thousands of columns

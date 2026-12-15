@@ -261,51 +261,73 @@ pub(super) fn faces(
 /// the two columns rebuilt to the face's higher floor (hydrostatic reconstruction; the prototype
 /// is `crate::watergrid_fv`). A face to no column is a wall: no mass, the wet side pushed back by
 /// its own water's pressure. No speed cap.
-pub(super) fn riemann_faces(h: &Halo, out: &mut Faces) {
+/// One face of the Riemann law (ADR 0081) from column a to b (floor, depth, momentum along x and
+/// z each), its normal along x (`x`) or z: (mass, normal momentum as a takes it, as b takes it,
+/// tangential). A NaN floor is a wall.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn riemann_face(
+    fa: f32,
+    da: f32,
+    ma: (f32, f32),
+    fb: f32,
+    db: f32,
+    mb: (f32, f32),
+    x: bool,
+) -> [f32; 4] {
     let g = G;
-    let vel = |i: usize| -> (f32, f32) {
-        let d = h.depth[i];
-        if d <= DRY || !h.floor[i].is_finite() {
+    let (da, db) = (da.max(0.0), db.max(0.0));
+    if !fa.is_finite() || !fb.is_finite() {
+        // a wall: each wet side held by its own pressure
+        let pa = if fa.is_finite() {
+            0.5 * g * da * da
+        } else {
+            0.0
+        };
+        let pb = if fb.is_finite() {
+            0.5 * g * db * db
+        } else {
+            0.0
+        };
+        return [0.0, pa, pb, 0.0];
+    }
+    if da <= DRY && db <= DRY {
+        return [0.0; 4];
+    }
+    let vel = |d: f32, m: (f32, f32)| {
+        if d <= DRY {
             (0.0, 0.0)
         } else {
-            (h.hu[i] / d, h.hv[i] / d)
+            (m.0 / d, m.1 / d)
         }
     };
-    // (mass, normal momentum on the low side, on the high side, tangential) for the face from
-    // halo column a to b; `x` the face's normal along x.
-    let face = |a: usize, b: usize, x: bool| -> [f32; 4] {
-        let (fa, fb) = (h.floor[a], h.floor[b]);
-        let (da, db) = (h.depth[a].max(0.0), h.depth[b].max(0.0));
-        if !fa.is_finite() || !fb.is_finite() {
-            // a wall: each wet side held by its own pressure
-            let pa = if fa.is_finite() {
-                0.5 * g * da * da
-            } else {
-                0.0
-            };
-            let pb = if fb.is_finite() {
-                0.5 * g * db * db
-            } else {
-                0.0
-            };
-            return [0.0, pa, pb, 0.0];
-        }
-        if da <= DRY && db <= DRY {
-            return [0.0; 4];
-        }
-        let zf = fa.max(fb);
-        let ha = ((fa - zf) + da).max(0.0);
-        let hb = ((fb - zf) + db).max(0.0);
-        let ((ua, va), (ub, vb)) = (vel(a), vel(b));
-        let (una, uta, unb, utb) = if x {
-            (ua, va, ub, vb)
-        } else {
-            (va, ua, vb, ub)
-        };
-        let f = crate::watergrid_fv::hll_flux(g, (ha, una, uta), (hb, unb, utb));
-        let pa = 0.5 * g * (da * da - ha * ha);
-        let pb = 0.5 * g * (db * db - hb * hb);
-        [f[0], f[1] + pa, f[1] + pb, f[2]]
+    let zf = fa.max(fb);
+    let ha = ((fa - zf) + da).max(0.0);
+    let hb = ((fb - zf) + db).max(0.0);
+    let ((ua, va), (ub, vb)) = (vel(da, ma), vel(db, mb));
+    let (una, uta, unb, utb) = if x {
+        (ua, va, ub, vb)
+    } else {
+        (va, ua, vb, ub)
+    };
+    let f = crate::watergrid_fv::hll_flux(g, (ha, una, uta), (hb, unb, utb));
+    let pa = 0.5 * g * (da * da - ha * ha);
+    let pb = 0.5 * g * (db * db - hb * hb);
+    [f[0], f[1] + pa, f[1] + pb, f[2]]
+}
+
+/// The Riemann law (ADR 0081) over a chunk's +x and +z faces ([`riemann_face`]): each face's mass
+/// flux into `nqx`, `nqz` (the discharge the rest of the water reads) and its momentum fluxes.
+pub(super) fn riemann_faces(h: &Halo, out: &mut Faces) {
+    let face = |a: usize, b: usize, x: bool| {
+        riemann_face(
+            h.floor[a],
+            h.depth[a],
+            (h.hu[a], h.hv[a]),
+            h.floor[b],
+            h.depth[b],
+            (h.hu[b], h.hv[b]),
+            x,
+        )
     };
     for z in 0..CS {
         for x in 0..CS {
