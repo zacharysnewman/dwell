@@ -2,6 +2,16 @@
   "$comment": "What changed in each build (docs/RELEASES.md §3): a few short lines per version, newest first, shown on the launcher's version page and in the main menu's Versions page. Every release needs its entry: a client test fails when client/package.json's version has none, and the release script refuses to publish without one. Earlier entries were drafted from the merged pull requests' titles (2026-10-28).",
   "versions": [
     {
+      "version": "0.79.16",
+      "changes": [
+        "The Character painter is now a pane in Settings → Character, from the title screen or in a world: no giant, no flying",
+        "Drag to turn your character, zoom and move up and down the body, or jump to the front, back, side, top and below views",
+        "Paint with the brush and fill from seven colours as before; undo, redo and reset are buttons too",
+        "A controller paints there too: A on the picture to start, B to stop",
+        "At a ship's helm your character now wears your own colours, as your arms do"
+      ]
+    },
+    {
       "version": "0.79.15",
       "changes": [
         "Behind the scenes: the new water simulation is now in the game, switched off while it is finished."
