@@ -3530,13 +3530,19 @@ fn water_fs(i: FluidOut, @builtin(front_facing) front: bool) -> SceneOut {
 // pixel covers more than a streak's width (no shimmer far off). 0 with the Foam streaks setting
 // off, for a liquid without a flow look, or in still water.
 fn flow_streaks(i: FluidOut, f: Fluid, footprint: f32) -> f32 {
+    return flow_streaks_from(i, f, footprint, f.flow.zw);
+}
+
+// [`flow_streaks`] with the speeds they begin and are full at given (`starts.x`, `starts.y`, m/s): a thin
+// film's begin slower (PROTOTYPE, GROUND_WATER.md §4).
+fn flow_streaks_from(i: FluidOut, f: Fluid, footprint: f32, starts: vec2f) -> f32 {
     if (!flow_on(FLOW_FOAM) || !water_tier_streaks() || f.flow_foam.a <= 0.0 || f.flow.y <= 0.0) {
         return 0.0;
     }
     let cur = flow_at(i.wrapped, i.rel);
     let speed = length(cur);
     let fine = 1.0 - smoothstep(0.5 * f.flow_shape.y, 2.0 * f.flow_shape.y, footprint);
-    let amount = smoothstep(f.flow.z, f.flow.w, speed) * f.flow_foam.a * fine;
+        let amount = smoothstep(starts.x, starts.y, speed) * f.flow_foam.a * fine;
     if (amount <= 0.0) {
         return 0.0;
     }
@@ -3683,7 +3689,7 @@ fn water_scene_fs(i: FluidOut, @builtin(front_facing) front: bool) -> @location(
         // PROTOTYPE (GROUND_WATER.md §4, owner 2026-12-15): thin water is a wet film: the ground under
     // it darker, a glossier surface (more of the sky), its streaks faint.
     let film = 1.0 - smoothstep(0.08, 0.16, under);
-    through *= mix(1.0, 0.62, film);
+        through *= mix(1.0, 0.5, film);
     var color = surface_light(i, s, f, fres, footprint, refl) + (1.0 - fres) * through
         + film * 0.12 * refl.rgb;
     // Shoreline foam where the water is thin.
@@ -3701,9 +3707,9 @@ fn water_scene_fs(i: FluidOut, @builtin(front_facing) front: bool) -> @location(
     }
         // Foam streaks along the current (docs/WATER_SURFACE_GRID.md §2c); on a film faint and clear (a
     // glint along the flow, not foam).
-    let streaks = flow_streaks(i, f, footprint);
+        let streaks = flow_streaks_from(i, f, footprint, mix(f.flow.zw, vec2f(0.05, 0.5), film));
     if (streaks > 0.0) {
-        let streak = mix(streak_lit(s, f), color * 1.25 + vec3f(0.04), film);
+        let streak = mix(streak_lit(s, f), color * 1.35 + vec3f(0.06), film);
         color = mix(color, streak, streaks * mix(1.0, 0.5, film));
     }
     return vec4f(color, 1.0);
