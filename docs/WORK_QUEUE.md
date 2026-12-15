@@ -303,6 +303,9 @@ Starting with just springs as headwaters."
    Asked what the player can do with snow (its state simulation data per ground column, blocks written from it):
    "Also collect and place" (solid underfoot, slowed in deep snow; dug by hand or shovel into an item; placed snow
    joins the world's snow and melts too).
+   Asked whether snow belongs in the water system (proposed: two simulations meeting at melt): "Only melting snow feeds
+   water." Snow is its own simulation (per-column depth in eighths, blocks written from it, dug and placed); its only
+   link to the water is its melt, handed to the ground water as water falling on that column.
 
 
 
