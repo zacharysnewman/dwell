@@ -250,6 +250,11 @@ Starting with just springs as headwaters."
    64-block dam: jagged (25 cm+) 114 at 30 s and 102 at 90 s (inertial 1,829 and 5,112), worst column 4 m (32). Before
    it can be the default: 10 water tests fail on it (both faces): stirred deep water and a full reservoir don't settle
    (no slosh drag yet), a swing falling asleep doesn't conserve, rivers below dams and a lake draining to one level.
+   Owner (2026-12-14): "1b go". Built so far (off): a slosh drag on each column's momentum (slow water pulled still,
+   as the inertial law's), momentum cleared when a chunk sleeps: 9 tests still fail on it (stirred water and a full
+   reservoir never sleep; a lake cut into a pit doesn't reach one level, lake +0.01 m, pit −0.45; a hollow below a dam;
+   a swing conserves to 5 mm³ in 1,120 m³ only). Next: trace one failing case (the lake into a pit) step by step: how
+   the Riemann mass flux meets the rest layer, the outflow limiter's scale and freed columns, before more tuning.
 
 
 
