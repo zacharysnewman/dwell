@@ -211,6 +211,12 @@ Starting with just springs as headwaters."
    the water run faster): a flood about 1.4× today's flow cost before batching; still water the same.
    Owner (2026-12-13), asked whether to adopt it now: "Adopt it" (ADR 0081: stages 1–4, the local-inertial law the
    default until the last ships, a new compatibility line).
+   Owner (2026-12-14): "Get it up and deployed as the priority with testing secondary since our token usage is running
+   low." Stage 1 shipped off (0.79.15, `flow.json` `riemann` 0): the law in the near water (`law::riemann_faces`,
+   momentum per column updated in the balance, the step by `u + v + 2c`; momentum not saved, no format change). On, the
+   64-block dam: jagged (25 cm+) 114 at 30 s and 102 at 90 s (inertial 1,829 and 5,112), worst column 4 m (32). Before
+   it can be the default: 10 water tests fail on it (both faces): stirred deep water and a full reservoir don't settle
+   (no slosh drag yet), a swing falling asleep doesn't conserve, rivers below dams and a lake draining to one level.
 
 
 
