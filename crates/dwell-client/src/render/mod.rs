@@ -4337,6 +4337,11 @@ impl Renderer {
             self.eye,
             self.face,
         ));
+        put(&rain_uniform(
+            self.flames.precip.0,
+            self.flames.precip.1,
+            self.flames.animated,
+        ));
         let pixel_angle = 2.0 * tan_y / f64::from(self.size.1.max(1));
         let mut day =
             self.day_in_air()
@@ -7241,7 +7246,26 @@ pub(crate) fn weather_ground_uniforms(
 /// With the far trees' hand-over after them (`far_trees`, render/impostors.rs).
 /// And the hulls' dry air (`dry_hull_uniforms`: 4 hulls × 3 vec4s) after them.
 /// And the weather's ground (`weather_ground_uniforms`) after them, just before the day/night block.
-pub(crate) const LEAN_FLOATS: usize = 7 * 4 + DRY_HULLS * 3 * 4 + WEATHER_GROUND_FLOATS;
+pub(crate) const LEAN_FLOATS: usize = 7 * 4 + DRY_HULLS * 3 * 4 + WEATHER_GROUND_FLOATS + 4;
+
+/// The raindrops' ripples on water (shaders.rs `rain_ripples`, GROUND_WATER.md), the vec4 after the
+/// weather's ground: their strength for rain `rate` (m a second; full at `rippleFullMmH`, none in
+/// snow or on a CPU adapter), a ring's cell (m) and its life (s).
+pub(crate) fn rain_uniform(rate: f64, snow: bool, animated: bool) -> [f32; 4] {
+    let w = dwell_look::weather::WEATHER;
+    let mm_h = rate * 1000.0 * 3600.0;
+    let k = if snow || !animated {
+        0.0
+    } else {
+        (mm_h / w.ripple_full_mm_h).clamp(0.0, 1.0)
+    };
+    [
+        k as f32,
+        w.ripple_cell_m as f32,
+        w.ripple_life_s as f32,
+        0.0,
+    ]
+}
 
 /// The hulls whose dry air hides the water (the nearest; docs/CANNONS.md §12 H3).
 pub const DRY_HULLS: usize = 4;
@@ -7598,6 +7622,9 @@ impl crate::game::Scene for Renderer {
     }
     fn set_growth_day(&mut self, day: f64) {
         Renderer::set_growth_day(self, day);
+    }
+    fn set_splashes(&mut self, splashes: Vec<([f64; 3], f32)>) {
+        self.flames.splashes = splashes;
     }
     fn set_precip(&mut self, rate: f64, snow: bool) {
         self.flames.precip = (rate, snow);

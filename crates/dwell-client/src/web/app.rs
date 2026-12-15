@@ -842,7 +842,7 @@ impl Client {
         min_depth: f64,
         min_area: u32,
         min_current: f64,
-                face: i32,
+        face: i32,
         keep: bool,
         max_depth: f64,
     ) -> Result<JsValue, JsError> {
@@ -851,8 +851,12 @@ impl Client {
         let q = Query {
             radius_m: radius,
             surface,
-                        min_depth_m: min_depth,
-            max_depth_m: if max_depth > 0.0 { max_depth } else { f64::INFINITY },
+            min_depth_m: min_depth,
+            max_depth_m: if max_depth > 0.0 {
+                max_depth
+            } else {
+                f64::INFINITY
+            },
             min_area: min_area.max(1),
             min_current: min_current as f32,
             face: match face {
@@ -2549,6 +2553,15 @@ impl Client {
     }
     /// The water's cost-isolation switches (`?waterdbg=`, a dev tool): names separated by commas,
     /// each turning one piece of the water's shading off (render/water.rs `DEBUG_SWITCHES`).
+        #[wasm_bindgen(js_name = setRain)]
+    /// A dev override of the rain drawn at the eye (mm an hour; negative: the weather's own): the
+    /// raindrops, their splashes and ripples to test the look (GROUND_WATER.md). The look only.
+    pub fn set_rain(&self, mm_h: f64) {
+        if let Some(g) = &mut self.inner.borrow_mut().game {
+            g.rain_override = (mm_h >= 0.0).then_some(mm_h);
+        }
+    }
+
     #[wasm_bindgen(js_name = setWaterDebug)]
     pub fn set_water_debug(&self, names: &str) {
         self.inner

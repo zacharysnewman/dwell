@@ -1134,8 +1134,11 @@ async function step(run: Run, s: Step): Promise<void> {
       }
       return;
     }
-    case 'waterDebug':
+        case 'waterDebug':
       await call(page, `d.waterDebug(${JSON.stringify(s.names)})`);
+      return;
+    case 'rain':
+      await call(page, `d.setRain(${String(s.mmH)})`);
       return;
     case 'timelapse': {
       const times = timelapseTimes(s);

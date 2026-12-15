@@ -630,7 +630,9 @@ interface DwellDebug {
    */
   setTime(t: number | null, moon?: number | null): void;
   /** The water's cost-isolation switches (`?waterdbg=` names, comma-separated; "" for none). */
-  waterDebug(names: string): void;
+    waterDebug(names: string): void;
+  /** Rain drawn at the eye at `mmH` mm an hour (negative: the weather's own): the look only. */
+  setRain(mmH: number): void;
   /**
    * Pauses (true) or resumes (false) the look: every drawn animation stands still at one instant
    * while the game runs on (`?pause=1`, F7, Settings → Debug; debug/pause.ts). Returns the state;
@@ -1924,8 +1926,11 @@ async function start(): Promise<App | null> {
       app.loopback?.postToWorker({ t: 'carry', speed, yaw, seconds, lift: lift ?? 1 });
       return app.loopback !== null;
     },
-    waterDebug: (names) => {
+        waterDebug: (names) => {
       client.setWaterDebug(names);
+    },
+    setRain: (mmH) => {
+      client.setRain(mmH);
     },
     setTime: (t, moon) => {
       client.setTimeOfDay(t ?? undefined);

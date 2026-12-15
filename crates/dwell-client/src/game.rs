@@ -309,6 +309,8 @@ pub trait Scene: TerrainRenderer {
     fn set_growth_day(&mut self, _day: f64) {}
     /// What falls at the eye (m of water a second; as snow): rain or snow drawn round it.
     fn set_precip(&mut self, _rate: f64, _snow: bool) {}
+    /// The raindrops' splashes this frame (world point, age 0–1; GROUND_WATER.md).
+    fn set_splashes(&mut self, _splashes: Vec<([f64; 3], f32)>) {}
     /// The sky's cloud cover over the eye by the storms (none: the clouds' own coverage).
     fn set_storm_cover(&mut self, _cover: Option<f64>) {}
     /// The weather's ground round the eye (`WeatherGround`): wet ground and snow drawn.
@@ -1006,6 +1008,11 @@ pub struct Game<S: Scene> {
     /// snow) and when it was last worked out (ms): the weather drawn (LIVING_WORLD.md release 1).
     precip_eye: Option<[f64; 3]>,
     precip: (f64, bool, f64),
+        /// A dev override of the rain at the eye (mm an hour; `__dwell.setRain`): the weather's own when
+    /// none.
+    pub rain_override: Option<f64>,
+    /// Each splash spot's surface, found once a slot (GROUND_WATER.md).
+    splash_cache: std::collections::HashMap<(u32, i64), Option<[f64; 3]>>,
     precip_at_ms: f64,
     /// Graphics → Far herds: the far ecology's herds drawn past the near creatures.
     pub far_herds_shown: bool,
@@ -1618,6 +1625,8 @@ impl<S: Scene> Game<S> {
             far_terrain: None,
             precip_eye: None,
             precip: (0.0, false, 0.0),
+                        splash_cache: std::collections::HashMap::new(),
+            rain_override: None,
             precip_at_ms: f64::NEG_INFINITY,
             far_herds_shown: true,
             far_stale: false,
@@ -6718,14 +6727,60 @@ impl<S: Scene> Game<S> {
             if now_ms - self.precip_at_ms > 500.0 {
                 self.precip_at_ms = now_ms;
                 let world_s = self.clock.seconds(now_ms).unwrap_or(0.0);
-                self.precip = precip_at(
-                    terrain,
-                    self.world_seed,
-                    eye,
-                    dwell_look::weather::storm_seconds(world_s, self.world_day.day_length_s()),
-                );
+                                self.precip = match self.rain_override {
+                    Some(mm_h) => (
+                        mm_h / 1000.0 / 3600.0,
+                        false,
+                        dwell_look::weather::WEATHER.cover_rain,
+                    ),
+                    None => precip_at(
+                        terrain,
+                        self.world_seed,
+                        eye,
+                        dwell_look::weather::storm_seconds(world_s, self.world_day.day_length_s()),
+                    ),
+                };
             }
+            // Raindrops' splashes (GROUND_WATER.md): each spot's surface found once a slot (the
+            // first open cell down from over the eye: ground or water), drawn as it ages.
+            let w = dwell_look::weather::WEATHER;
+            let face = FaceFrame::at_height(eye[1]);
+            let local = face.point(eye);
+            let spots =
+                dwell_look::weather::splashes(&w, self.precip.0, self.precip.1, now_ms / 1000.0);
+            let mut drawn = Vec::with_capacity(spots.len());
+            let mut cache = std::mem::take(&mut self.splash_cache);
+            cache.retain(|k, _| spots.iter().any(|s| s.key == *k));
+            for sp in &spots {
+                let at = *cache.entry(sp.key).or_insert_with(|| {
+                    let (x, z) = (local[0] + sp.at[0], local[2] + sp.at[1]);
+                    let top = dwell_world::row_of_m(local[1] + 12.0);
+                    (0..96).find_map(|d| {
+                        let r = top - d;
+                        let c = face.cell([x.floor() as i32, r, z.floor() as i32]);
+                        let m = self.world().get_voxel_if_loaded(c);
+                        let info = dwell_blocks::try_info(m)?;
+                        (info.solid || info.liquid).then(|| {
+                            let fill = if info.liquid && info.fill > 0.0 {
+                                f64::from(info.fill).min(1.0)
+                            } else {
+                                1.0
+                            };
+                            face.point([
+                                x,
+                                dwell_world::m_of_row(r) + fill * dwell_world::CELL_H,
+                                z,
+                            ])
+                        })
+                    })
+                });
+                if let Some(at) = at {
+                    drawn.push((at, sp.age as f32));
+                }
+            }
+            self.splash_cache = cache;
             let mut scene = self.scene.borrow_mut();
+            scene.set_splashes(drawn);
             scene.set_precip(self.precip.0, self.precip.1);
             scene.set_storm_cover(Some(self.precip.2));
         }

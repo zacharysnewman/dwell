@@ -284,7 +284,9 @@ export type Step =
    * Turns pieces of the water's shading off (`names`, the `?waterdbg=` switches, comma-separated;
    * "" turns them all back on), so a cost can be told apart within one page and one load.
    */
-  | { do: 'waterDebug'; names: string }
+    | { do: 'waterDebug'; names: string }
+  /** Rain drawn at the eye at `mmH` mm an hour (negative: the weather's own; `__dwell.setRain`). */
+  | { do: 'rain'; mmH: number }
   /**
    * A timelapse: `frames` screenshots `<name>-00.png`… from time of day `from` to `to` (wrapping
    * past midnight when `to` < `from`), waiting `waitS` after each change.
@@ -521,7 +523,8 @@ const STEP_FIELDS: Record<Step['do'], readonly string[]> = {
   traceStop: ['name'],
   time: ['t', 'moon'],
   theater: ['path', 'preset', 'params', 'subject', 'wait', 'hud'],
-  waterDebug: ['names'],
+    waterDebug: ['names'],
+  rain: ['mmH'],
   timelapse: ['name', 'frames', 'from', 'to', 'waitS'],
   burst: ['name', 'frames', 'clock', 'maxFlicker', 'drift', 'maxHueFlips'],
   'clip-strip': ['name', 'vertical', 'frames', 'views', 'at'],
@@ -988,6 +991,8 @@ export function parseStep(where: string, v: unknown): Step {
         hud: o.hud === undefined ? false : bool(at('hud'), o.hud),
       };
     }
+        case 'rain':
+      return { do: d, mmH: num(at('mmH'), o.mmH, -1, 500) };
     case 'waterDebug': {
       if (typeof o.names !== 'string' || !/^[a-z0-9,]*$/.test(o.names)) {
         throw new ViewError(`${at('names')}: expected switch names joined by commas`);

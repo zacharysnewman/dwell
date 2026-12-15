@@ -97,7 +97,7 @@ pub struct Query {
     pub surface: bool,
     /// Matching cells under it, itself included, down to at least this depth (m below its
     /// surface): water deep enough to swim in or float a camera over.
-        pub min_depth_m: f64,
+    pub min_depth_m: f64,
     /// At most this deep (m): thin water, a film on the ground (docs/GROUND_WATER.md).
     pub max_depth_m: f64,
     /// Matching surface cells joined to it at its row (4-connected), itself included: a pool's
@@ -115,7 +115,7 @@ impl Query {
             what,
             radius_m: DEFAULT_RADIUS_M,
             surface: true,
-                        min_depth_m: 0.0,
+            min_depth_m: 0.0,
             max_depth_m: f64::INFINITY,
             min_area: 1,
             min_current: 0.0,
@@ -248,7 +248,7 @@ fn accept(
     let rows = depth_rows(world, q.what, cell);
     let bottom = m_of_row(f.row(cell[1]) - rows + 1);
     let depth_m = top - bottom;
-        if depth_m + 1e-9 < q.min_depth_m || depth_m > q.max_depth_m + 1e-9 {
+    if depth_m + 1e-9 < q.min_depth_m || depth_m > q.max_depth_m + 1e-9 {
         return None;
     }
     let p = centre_of_cell(cell);
