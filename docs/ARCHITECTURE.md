@@ -3898,7 +3898,7 @@ field (`weather_field::cell_at`, keyed by the world seed and face, over the map'
 heavier with the cloud's depth; snow below `snowBelowC` by the climate (`celsius_at`); the storms on the game clock.
 Each face's far grid has a `Weather`: land tiles (per 32 m cell: soil water, snow, capacity by the map's height and
 slope, temperature), stepped every `stepS`: rain into the snowpack or the soil, melt and evaporation per game day, the
-excess running off into the far water (or, on covered cells, poured into the near water); saved with the far water.
+excess running off into the far water; on covered (loaded) cells the rain and melt go to the near water, whose columns soak it by their ground's soil (`flow.json` `soils`, GROUND_WATER.md), the rest running off; saved with the far water.
 Clients draw what falls at the eye by the same rules (`game::precip_at`; `weather::fallers`, the particle pass's kind
 13). The **Living** world (`shared/worldgen/worlds/living.json`, the New world form's default) is the default terrain
 made bare. The 2D deck's coverage over the eye follows the storms (`weather::storm_cover`: `coverDry` in dry air to `coverRain` where it rains; a coverage set by hand wins). Wet ground and snow cover (0.79.4): the server sends each client with `weather.ground` a 17 × 17 square of far cells round its player every 5 s (`WeatherGround`: soil water and snow), asked of the water through `In::Ground` / `Out::Ground`; the client packs it into the frame block and the terrain shader darkens wet ground (fully at 3 mm in the soil) and whitens faces looking up under snow (fully at 20 mm of water). Not yet: distant clouds matching distant storms.

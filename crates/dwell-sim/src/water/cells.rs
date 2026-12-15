@@ -27,6 +27,43 @@ pub const HOLDS_WET: u8 = 11;
 /// grid's flow, the water in it drawn as the block flooded, never as water blocks in its place.
 pub const PASS_DRY: u8 = 12;
 pub const PASS_WET: u8 = 13;
+/// A solid ground block with a soil (`flow.json` `soils`, docs/GROUND_WATER.md): `SOIL + i`, `i` its
+/// place in the list. Solid to the flow, as `SOLID`.
+pub const SOIL: u8 = 16;
+
+/// Each state's soil (`flow.json` `soils`), by its block: its place in the list.
+fn soil_index(m: StateId) -> Option<u8> {
+    static SOILS: std::sync::LazyLock<Vec<Option<u8>>> = std::sync::LazyLock::new(|| {
+        (0..dwell_blocks::STATES.len())
+            .map(|m| {
+                let block = dwell_blocks::BLOCKS
+                    .get(dwell_blocks::STATES[m].block)?
+                    .name;
+                dwell_world::flow::FLOW
+                    .soils
+                    .iter()
+                    .position(|g| g.block == block)
+                    .map(|i| i as u8)
+            })
+            .collect()
+    });
+    SOILS
+        .get(usize::from(dwell_blocks::base_state(m)))
+        .copied()
+        .flatten()
+}
+
+/// A byte's soil (`flow.json` `soils`): its permeability (m of water a second) and its capacity (m
+/// of water), if it is a ground block with one.
+pub fn soil_of(b: u8) -> Option<(f32, f32)> {
+    let g = dwell_world::flow::FLOW
+        .soils
+        .get(usize::from(b.checked_sub(SOIL)?))?;
+    Some((
+        (g.permeability_mm_h / 1000.0 / 3600.0) as f32,
+        (g.capacity_mm / 1000.0) as f32,
+    ))
+}
 
 /// Whether state `m` holds water in its open part: a block with a `flooded` state that has an
 /// open part, shaped (a ramp) or a see-through full block (drawn cutout: the water stands in its
@@ -81,7 +118,7 @@ pub fn byte_of(m: StateId) -> u8 {
     } else if holds_water(m) {
         if s.flooded { HOLDS_WET } else { HOLDS_DRY }
     } else {
-        SOLID
+        soil_index(m).map_or(SOLID, |i| SOIL + i)
     }
 }
 

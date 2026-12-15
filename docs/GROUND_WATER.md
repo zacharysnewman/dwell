@@ -1,6 +1,7 @@
 # Ground water: rain soaking in, running off, and thin water drawn
 
-> Status: designed with the owner (2026-12-15); the thin film built (0.79.21); soaking and run-off next. Snow is its own simulation (§7), designed after this.
+> Status: designed with the owner (2026-12-15); the thin film (0.79.21) and soaking and run-off (0.79.22) built;
+> raindrop splashes and ripples next; snow after. Snow is its own simulation (§7), designed after this.
 
 ## 1. The owner's intent
 
@@ -44,6 +45,17 @@ drawn in eighths of a ½ m cell, so a 1 cm film shows as a 6 cm block.
   water whose floor is within ~12 cm of its surface takes no shore foam, the ground under it darker (half) and a little
   glossier, its flow streaks beginning at 0.05 m/s and faint; deeper water draws as before.
 - **Wet ground per column** (replacing the 32 m `WeatherGround` tint near the player) from each column's soil water.
+
+### As built (0.79.22)
+
+`flow.json` `soils` (block, `permeabilityMmH`, `capacityMm`; prototype values for grass, dirt, snowy grass, sand, red
+sand, red dirt) → `flow.gen.rs`; the water's copy of the world gives a soil block its own byte (`cells.rs` `SOIL + i`,
+solid to the flow). The weather hands a loaded far cell's rain and melt to the near water (`farwater.rs`
+`weather_tick`); `water.rs` `rain_on` spreads it evenly over the cell's columns, each soaking what its ground's soil
+takes and has room for, the rest standing on it (a sleeping chunk owes it, so rain never wakes still water); `soak`
+soaks standing water on awake columns at their permeability and dries the soil by the weather's evaporation. Not yet:
+a column's soil is not saved and not handed to or from the far cell (a loaded area starts dry); a hillside in the
+browser after 4 minutes of rain had soaked all of it (no surface water within 120 m).
 
 ## 5. Budgets
 
