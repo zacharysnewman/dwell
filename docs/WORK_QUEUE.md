@@ -306,6 +306,8 @@ Starting with just springs as headwaters."
    Asked whether snow belongs in the water system (proposed: two simulations meeting at melt): "Only melting snow feeds
    water." Snow is its own simulation (per-column depth in eighths, blocks written from it, dug and placed); its only
    link to the water is its melt, handed to the ground water as water falling on that column.
+   Asked what happens to water soaked into a column's soil: "Dries over time" (stays in the column, leaves by
+   evaporation, faster in heat and sun; feeds plants later).
 
 
 
