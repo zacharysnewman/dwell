@@ -265,6 +265,22 @@ Starting with just springs as headwaters."
    64-block dam on the game's water: 32–165 columns jagged by 25 cm+ over 3 minutes (inertial up to 5,112), its water
    ~140 ms a water second (inertial ~166). The drawn-river dam test stays on the inertial law (RISKS.md).
    **Owner should see:** the 64-block dam's flood smooth and running fast; ponds and lakes as before.
+   Owner (2026-12-15): "Yes save momentum. And add batching." (ADR 0081 stages 4 and 2.)
+   Then, to discuss before building (owner, 2026-12-15, the water and the ground): "water looks like it drains from a
+   water flow into dirt like a bucket until it's filled up and can pour out, I would expect the various ground
+   materials to both have stats for a permeability (how quickly water absorbs into the ground) and a capacity (how much
+   water it can hold), excess water greater than permeability would just spill forward. I was seeing entire hillsides
+   covered with flowing water in the rain after raining for awhile. But I'm not sure if it's a simulation problem or a
+   visual problem of both. Real rain at a certain rate, soaks in, and at a certain rate or ground capacity begins to
+   flow over, not flood. It would be like a flat layer of water flowing downhill. I'm imagining like puddles look like
+   in most games, not like a really short lake bed. Just flat flowing clear water. The water gets decently tall up to
+   and maybe higher than a single 0.5m block high after awhile, almost like the water isn't moving it's just adding to
+   itself. Like I said I don't know if this is a visual only problem, up to a certain threshold water displays
+   differently so rain running on the ground looks more realistic, or if the water in the simulation is actually
+   building into a flood and it's not moving off of those areas."
+   **Owner should see:** rain soaking into the ground by its material (permeability, capacity), the excess running off
+   as a thin clear sheet downhill, no hillside floods half a metre deep; and an answer whether today's look is the
+   simulation or the drawing.
 
 
 
