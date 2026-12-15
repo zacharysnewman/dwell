@@ -289,6 +289,13 @@ Starting with just springs as headwaters."
    run-off is poured over the columns under its far ground + 2 m (`water.rs` far_couple: the lower part of a hillside
    cell takes all of it), and what has no room waits as owed water poured later to that level, so it stacks where it
    lands. Drawing: water is drawn in eighths of a ½ m cell, so a 1 cm film shows as a 6 cm block.
+   Owner (2026-12-15), on snow: "I didn't notice snow stacking up? That may be another thing to clarify. Snow should
+   stick and layer up on top of the ground. It can be a block. It should be its own thing, on top of whatever ground
+   is there. Let me know if we just haven't implemented it yet." Not built: snow today is one snowpack number per 32 m
+   far cell (mm of water), drawn only as a white tint on up-facing terrain within 17 × 17 cells (full at 20 mm); no
+   block, no layer, nothing stacks.
+   **Owner should see:** snow lying on the ground as its own layer (a block on top of whatever is there), deepening as
+   it keeps snowing and thinning as it melts.
 
 
 
