@@ -87,6 +87,12 @@ measured on that slower run.
 4. **The save** (`DWG1` → a record with momentum; an older record read with the water at rest), the default switched,
    a new compatibility line; measured on both dams (`dam_wave`), a pond (`pond_levels`) and in the browser.
 
+**Stage 1 as built (0.79.15, off):** `flow.json` `riemann` 1 switches the near water's law (`water/law.rs`
+`riemann_faces`; `Layer` `hu`, `hv` and the faces' momentum fluxes; the balance updates momentum with Manning friction;
+the step by `u + v + 2c` at 0.9). The rest layer and the far water keep the local-inertial law; momentum isn't saved.
+Left before it is the default: settling (a slosh drag on momentum, sleep with momentum), conservation as chunks fall
+asleep mid-swing, rivers below dams and draining lakes (10 water tests fail on it).
+
 ## 4a. Both faces, networking
 
 Face-local as the current law (`FaceFrame`); clients draw blocks and currents as now, nothing new on the wire.
