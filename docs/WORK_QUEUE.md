@@ -314,6 +314,14 @@ Starting with just springs as headwaters."
    guessing you should be able to have concrete answers deterministically without having to test camera positions or
    heights, make that tooling." (The bench already finds places, `goto {find}` and `shot {above}`; added `maxDepth` to
    find thin water.) Prototype on branch `claude/film-prototype` (eighth-deep water drawn as a 1 cm film; shots sent).
+   Owner (2026-12-15), seeing thin water drawn as opaque foam: "That's not what I asked for for the look of thin water.
+   Yes, please compare." (A clear film, no foam: the shore foam off where the floor is within 5 cm of the surface.)
+   Owner (2026-12-15), on the film's missing darker ground, gloss and flow streaks: "Yes, that was part of the
+   requirements for the wet thin water look."
+   Owner (2026-12-15), on the wet film (clear, darker glossy ground, faint streaks): "And then do the soaking and run
+   off. also add raindrop splashes and ripples."
+   **Owner should see:** the wet film in the game; rain soaking into the ground by its material and the excess running
+   off as that film; raindrops splashing on the ground and rippling on water.
 
 
 

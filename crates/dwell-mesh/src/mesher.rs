@@ -152,6 +152,9 @@ const FACES: [(usize, i32); 6] = [(0, 1), (0, -1), (1, 1), (1, -1), (2, 1), (2, 
 const LADDER_INSET: f64 = 0.05;
 /// Water in a flooded cell sits this far inside its faces.
 const FLOOD_INSET: f64 = 0.002;
+/// How far up its cell an eighth-deep water cell's film is drawn (1 cm of a ½ m cell;
+/// GROUND_WATER.md §4).
+pub(crate) const FILM_FILL: f64 = 0.02;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Shape {
@@ -241,6 +244,11 @@ impl Kinds {
             .map(|(i, s)| {
                 let mut k = make_kind(i as StateId, style_of(s, fluids));
                 k.fill = f64::from(s.fill).clamp(0.0, 1.0);
+                // The wet film (GROUND_WATER.md §4, owner 2026-12-15): water one drawn step deep (an
+                // eighth) is drawn as a thin film on the ground (`FILM_FILL`, 1 cm), not a 6 cm block.
+                if k.liquid && k.fill > 0.0 && k.fill <= 0.126 {
+                    k.fill = FILM_FILL;
+                }
                 k.base = if s.liquid && s.fill < 1.0 {
                     states
                         .iter()
@@ -377,7 +385,7 @@ fn flood_keys(cells: &Cells<'_>, face: usize, front: [i32; 3]) -> CornerKeys {
 /// Is the full-cube face `face` of a cube or water voxel `m` (kind `km`) hidden by neighbour `n`
 /// (kind `kn`)?
 fn hidden(km: &Kind, kn: &Kind, m: StateId, n: StateId, face: usize) -> bool {
-        if km.liquid && (n == m || same_fluid(km, kn) || kn.flooded) {
+    if km.liquid && (n == m || same_fluid(km, kn) || kn.flooded) {
         return true;
     }
     // A fluid draws no side against an octagonal log (ADR 0072; a tree's trunk standing in it):

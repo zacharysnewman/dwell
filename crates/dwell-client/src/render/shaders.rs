@@ -3530,13 +3530,19 @@ fn water_fs(i: FluidOut, @builtin(front_facing) front: bool) -> SceneOut {
 // pixel covers more than a streak's width (no shimmer far off). 0 with the Foam streaks setting
 // off, for a liquid without a flow look, or in still water.
 fn flow_streaks(i: FluidOut, f: Fluid, footprint: f32) -> f32 {
+    return flow_streaks_from(i, f, footprint, f.flow.zw);
+}
+
+// [`flow_streaks`] with the speeds they begin and are full at given (`starts.x`, `starts.y`, m/s): a thin
+// film's begin slower (GROUND_WATER.md §4).
+fn flow_streaks_from(i: FluidOut, f: Fluid, footprint: f32, starts: vec2f) -> f32 {
     if (!flow_on(FLOW_FOAM) || !water_tier_streaks() || f.flow_foam.a <= 0.0 || f.flow.y <= 0.0) {
         return 0.0;
     }
     let cur = flow_at(i.wrapped, i.rel);
     let speed = length(cur);
     let fine = 1.0 - smoothstep(0.5 * f.flow_shape.y, 2.0 * f.flow_shape.y, footprint);
-    let amount = smoothstep(f.flow.z, f.flow.w, speed) * f.flow_foam.a * fine;
+        let amount = smoothstep(starts.x, starts.y, speed) * f.flow_foam.a * fine;
     if (amount <= 0.0) {
         return 0.0;
     }
@@ -3680,20 +3686,31 @@ fn water_scene_fs(i: FluidOut, @builtin(front_facing) front: bool) -> @location(
             refl = bank_band(refl.rgb, i.rel, reflected_dir(calm), size, land);
         }
     }
-    var color = surface_light(i, s, f, fres, footprint, refl) + (1.0 - fres) * through;
+        // The wet film (GROUND_WATER.md §4, owner 2026-12-15): thin water (its floor within ~12 cm): the ground under
+    // it darker, a glossier surface (more of the sky), its streaks faint.
+    let film = 1.0 - smoothstep(0.08, 0.16, under);
+        through *= mix(1.0, 0.5, film);
+    var color = surface_light(i, s, f, fres, footprint, refl) + (1.0 - fres) * through
+        + film * 0.12 * refl.rgb;
     // Shoreline foam where the water is thin.
-    var foam = 0.0;
+        var foam = 0.0;
     if (!water_off(DBG_FOAM)) {
         foam = foam_amount(i.wrapped, min(min(under, length_in), shore_of(i, f)), f);
+        // The wet film (GROUND_WATER.md §4; owner 2026-12-15: thin water is a clear film, not
+        // foam): no shore foam where the floor is within a few cm of the surface, so a sheet of
+        // run-off shows the ground through it; a lake's bands along its beach stay.
+        foam *= smoothstep(0.1, 0.16, under);
     }
     if (foam > 0.0) {
         let lit = lambert_lit(f.foam.rgb, vec3f(0.0, s.up, 0.0), s.frag_y, TerrainLight(s.light.ambient, s.shadow, s.light.glow, s.light.points));
         color = mix(color, lit, foam);
     }
-    // Foam streaks along the current (docs/WATER_SURFACE_GRID.md §2c).
-    let streaks = flow_streaks(i, f, footprint);
+        // Foam streaks along the current (docs/WATER_SURFACE_GRID.md §2c); on a film faint and clear (a
+    // glint along the flow, not foam).
+        let streaks = flow_streaks_from(i, f, footprint, mix(f.flow.zw, vec2f(0.05, 0.5), film));
     if (streaks > 0.0) {
-        color = mix(color, streak_lit(s, f), streaks);
+        let streak = mix(streak_lit(s, f), color * 1.35 + vec3f(0.06), film);
+        color = mix(color, streak, streaks * mix(1.0, 0.5, film));
     }
     return vec4f(color, 1.0);
 }

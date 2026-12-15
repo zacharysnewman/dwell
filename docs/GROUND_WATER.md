@@ -1,6 +1,6 @@
 # Ground water: rain soaking in, running off, and thin water drawn
 
-> Status: designed with the owner (2026-12-15), not built. Snow is its own simulation (§7), designed after this.
+> Status: designed with the owner (2026-12-15); the thin film built (0.79.21); soaking and run-off next. Snow is its own simulation (§7), designed after this.
 
 ## 1. The owner's intent
 
@@ -40,8 +40,9 @@ drawn in eighths of a ½ m cell, so a 1 cm film shows as a 6 cm block.
 
 ## 4. Views
 
-- **The thin film:** water thinner than one drawn step is drawn as a clear, glossy sheet on the ground's surface (no
-  block), with flow streaks where it moves, darkening the ground under it; deeper water draws as blocks as today.
+- **The thin film (built, 0.79.21):** an eighth-deep water cell is drawn 1 cm up its cell (`mesher.rs` `FILM_FILL`), and
+  water whose floor is within ~12 cm of its surface takes no shore foam, the ground under it darker (half) and a little
+  glossier, its flow streaks beginning at 0.05 m/s and faint; deeper water draws as before.
 - **Wet ground per column** (replacing the 32 m `WeatherGround` tint near the player) from each column's soil water.
 
 ## 5. Budgets
