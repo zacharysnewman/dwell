@@ -296,6 +296,8 @@ Starting with just springs as headwaters."
    block, no layer, nothing stacks.
    **Owner should see:** snow lying on the ground as its own layer (a block on top of whatever is there), deepening as
    it keeps snowing and thinning as it melts.
+   Owner (2026-12-15): "I'm imagining snow as solid blocks that melt!" (Snow as real blocks in the world, placed on
+   the ground as it falls, melting back into water.)
 
 
 
