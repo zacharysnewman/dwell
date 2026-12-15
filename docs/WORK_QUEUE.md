@@ -333,6 +333,10 @@ Starting with just springs as headwaters."
    along every shore, none on thin films; a film running down a ramp lying along the ramp's slope, not flat at its top.
    Fixed (0.79.24; shots sent): films marked in the mesh; films over ramps drawn on the slope; ramps no longer flooded
    by a film above them.
+   Owner (2026-12-15): "Slopes with thin water gap against flats with thin water." **Owner should see:** thin water on a
+   ramp meeting the flat thin water above and below it with no gap or step. Fixed (0.79.25): the ramp's water takes its
+   corners from the smooth surface round it, and water up to two eighths deep lies on the ramp (a flowing film varies
+   between one and two).
 
 
 
