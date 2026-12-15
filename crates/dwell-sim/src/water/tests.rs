@@ -2505,3 +2505,82 @@ dwell_world::both_faces!(
         assert!(!super::far_column_ready(&Cells::default(), f, 3, 3, level));
     }
 );
+
+/// A trace (by hand: `--ignored --nocapture`): the lake cut into a pit, the water's total and
+/// the two levels every 10 s, to find where the Riemann law (ADR 0081) loses water.
+// face-a-only: a trace on one face.
+#[test]
+#[ignore]
+fn trace_lake_into_pit() {
+    let f = FaceFrame::A;
+    let mut s = Scene::new(f);
+    s.basin(0, 7, 0, 7, 3);
+    let stone = require("dwell:stone");
+    s.fill([10, -3, 0], [17, -1, 7], M.air);
+    for r in -3..=4 {
+        for z in -1..=8 {
+            s.set(18, r, z, stone);
+        }
+        for x in 9..=18 {
+            s.set(x, r, -1, stone);
+            s.set(x, r, 8, stone);
+        }
+    }
+    s.run(5);
+    let total = |s: &Scene| s.water.free_volume() + s.water.held().1;
+    println!(
+        "start: {:.2} m³ (free {:.2})",
+        total(&s),
+        s.water.free_volume()
+    );
+    for x in [8, 9] {
+        let cut: Vec<(i32, i32, i32)> = (2..=5)
+            .flat_map(|z| (0..=4).map(move |r| (x, r, z)))
+            .collect();
+        s.edit(&cut, M.air);
+    }
+    for k in 0..12 {
+        s.run(if k == 0 { 1 } else { 10 });
+        println!(
+            "{:>4} s: total {:.2} m³ (free {:.2}, held {:.2}), lake {:?}, cut {:?}, pit {:?}",
+            if k == 0 { 1 } else { 1 + 10 * k },
+            total(&s),
+            s.water.free_volume(),
+            s.water.held().1,
+            s.level(3, 3),
+            s.level(9, 3),
+            s.level(14, 3)
+        );
+        let row: Vec<String> = (0..18)
+            .map(|x| s.level(x, 3).map_or(" -".into(), |l| format!("{l:.2}")))
+            .collect();
+        println!("      z 3, x 0..17: {}", row.join(" "));
+        let mut sums = std::collections::BTreeMap::new();
+        for x in -30..60 {
+            for z in -30..40 {
+                if let Some((_, d)) = s.water.column_at(f, x, z) {
+                    let region = if (0..8).contains(&x) && (0..8).contains(&z) {
+                        "lake"
+                    } else if (8..10).contains(&x) && (0..8).contains(&z) {
+                        "cut"
+                    } else if (10..18).contains(&x) && (0..8).contains(&z) {
+                        "pit"
+                    } else {
+                        "elsewhere"
+                    };
+                    *sums.entry(region).or_insert(0.0f64) += f64::from(d);
+                }
+            }
+        }
+        println!("      m³ by region: {sums:?}");
+        let col: Vec<String> = (0..8)
+            .map(|z| s.level(14, z).map_or(" -".into(), |l| format!("{l:.2}")))
+            .collect();
+        println!("      x 14, z 0..7: {}", col.join(" "));
+        println!(
+            "      pit column (14, 3): {:?}, base {}",
+            s.water.column_at(f, 14, 3),
+            m_of_row(f.row(f.row(BASE)))
+        );
+    }
+}

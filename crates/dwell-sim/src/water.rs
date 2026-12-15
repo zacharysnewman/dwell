@@ -2209,7 +2209,37 @@ impl Water {
                     if !Self::computes(a, l, zf) {
                         continue;
                     }
-                    let (nq, np, t) = self.face_at(c, l, d, zf, rest, dt);
+                    let (mut nq, np, t) = self.face_at(c, l, d, zf, rest, dt);
+                    // The Riemann law's face toward an awake neighbour (ADR 0081): its mass and
+                    // momentum, as the awake chunk's own faces have them.
+                    let rf = (self.cfg.riemann && !rest)
+                        .then(|| self.step_col(c, l, d))
+                        .flatten()
+                        .map(|(c2, l2)| {
+                            let (a, b) = (&self.chunks[c].w, &self.chunks[c2].w);
+                            law::riemann_face(
+                                a.floor[l],
+                                a.depth[l],
+                                (a.hu[l], a.hv[l]),
+                                b.floor[l2],
+                                b.depth[l2],
+                                (b.hu[l2], b.hv[l2]),
+                                !zf,
+                            )
+                        });
+                    if let Some(f) = rf {
+                        nq = f[0];
+                        let w = &mut self.chunks[c].w;
+                        if zf {
+                            w.mzl[l] = f[1];
+                            w.mzr[l] = f[2];
+                            w.tz[l] = f[3];
+                        } else {
+                            w.mxl[l] = f[1];
+                            w.mxr[l] = f[2];
+                            w.tx[l] = f[3];
+                        }
+                    }
                     let k = &mut self.chunks[c];
                     let k = if rest { &mut k.r } else { &mut k.w };
                     if zf {
@@ -2383,7 +2413,7 @@ impl Water {
             let k = if rest { &mut k.r } else { &mut k.w };
             std::mem::swap(&mut k.nqx, &mut o.nqx);
             std::mem::swap(&mut k.nqz, &mut o.nqz);
-                                    std::mem::swap(&mut k.tqx, &mut o.tqx);
+            std::mem::swap(&mut k.tqx, &mut o.tqx);
             std::mem::swap(&mut k.tqz, &mut o.tqz);
             std::mem::swap(&mut k.npx, &mut o.npx);
             std::mem::swap(&mut k.npz, &mut o.npz);
@@ -2950,15 +2980,24 @@ impl Water {
                 let mom = cfg.riemann.then(|| {
                     let k = &self.chunks[c];
                     let (mut du, mut dv) = (-k.w.mxl[l] - k.w.tz[l], -k.w.mzl[l] - k.w.tx[l]);
-                    if let Some((c4, l4)) = self.step_col(c, l, 1) {
-                        let w = &self.chunks[c4].w;
-                        du += w.mxr[l4];
-                        dv += w.tx[l4];
+                    // Against a wall west or north (no column there, or none held), the wall
+                    // pushes back with this column's own pressure: no face computed it.
+                    let wall = 0.5 * G * k.w.depth[l] * k.w.depth[l];
+                    match self.step_col(c, l, 1) {
+                        Some((c4, l4)) if !self.chunks[c4].w.floor[l4].is_nan() => {
+                            let w = &self.chunks[c4].w;
+                            du += w.mxr[l4];
+                            dv += w.tx[l4];
+                        }
+                        _ => du += wall,
                     }
-                    if let Some((c4, l4)) = self.step_col(c, l, 3) {
-                        let w = &self.chunks[c4].w;
-                        dv += w.mzr[l4];
-                        du += w.tz[l4];
+                    match self.step_col(c, l, 3) {
+                        Some((c4, l4)) if !self.chunks[c4].w.floor[l4].is_nan() => {
+                            let w = &self.chunks[c4].w;
+                            dv += w.mzr[l4];
+                            du += w.tz[l4];
+                        }
+                        _ => dv += wall,
                     }
                     (du, dv)
                 });
@@ -2967,21 +3006,21 @@ impl Water {
                 bal += f64::from(net);
                 k.w.depth[l] = (k.w.depth[l] + net * dt).max(0.0);
                 if let Some((du, dv)) = mom {
-                                        let d = k.w.depth[l];
-                                        let (mut hu, mut hv) = (k.w.hu[l] + dt * du, k.w.hv[l] + dt * dv);
+                    let d = k.w.depth[l];
+                    let (mut hu, mut hv) = (k.w.hu[l] + dt * du, k.w.hv[l] + dt * dv);
                     if d <= DRY {
                         hu = 0.0;
                         hv = 0.0;
                     } else {
                         // Manning friction, semi-implicit (never reverses the flow).
                         let speed = (hu * hu + hv * hv).sqrt() / d;
-                                                let mut fr = 1.0
+                        let mut fr = 1.0
                             + dt * G * cfg.manning * cfg.manning * speed
                                 / (d * crate::watergrid::fast_cbrt(d));
                         // The slosh's drag (as the inertial law's, BUGS.md #41b): slow water pulled
                         // toward still over sloshDampS, weighted 1 / (1 + (u / sloshSpeedMs)²), so a
                         // flood or a river hardly feels it and the slosh it leaves dies and sleeps.
-                                                                        if cfg.slosh_damp > 0.0 {
+                        if cfg.slosh_damp > 0.0 {
                             let r = speed / cfg.slosh_speed;
                             fr += dt / cfg.slosh_damp / (1.0 + r * r);
                         }
@@ -3066,7 +3105,7 @@ impl Water {
                 k.calm_t = t;
                 k.win = k.w.depth;
             } else if t - k.calm_t >= cfg.calm_s && k.owed == 0.0 {
-                                k.awake = false;
+                k.awake = false;
                 // still water asleep: no momentum to carry (ADR 0081)
                 k.w.hu.fill(0.0);
                 k.w.hv.fill(0.0);
