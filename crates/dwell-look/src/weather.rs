@@ -32,6 +32,18 @@ pub struct WeatherData {
     pub max_drops: f64,
     pub rain_speed_ms: f64,
     pub rain_length_m: f64,
+    /// Raindrop splashes on the ground and water near the eye (GROUND_WATER.md): how many a mm an
+    /// hour of rain, at most, within how far (m), each living how long (s) and how big (m).
+    pub splashes_per_mm_h: f64,
+    pub max_splashes: f64,
+    pub splash_radius_m: f64,
+    pub splash_life_s: f64,
+    pub splash_size_m: f64,
+    /// Raindrop ripples on water: full at this rain (mm an hour); one drop's ring a cell this wide
+    /// (m), spreading over this long (s).
+    pub ripple_full_mm_h: f64,
+    pub ripple_cell_m: f64,
+    pub ripple_life_s: f64,
     pub rain_width_m: f64,
     pub snow_speed_ms: f64,
     pub flake_size_m: f64,
@@ -63,6 +75,46 @@ pub struct Faller {
 /// into the box `view_radius_m` round the eye and `view_height_m` tall, so it doesn't swim as the eye
 /// turns or walks; it falls toward the face's ground at its speed, a flake swaying. Their count is
 /// `drops_per_mm_h` a mm/h, at most `max_drops`.
+/// A raindrop's splash near the eye: where it lands (x, z offsets from the eye, face-local m), its
+/// age (0 new, 1 gone) and its slot (a new spot each slot, for the caller's surface cache).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Splash {
+    pub at: [f64; 2],
+    pub age: f64,
+    pub key: (u32, i64),
+}
+
+/// The splashes round the eye at `seconds` for rain `rate` (m a second; GROUND_WATER.md): as many
+/// alive as the rain brings in a splash's life (`splashesPerMmH`, at most `maxSplashes`), each at a
+/// place hashed from its slot within `splashRadiusM`. None in snow.
+pub fn splashes(w: &WeatherData, rate: f64, snow: bool, seconds: f64) -> Vec<Splash> {
+    if snow || rate <= 0.0 {
+        return Vec::new();
+    }
+    let mm_h = rate * 1000.0 * 3600.0;
+    let life = w.splash_life_s.max(0.01);
+    let n = (mm_h * w.splashes_per_mm_h * life)
+        .min(w.max_splashes)
+        .max(0.0) as u32;
+    let r = w.splash_radius_m;
+    (0..n)
+        .map(|i| {
+            let t = seconds / life + hash(i, 7);
+            let slot = t.floor() as i64;
+            let k = (slot as u32).wrapping_mul(2_654_435_761);
+            let (a, d) = (
+                hash(i ^ k, 8) * std::f64::consts::TAU,
+                hash(i ^ k, 9).sqrt() * r,
+            );
+            Splash {
+                at: [a.cos() * d, a.sin() * d],
+                age: t - t.floor(),
+                key: (i, slot),
+            }
+        })
+        .collect()
+}
+
 pub fn fallers(
     w: &WeatherData,
     eye: [f64; 3],
@@ -180,6 +232,27 @@ pub fn evaporation(w: &WeatherData, celsius: f64, game_days: f64) -> f64 {
 
 #[cfg(test)]
 mod tests {
+
+    // face-a-only: offsets round the eye, no up.
+    #[test]
+    fn splashes_follow_the_rain_stay_near_the_eye_and_none_in_snow() {
+        // GROUND_WATER.md (owner, 2026-12-15: "add raindrop splashes and ripples").
+        let w = WEATHER;
+        let mm = 1.0 / 1000.0 / 3600.0;
+        let light = splashes(&w, 2.0 * mm, false, 10.0).len();
+        let heavy = splashes(&w, 8.0 * mm, false, 10.0).len();
+        assert!(light > 0 && heavy > light, "{light} then {heavy}");
+        assert!(heavy as f64 <= w.max_splashes);
+        assert!(
+            splashes(&w, 8.0 * mm, true, 10.0).is_empty(),
+            "none in snow"
+        );
+        for s in splashes(&w, 8.0 * mm, false, 10.0) {
+            assert!(s.at[0].hypot(s.at[1]) <= w.splash_radius_m + 1e-9);
+            assert!((0.0..1.0).contains(&s.age));
+        }
+    }
+
     use super::*;
     use crate::weather_field::WeatherCell;
     #[allow(unused_imports)] // used through the both_faces! modules' `use super::*`

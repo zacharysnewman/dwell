@@ -326,6 +326,8 @@ Starting with just springs as headwaters."
    on each loaded column, the excess standing and running off; the old run-off dump onto a cell's low columns gone). In
    Chrome after 4 minutes of rain on the Living hillside: all of it soaked in (no surface water). Next: splashes and
    ripples.
+   Splashes and ripples built (0.79.23; shots sent: rings spreading across a pond, splashes on water and grass); a rain
+   override for checking them anywhere (`rain {mmH}`).
 
 
 

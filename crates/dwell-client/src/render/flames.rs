@@ -190,12 +190,61 @@ pub fn precip_quads(
     (out, fallers.len())
 }
 
+/// The raindrops' splashes (GROUND_WATER.md): each a small ring lying level where its drop landed
+/// (`at`, world), spreading as it ages (0–1) and fading. Returns the vertices and the splashes drawn.
+pub fn splash_quads(
+    splashes: &[([f64; 3], f32)],
+    eye: [f64; 3],
+    animated: bool,
+) -> (Vec<f32>, usize) {
+    if !animated || splashes.is_empty() {
+        return (Vec::new(), 0);
+    }
+    let s = 0.5 * dwell_look::weather::WEATHER.splash_size_m;
+    let mut out = Vec::new();
+    for (i, &(at, age)) in splashes.iter().enumerate() {
+        let face = FaceFrame::at_height(at[1]);
+        let (ex, ez) = (face.vector([1.0, 0.0, 0.0]), face.vector([0.0, 0.0, 1.0]));
+        // a hair over the surface, so it lies on it
+        let lift = face.vector([0.0, 0.01, 0.0]);
+        let rel: [f64; 3] = std::array::from_fn(|k| at[k] - eye[k] + lift[k]);
+        quad(
+            &mut out,
+            |x, y| {
+                std::array::from_fn(|k| {
+                    rel[k]
+                        + (ex[k] * (2.0 * x - 1.0) + ez[k] * (2.0 * y - 1.0))
+                            * s
+                            * (0.5 + f64::from(age))
+                })
+            },
+            |x, y| [(2.0 * x - 1.0) as f32, (2.0 * y - 1.0) as f32],
+            [0.0, age, 0.0],
+            2 | KIND_PRECIP << 8,
+            i as u32,
+        );
+    }
+    (out, splashes.len())
+}
+
 /// The rain's and snow's colour (WGSL): lit as the world is, premultiplied.
 fn precip_wgsl() -> &'static str {
-    "// Rain (look 0): a soft streak, its quad's x across and y along; snow (1): a round flake.
+    "// Rain (look 0): a soft streak, its quad's x across and y along; snow (1): a round flake; a
+// raindrop's splash (2): a ring spreading as it ages (`alpha` its age, 0–1), fading.
 fn precip_colour(snow: u32, uv: vec2f, alpha: f32, rel: vec3f) -> vec4f {
     var a = 0.0;
     var c = vec3f(0.72, 0.78, 0.85);
+    if (snow == 2u) {
+        let r = length(uv);
+        let ring = 0.25 + 0.65 * alpha;
+        a = (1.0 - smoothstep(0.0, 0.18, abs(r - ring))) * (1.0 - alpha) * 0.8;
+        c = vec3f(0.85, 0.9, 0.95);
+        let y = frame.eye.x + rel.y;
+        let up = face_up(face_at(y));
+        var l = terrain_light(1.0, vec2f(1.0, 0.0));
+        l.direct = shadow_light(rel, up, l.direct);
+        return vec4f(lambert_lit(c, up, y, l) * a, a);
+    }
     if (snow == 1u) {
         a = 1.0 - smoothstep(0.45, 1.0, length(uv));
         c = vec3f(0.95, 0.96, 0.98);
@@ -781,9 +830,11 @@ pub struct FlameRenderer {
     pub puffs_drawn: usize,
     /// What falls near the eye this frame (m of water a second, as snow) and the drops drawn.
     pub precip: (f64, bool),
+    /// The raindrops' splashes (world point, age 0–1; `Scene::set_splashes`).
+    pub splashes: Vec<([f64; 3], f32)>,
     pub precip_drawn: usize,
     /// Whether the motes move (a CPU adapter draws its few, still: `cpu_count`).
-    animated: bool,
+    pub(crate) animated: bool,
 }
 
 const PREMULTIPLIED: wgpu::BlendState = wgpu::BlendState {
@@ -947,6 +998,7 @@ impl FlameRenderer {
             falls_drawn: 0,
             puffs_drawn: 0,
             precip: (0.0, false),
+            splashes: Vec::new(),
             precip_drawn: 0,
             animated,
         }
@@ -1012,6 +1064,8 @@ impl FlameRenderer {
         );
         data.extend(pq);
         self.precip_drawn = np;
+        let (sq, _) = splash_quads(&self.splashes, eye, self.animated);
+        data.extend(sq);
         let scene_end = (data.len() / VERTEX_FLOATS) as u32;
         let (arms_data, arms_glows, _) = quads(arms.as_slice(), basis, seconds);
         data.extend(arms_data);

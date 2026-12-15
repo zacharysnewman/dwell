@@ -1,7 +1,7 @@
 # Ground water: rain soaking in, running off, and thin water drawn
 
 > Status: designed with the owner (2026-12-15); the thin film (0.79.21) and soaking and run-off (0.79.22) built;
-> raindrop splashes and ripples next; snow after. Snow is its own simulation (§7), designed after this.
+> raindrop splashes and ripples (0.79.23); snow next. Snow is its own simulation (§7), designed after this.
 
 ## 1. The owner's intent
 
@@ -56,6 +56,15 @@ takes and has room for, the rest standing on it (a sleeping chunk owes it, so ra
 soaks standing water on awake columns at their permeability and dries the soil by the weather's evaporation. Not yet:
 a column's soil is not saved and not handed to or from the far cell (a loaded area starts dry); a hillside in the
 browser after 4 minutes of rain had soaked all of it (no surface water within 120 m).
+
+### Raindrops (0.79.23)
+
+Splashes: `dwell_look::weather::splashes` (`weather.json` `splashesPerMmH`, `maxSplashes`, `splashRadiusM`,
+`splashLifeS`, `splashSizeM`) gives the spots round the eye; the game finds each spot's surface once a slot (ground or
+water); the renderer draws a small ring lying on it, spreading and fading (`flames.rs` `splash_quads`, the rain's kind,
+look 2). Ripples: the water shader's `rain_ripples` adds a ring per cell (`rippleCellM`, `rippleLifeS`) to the surface's
+slope, at the rain's strength (full at `rippleFullMmH`; the frame's `rain`). None in snow or on a CPU adapter. Dev:
+`__dwell.setRain(mmH)`, the bench's `rain {mmH}`.
 
 ## 5. Budgets
 

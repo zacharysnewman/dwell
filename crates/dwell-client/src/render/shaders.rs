@@ -125,13 +125,46 @@ struct Frame {
     // `weather_ground_uniforms`): xy the square's corner from the eye (m, x and z), z its side in
     // 32 m cells, w 1 when it is this face's; then its cells' bytes, row by row, four to a u32:
     // n² soil water (mm), then n² snow (mm of water / 2).
-    weather_ground: vec4f,
+        weather_ground: vec4f,
     weather_cells: array<vec4u, 37>,
+    // Raindrop ripples on water (GROUND_WATER.md; mod.rs `rain_uniform`): x their strength (0–1),
+    // y a ring's cell (m), z its life (s).
+    rain: vec4f,
     // The day/night cycle (dwell-look `DaySky`): the sun, moon and stars, the viewer's sky and each
     // face's lights.
     day: DaySky,
 };
 @group(0) @binding(0) var<uniform> frame: Frame;
+
+// The raindrops' rings on the water at `xz` (wrapped world m; GROUND_WATER.md): each cell of
+// `frame.rain.y` holds one drop's ring at a hashed place and phase, spreading over its life and
+// fading; the slope they add (x, z), times the rain's strength.
+fn rain_ripples(xz: vec2f) -> vec2f {
+    let k = frame.rain.x;
+    if (k <= 0.0) {
+        return vec2f(0.0);
+    }
+    let cell = frame.rain.y;
+    let base = floor(xz / cell);
+    var slope = vec2f(0.0);
+    for (var dz = -1; dz <= 1; dz++) {
+        for (var dx = -1; dx <= 1; dx++) {
+            let c = base + vec2f(f32(dx), f32(dz));
+            let h = fract(sin(vec3f(dot(c, vec2f(12.9898, 78.233)), dot(c, vec2f(39.346, 11.135)), dot(c, vec2f(73.156, 52.235)))) * 43758.5453);
+            let centre = (c + 0.2 + 0.6 * h.xy) * cell;
+            let age = fract(frame.fog.z / frame.rain.z + h.z);
+            let d = xz - centre;
+            let r = length(d);
+            let ring = age * 0.6 * cell;
+            let w = 0.05 * cell;
+            let f = exp(-((r - ring) * (r - ring)) / (w * w)) * (1.0 - age);
+            if (r > 1e-4) {
+                slope += d / r * f * sin((r - ring) / w * 3.0);
+            }
+        }
+    }
+    return slope * 0.7 * k;
+}
 
 // A byte of the weather's ground (`frame.weather_cells`), by its index.
 fn weather_byte(k: u32) -> f32 {
@@ -3010,6 +3043,8 @@ fn water_surface(i: FluidOut, front: bool, footprint: f32, f: Fluid, draw: Draw)
         } else {
             s.w = water_slope(i.wrapped, f, footprint, layers);
         }
+                // the raindrops' rings while it rains (GROUND_WATER.md)
+        s.w = vec3f(s.w.xy + rain_ripples(i.wrapped), s.w.z);
         s.n = ripple_normal(s.up, seen, s.w.xy);
         // A ripple can't face away from the eye: bend it back.
         s.n = normalize(s.n + max(0.02 - dot(s.n, s.v), 0.0) * s.v);
