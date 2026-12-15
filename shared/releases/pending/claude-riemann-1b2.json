@@ -1,6 +1,0 @@
-{
-  "changes": [
-    "New water simulation: big floods now run at real speed and stay smooth instead of breaking into jagged columns.",
-    "Water against walls, lakes draining into pits and blast waves behave more naturally."
-  ]
-}
