@@ -310,6 +310,10 @@ Starting with just springs as headwaters."
    evaporation, faster in heat and sun; feeds plants later).
    Asked how thin running water looks: "Clear film on the ground" (water thinner than a drawn step lies on the ground as
    a clear, glossy sheet with flow streaks, darkening the ground; block water only once deeper than a step).
+   Owner (2026-12-15): "Prototype the wet look though, screenshots for me to review." Then: "It's crazy that you're
+   guessing you should be able to have concrete answers deterministically without having to test camera positions or
+   heights, make that tooling." (The bench already finds places, `goto {find}` and `shot {above}`; added `maxDepth` to
+   find thin water.) Prototype on branch `claude/film-prototype` (eighth-deep water drawn as a 1 cm film; shots sent).
 
 
 

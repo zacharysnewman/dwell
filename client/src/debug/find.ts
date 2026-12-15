@@ -37,7 +37,9 @@ export interface FindOptions {
   radius?: number;
   /** Open above (default true): a fluid's top under air, a block's top in the open. */
   surface?: boolean;
-  minDepth?: number;
+    minDepth?: number;
+  /** At most this deep (m): thin water, a film on the ground (docs/GROUND_WATER.md). */
+  maxDepth?: number;
   minArea?: number;
   minCurrent?: number;
   /** Default: the face the search starts on. */
@@ -120,8 +122,9 @@ export interface FindHost {
     minDepth: number,
     minArea: number,
     minCurrent: number,
-    face: number,
+        face: number,
     keep: boolean,
+    maxDepth: number,
   ): FoundPlace | null;
   /** `Client.viewFound`; throws when it can't aim (still water downstream). */
   viewFound(
@@ -161,6 +164,7 @@ function faceCode(face: FaceChoice | undefined): number {
 function describe(query: string, o: FindOptions): string {
   const parts = [`"${query}"`];
   if (o.minDepth) parts.push(`≥ ${String(o.minDepth)} m deep`);
+  if (o.maxDepth) parts.push(`≤ ${String(o.maxDepth)} m deep`);
   if (o.minArea && o.minArea > 1) parts.push(`≥ ${String(o.minArea)} cells wide`);
   if (o.minCurrent) parts.push(`running ≥ ${String(o.minCurrent)} m/s`);
   if (o.surface === false) parts.push('(buried too)');
@@ -189,8 +193,9 @@ export function findPlace(
     o.minDepth ?? 0,
     o.minArea ?? 1,
     o.minCurrent ?? 0,
-    faceCode(o.face),
+        faceCode(o.face),
     keep,
+    o.maxDepth ?? 0,
   );
 }
 

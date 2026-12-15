@@ -68,7 +68,9 @@ export type Step =
       find: string;
       radius?: number;
       surface?: boolean;
-      minDepth?: number;
+            minDepth?: number;
+      /** At most this deep (m): thin water. */
+      maxDepth?: number;
       minArea?: number;
       minCurrent?: number;
       face?: FaceChoice;
@@ -449,6 +451,7 @@ const STEP_FIELDS: Record<Step['do'], readonly string[]> = {
     'radius',
     'surface',
     'minDepth',
+    'maxDepth',
     'minArea',
     'minCurrent',
     'face',
@@ -1084,7 +1087,8 @@ function parseGoto(where: string, o: Obj): Extract<Step, { do: 'goto' }> {
     find,
     ...opt('radius', n('radius', 1, 100_000)),
     ...opt('surface', o.surface === undefined ? undefined : bool(at('surface'), o.surface)),
-    ...opt('minDepth', n('minDepth', 0, 256)),
+        ...opt('minDepth', n('minDepth', 0, 256)),
+    ...opt('maxDepth', n('maxDepth', 0, 256)),
     ...opt('minArea', minArea),
     ...opt('minCurrent', n('minCurrent', 0, 100)),
     ...opt(
