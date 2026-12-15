@@ -284,6 +284,11 @@ Starting with just springs as headwaters."
    **Owner should see:** rain soaking into the ground by its material (permeability, capacity), the excess running off
    as a thin clear sheet downhill, no hillside floods half a metre deep; and an answer whether today's look is the
    simulation or the drawing.
+   Found (code, 2026-12-15): both. Simulation: the near water soaks nothing in (the only soil is the far weather's, one
+   store per 32 m cell, its capacity by the map's height and slope, not the ground's material); a loaded cell's
+   run-off is poured over the columns under its far ground + 2 m (`water.rs` far_couple: the lower part of a hillside
+   cell takes all of it), and what has no room waits as owed water poured later to that level, so it stacks where it
+   lands. Drawing: water is drawn in eighths of a ½ m cell, so a 1 cm film shows as a 6 cm block.
 
 
 
