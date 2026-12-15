@@ -266,6 +266,10 @@ dwell_world::both_faces!(
         // spilling over the channel's walls onto the plain round it, fills the plain until it
         // comes back in.
         let mut s = Scene::new(f);
+        // A drawn river (carved and flowing as generated) no world makes since 0.79 (rivers come
+        // from rain): its carried flow is the inertial law's (ADR 0081; the Riemann law's
+        // momentum doesn't take it yet, RISKS.md).
+        s.water.cfg.riemann = false;
         s.stepped_river();
         s.run(2);
         let (up0, down0) = (
@@ -1441,7 +1445,10 @@ fn kicked_pond_for(
     for _ in 0..secs * 10 {
         s.water.tick(&mut s.world, &[], 0.1);
         far.push(s.level(22, 3).unwrap_or(0.0));
-        near.push(s.level(1, 3).unwrap_or(0.0));
+        // The Riemann law (ADR 0081) pushes the water out from the blast as momentum: a hollow at
+        // it and the crest running out, so the near crest is looked for 4 m out, not beside it.
+        let nx = if s.water.cfg.riemann { 4 } else { 1 };
+        near.push(s.level(nx, 3).unwrap_or(0.0));
     }
     let after = total(&s.water);
     let awake = s.water.awake_chunks();

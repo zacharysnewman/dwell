@@ -24,7 +24,7 @@
   "riverCurrentMaxMs": 3,
   "riverFallReachM": 256,
   "riverCurrentBandM": 0.2,
-  "riemann": 0,
+  "riemann": 1,
   "sloshDampS": 30,
   "sloshWindowS": 120,
   "sloshSpeedMs": 0.05,
