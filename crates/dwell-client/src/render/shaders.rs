@@ -3682,9 +3682,13 @@ fn water_scene_fs(i: FluidOut, @builtin(front_facing) front: bool) -> @location(
     }
     var color = surface_light(i, s, f, fres, footprint, refl) + (1.0 - fres) * through;
     // Shoreline foam where the water is thin.
-    var foam = 0.0;
+        var foam = 0.0;
     if (!water_off(DBG_FOAM)) {
         foam = foam_amount(i.wrapped, min(min(under, length_in), shore_of(i, f)), f);
+        // PROTOTYPE (GROUND_WATER.md §4; owner 2026-12-15: thin water is a clear film, not
+        // foam): no shore foam where the floor is within a few cm of the surface, so a sheet of
+        // run-off shows the ground through it; a lake's bands along its beach stay.
+        foam *= smoothstep(0.02, 0.05, under);
     }
     if (foam > 0.0) {
         let lit = lambert_lit(f.foam.rgb, vec3f(0.0, s.up, 0.0), s.frag_y, TerrainLight(s.light.ambient, s.shadow, s.light.glow, s.light.points));

@@ -314,6 +314,8 @@ Starting with just springs as headwaters."
    guessing you should be able to have concrete answers deterministically without having to test camera positions or
    heights, make that tooling." (The bench already finds places, `goto {find}` and `shot {above}`; added `maxDepth` to
    find thin water.) Prototype on branch `claude/film-prototype` (eighth-deep water drawn as a 1 cm film; shots sent).
+   Owner (2026-12-15), seeing thin water drawn as opaque foam: "That's not what I asked for for the look of thin water.
+   Yes, please compare." (A clear film, no foam: the shore foam off where the floor is within 5 cm of the surface.)
 
 
 
