@@ -322,6 +322,10 @@ Starting with just springs as headwaters."
    off. also add raindrop splashes and ripples."
    **Owner should see:** the wet film in the game; rain soaking into the ground by its material and the excess running
    off as that film; raindrops splashing on the ground and rippling on water.
+   Built: the film (0.79.21); soaking and run-off (0.79.22: each ground block's permeability and capacity as data, rain
+   on each loaded column, the excess standing and running off; the old run-off dump onto a cell's low columns gone). In
+   Chrome after 4 minutes of rain on the Living hillside: all of it soaked in (no surface water). Next: splashes and
+   ripples.
 
 
 

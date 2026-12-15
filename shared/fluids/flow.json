@@ -41,5 +41,12 @@
       "running": "dwell:running_water"
     }
   ],
-  "soils": [{"block": "dwell:grass", "permeabilityMmH": 15, "capacityMm": 40}, {"block": "dwell:dirt", "permeabilityMmH": 20, "capacityMm": 40}, {"block": "dwell:snowy_grass", "permeabilityMmH": 10, "capacityMm": 40}, {"block": "dwell:sand", "permeabilityMmH": 120, "capacityMm": 25}, {"block": "dwell:red_sand", "permeabilityMmH": 120, "capacityMm": 25}, {"block": "dwell:red_dirt", "permeabilityMmH": 20, "capacityMm": 40}]
+  "soils": [
+    { "block": "dwell:grass", "permeabilityMmH": 15, "capacityMm": 40 },
+    { "block": "dwell:dirt", "permeabilityMmH": 20, "capacityMm": 40 },
+    { "block": "dwell:snowy_grass", "permeabilityMmH": 10, "capacityMm": 40 },
+    { "block": "dwell:sand", "permeabilityMmH": 120, "capacityMm": 25 },
+    { "block": "dwell:red_sand", "permeabilityMmH": 120, "capacityMm": 25 },
+    { "block": "dwell:red_dirt", "permeabilityMmH": 20, "capacityMm": 40 }
+  ]
 }
