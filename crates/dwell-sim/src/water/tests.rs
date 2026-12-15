@@ -905,6 +905,48 @@ dwell_world::both_faces!(
 );
 
 dwell_world::both_faces!(
+    fn a_film_on_the_ramps_high_side_leaves_it_dry(f: FaceFrame) {
+        // Owner, 2026-12-15: "slopes with thin water is not rendered with a properly rotated thin
+        // water render". A film running over a terrace flooded the ramps at its edge (the water
+        // beside them stood over half a step into their cells), so each was drawn as a cell of
+        // water, flat at the ramp's top. Their open part faces down the slope: only water standing
+        // there from below fills it. A terrace one row up, ramps at its edge whose low side is
+        // walled off, a film an eighth deep over both.
+        let mut s = Scene::new(f);
+        let stone = require("dwell:stone");
+        let ramp = f.state(require(
+            "dwell:stone_ramp[facing=east,flooded=false,half=bottom,shape=ramp]",
+        ));
+        s.fill([0, 0, 0], [5, 0, 4], stone);
+        for z in 0..=4 {
+            s.set(6, 0, z, ramp);
+        }
+        s.fill([7, 0, -1], [7, 2, 5], stone);
+        s.fill([-1, 0, -1], [-1, 2, 5], stone);
+        s.fill([-1, 0, -1], [7, 2, -1], stone);
+        s.fill([-1, 0, 5], [7, 2, 5], stone);
+        s.fill([0, 1, 0], [6, 1, 4], require("dwell:water[fill=1]"));
+        s.run(2);
+        // stirred, so the film moves (as run-off does) and its ramps are looked at
+        s.water.wave(Wave {
+            at: f.point([3.5, m_of_row(BASE) + 0.55, 2.5]),
+            reach: 4.0,
+            speed: 0.3,
+            free: 16.0,
+        });
+        s.run(30);
+        let lv = s.level(3, 2).expect("the film stays");
+        assert!(
+            lv > 0.5 && lv < 0.5 + 0.2,
+            "a film over the terrace: {lv:.3}"
+        );
+        for z in 0..=4 {
+            assert!(!info(s.get(6, 0, z)).flooded, "ramp at z {z} stays dry");
+        }
+    }
+);
+
+dwell_world::both_faces!(
     fn water_risen_over_leaves_floods_them_and_leaves_above_it_stay_dry(f: FaceFrame) {
         // Owner, 2026-11-07: "underwater leaves z fighting, I think they should be 'flooded'".
         // Leaves (a see-through full block with a `flooded` state) hold water in their gaps: the

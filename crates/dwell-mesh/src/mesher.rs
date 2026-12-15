@@ -2054,6 +2054,75 @@ fn fluid_side_alone(kn: &Kind) -> bool {
     kn.shape == Shape::Shaped && cover(kn).is_some()
 }
 
+/// Whether a liquid kind is drawn as the wet film (`FILM_FILL`, GROUND_WATER.md §4).
+fn is_film(k: &Kind) -> bool {
+    k.liquid && (k.fill - FILM_FILL).abs() < 1e-9
+}
+
+/// The slope a film cell (x, y, z) lies on (owner, 2026-12-15: "slopes with thin water" drawn
+/// along the slope): the shape of a dry, upright shaped solid under it whose top is not full (a
+/// ramp). None over a flat floor.
+fn slope_under(cells: &Cells<'_>, [x, y, z]: [i32; 3]) -> Option<&'static ShapeInfo> {
+    if !in_padded(x, y - 1, z) {
+        return None;
+    }
+    let kb = cells.kind(x, y - 1, z);
+    let def = kb.def?;
+    (kb.shape == Shape::Shaped
+        && !kb.liquid
+        && !kb.flooded
+        && !kb.style.octagon
+        && !def.inverted
+        && !def.full_top)
+        .then_some(def)
+}
+
+/// A film over a slope (`slope_under`): the shape's upward faces, a film's thickness over them
+/// in the cell below, so the film lies on the ramp instead of standing flat at its top.
+fn film_on_slope(
+    b: &mut Builder,
+    style: &MaterialStyle,
+    def: &ShapeInfo,
+    [x, y, z]: [i32; 3],
+    flood: [f32; 2],
+) {
+    let (color, tile) = surface(style, 1, 1);
+    let lift = FILM_FILL * (1.0 - style.surface_drop);
+    for f in faces_of(def) {
+        if f.tag == 3 {
+            continue;
+        }
+        let pts: Vec<[f64; 3]> = f.v[..usize::from(f.count)]
+            .iter()
+            .map(|p| {
+                [
+                    f64::from(p[0]),
+                    f64::from(p[1]) - 1.0 + lift,
+                    f64::from(p[2]),
+                ]
+            })
+            .collect();
+        let normal = polygon_normal(&pts);
+        if normal[1] < 0.3 {
+            continue;
+        }
+        let at = [f64::from(x), f64::from(y), f64::from(z)];
+        let light = vec![1.0; pts.len()];
+        let lit = vec![flood; pts.len()];
+        b.polygon(
+            &pts,
+            at,
+            normal,
+            face_tint(1, 1),
+            color,
+            &tile,
+            None,
+            Some((&light, &lit)),
+        );
+        b.tag_fluid_shore(style.fluid, dwell_look::waterflow::SHORE_FILM);
+    }
+}
+
 /// A fluid's side face `face` (not ±Y) of cell (x, y, z), on its plane `plane`: the part of the
 /// side between `bottom` and `top` (cells; the floor is 0) that lies above the solid of the neighbour
 /// `kn` across it — so no fluid face stands behind a neighbour's slope or ramp, or above the
@@ -3533,6 +3602,17 @@ fn mesh_cells(
                     if face == 2 && k.liquid && under_step(&cells, &k, [nx, ny, nz]) {
                         continue;
                     }
+                    // A film over a ramp lies on the ramp: its top drawn along the slope, no
+                    // other face (they would stand at the ramp's top).
+                    if is_film(&k)
+                        && let Some(def) = slope_under(&cells, cell)
+                    {
+                        if face == 2 {
+                            let lit = cells.flood.cell([nx, ny, nz]);
+                            film_on_slope(&mut transparent, &k.style, def, cell, lit);
+                        }
+                        continue;
+                    }
                     // Toward a step cell of its water, its side is inside the water (BUGS.md #92).
                     if k.liquid
                         && axis != 1
@@ -3719,7 +3799,10 @@ fn mesh_cells(
                         lkey.map(key_flood),
                     );
                     if see_through {
-                        let shore = if face == 2 { shores[i + n * j] } else { 0 };
+                        let mut shore = if face == 2 { shores[i + n * j] } else { 0 };
+                        if face == 2 && (fill - FILM_FILL).abs() < 1e-9 {
+                            shore |= dwell_look::waterflow::SHORE_FILM;
+                        }
                         target.tag_fluid_shore(style.fluid, shore);
                     }
                     i += w;
@@ -4032,6 +4115,14 @@ fn smooth_surface(
             let Some(w) = run(cx, cz) else { continue };
             let k = cells.kind(cx, w.top, cz);
             let style = k.style;
+            // a film over a ramp lies on the ramp (`film_on_slope`), no flat top or walls
+            if is_film(&k)
+                && let Some(def) = slope_under(cells, [cx, w.top, cz])
+            {
+                let lit = cells.flood.cell([cx, w.top + 1, cz]);
+                film_on_slope(b, &style, def, [cx, w.top, cz], lit);
+                continue;
+            }
             let own = f64::from(w.level) / CELL_H;
             let corners = |own: f64| {
                 [
@@ -4124,7 +4215,12 @@ fn smooth_surface(
                     Some((&[1.0; 4], &[lit; 4])),
                 );
             }
-            b.tag_fluid(style.fluid);
+            let film = if is_film(&k) {
+                dwell_look::waterflow::SHORE_FILM
+            } else {
+                0
+            };
+            b.tag_fluid_shore(style.fluid, film);
         }
     }
 }

@@ -328,6 +328,11 @@ Starting with just springs as headwaters."
    ripples.
    Splashes and ripples built (0.79.23; shots sent: rings spreading across a pond, splashes on water and grass); a rain
    override for checking them anywhere (`rain {mmH}`).
+   Owner (2026-12-15): "I think we may have broken water edge foam with that change. And slopes with thin water is not
+   rendered with a properly rotated thin water render." (BUGS.md #262.) **Owner should see:** the white foam lines back
+   along every shore, none on thin films; a film running down a ramp lying along the ramp's slope, not flat at its top.
+   Fixed (0.79.24; shots sent): films marked in the mesh; films over ramps drawn on the slope; ramps no longer flooded
+   by a film above them.
 
 
 
