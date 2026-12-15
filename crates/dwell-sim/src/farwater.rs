@@ -293,6 +293,8 @@ impl FarGrid {
                     continue;
                 }
                 let c = f32::from(c);
+                let cell = (x0 + (l % T) as i64, z0 + (l / T) as i64);
+                let covered = self.covered_known(cell.0, cell.1);
                 let mut input = 0.0f32;
                 if amount > 0.0 {
                     fallen += f64::from(amount) * area;
@@ -307,6 +309,14 @@ impl FarGrid {
                         .min(tile.snow[l]);
                     tile.snow[l] -= m;
                     input += m;
+                }
+                // Loaded ground (GROUND_WATER.md): its rain and melt go to the near water, which
+                // soaks each column by its own ground; this cell's coarse soil waits as it is.
+                if covered {
+                    if input > 0.0 {
+                        runoff.push((cell, f64::from(input) * area));
+                    }
+                    continue;
                 }
                 let soil = tile.soil[l] + input;
                 let e = (dwell_look::weather::evaporation(&rules, f64::from(c), game_days) as f32)
@@ -535,6 +545,14 @@ impl FarGrid {
     /// Whether cell (cx, cz) is the sea (its ground at or below sea level).
     pub fn is_sea(&mut self, cx: i64, cz: i64) -> bool {
         self.cell(cx, cz).0 <= self.sea
+    }
+
+    /// Whether cell (cx, cz) is covered by loaded world, its tile not made if it has none.
+    pub fn covered_known(&self, cx: i64, cz: i64) -> bool {
+        let ((tx, x), (tz, z)) = (split(cx), split(cz));
+        self.index
+            .get(&(tx, tz))
+            .is_some_and(|&t| self.tiles[t].cov[z * T + x])
     }
 
     /// Whether cell (cx, cz) is covered by loaded world.

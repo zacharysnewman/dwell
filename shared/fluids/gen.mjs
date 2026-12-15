@@ -60,7 +60,7 @@ export function validateFlow(data, blocks = registryBlocks()) {
     throw new Error(`flow.json: ${m}`);
   };
   if (typeof data !== 'object' || data === null || Array.isArray(data)) bad('(root) must be an object');
-  const keys = [...Object.keys(FLOW_RANGES), 'liquids'];
+  const keys = [...Object.keys(FLOW_RANGES), 'liquids', 'soils'];
   for (const k of Object.keys(data)) if (k !== '$comment' && !keys.includes(k)) bad(`unknown entry (root).${k}`);
   for (const [k, [lo, hi, int]] of Object.entries(FLOW_RANGES)) {
     const v = data[k];
@@ -86,6 +86,20 @@ export function validateFlow(data, blocks = registryBlocks()) {
       bad(`${at}.manning must be a number in [0.005, 0.5]`);
     }
   });
+    if (!Array.isArray(data.soils)) bad('soils must be a list');
+  const soilSeen = new Set();
+  data.soils.forEach((g, i) => {
+    const at = `soils[${i}]`;
+    if (typeof g !== 'object' || g === null || Array.isArray(g)) bad(`${at} must be an object`);
+    for (const k of Object.keys(g)) if (!['$comment', 'block', 'permeabilityMmH', 'capacityMm'].includes(k)) bad(`${at}: unknown ${k}`);
+    if (!blocks.has(g.block)) bad(`${at}.block: ${JSON.stringify(g.block)} is not a block of the registry`);
+    if (blocks.get(g.block)) bad(`${at}.block: ${g.block} is a liquid`);
+    if (soilSeen.has(g.block)) bad(`${at}.block: ${g.block} is listed twice`);
+    soilSeen.add(g.block);
+    if (typeof g.permeabilityMmH !== 'number' || !(g.permeabilityMmH >= 0 && g.permeabilityMmH <= 10000)) bad(`${at}.permeabilityMmH must be a number in [0, 10000]`);
+    if (typeof g.capacityMm !== 'number' || !(g.capacityMm >= 0 && g.capacityMm <= 5000)) bad(`${at}.capacityMm must be a number in [0, 5000]`);
+  });
+  if (data.soils.length > 200) bad('soils: at most 200');
   if (data.wakeBandM < data.sleepBandM) bad('wakeBandM must be at least sleepBandM');
   if (data.threadStepBudget < data.stepBudget) bad('threadStepBudget must be at least stepBudget');
   if (data.restBack < data.restCut) bad('restBack must be at least restCut');
@@ -98,7 +112,7 @@ const rf = (v) => (Number.isInteger(v) ? `${v}.0` : String(v));
 
 /** The Rust source for validated flow data. */
 export function flowRust(data) {
-  const lines = [`// ${header}`, '', 'use crate::flow::{FlowData, LiquidFlow};', ''];
+  const lines = [`// ${header}`, '', 'use crate::flow::{FlowData, LiquidFlow, SoilFlow};', ''];
   lines.push('/// The water grid\'s data (shared/fluids/flow.json).');
   lines.push('pub const FLOW: FlowData = FlowData {');
   for (const [k, [, , int]] of Object.entries(FLOW_RANGES)) {
@@ -108,6 +122,13 @@ export function flowRust(data) {
   for (const l of data.liquids) {
     lines.push(
       `        LiquidFlow { block: ${JSON.stringify(l.block)}, manning: ${rf(l.manning)}, weir: ${rf(l.weir)}, running: ${JSON.stringify(l.running)} },`,
+    );
+  }
+    lines.push('    ],');
+  lines.push('    soils: &[');
+  for (const g of data.soils) {
+    lines.push(
+      `        SoilFlow { block: ${JSON.stringify(g.block)}, permeability_mm_h: ${rf(g.permeabilityMmH)}, capacity_mm: ${rf(g.capacityMm)} },`,
     );
   }
   lines.push('    ],');

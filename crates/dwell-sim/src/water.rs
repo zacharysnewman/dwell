@@ -534,6 +534,9 @@ struct Chunk {
     river: [[f32; 2]; CA],
     /// A generated column's river flow by the world map (m²/s along x and z; `RiverFlow`).
     flow: [[f32; 2]; CA],
+    /// Each column's soil water (m; GROUND_WATER.md): rain and standing water soaked into its ground
+    /// by its soil (`flow.json` `soils`), drying by evaporation.
+    soil: [f32; CA],
     /// The level last written as blocks (NaN: none, or to write).
     drawn: [f32; CA],
     /// How much of the flow the water as generated brings into each column still comes in (0..=1,
@@ -576,6 +579,7 @@ impl Chunk {
             held: [false; CA],
             river: [[0.0; 2]; CA],
             flow: [[0.0; 2]; CA],
+            soil: [0.0; CA],
             drawn: [f32::NAN; CA],
             share: [1.0; CA],
             win: [0.0; CA],
@@ -707,6 +711,8 @@ pub struct Water {
     far_q: HashMap<(bool, i32, i32, u8), f32>,
     /// Water a covered far cell owes its near columns (m³) and the level it pours to (m).
     far_owed: HashMap<(bool, i32, i32), (f64, f64)>,
+    /// m³ of standing water the soil soaked up (GROUND_WATER.md; counts for tests).
+    pub soaked: f64,
     /// m³ the far water poured into the near and took from it (counts for tests).
     pub far_in: f64,
     pub far_out: f64,
@@ -1502,28 +1508,132 @@ impl Water {
             }
         }
         far.step(dt);
-        // Rain run off on covered cells: poured over the near columns there, made on the ground
-        // (what has nowhere to go yet waits as owed water).
+        // Rain (and melt) on covered cells (GROUND_WATER.md): on each column where it falls, soaked
+        // into its ground by its soil, the rest standing on it to run off.
+        let mut near_rain: Vec<(bool, i32, i32, f64, f32)> = Vec::new();
         for b in [false, true] {
-            let near = far.faces[usize::from(b)]
+            let g = &mut far.faces[usize::from(b)];
+            let rain = g
                 .weather
                 .as_mut()
                 .map(|w| std::mem::take(&mut w.near))
                 .unwrap_or_default();
-            for ((cx, cz), v) in near {
-                let (ground, _) = far.faces[usize::from(b)].cell(cx, cz);
-                let top = f64::from(ground) + 2.0;
-                let key = (b, cx as i32, cz as i32);
-                let cols = Self::far_cols(key.1, key.2);
-                let put = self.far_pour(far_frame(b), &cols, top, v, false);
-                self.far_in -= put; // the weather's water, not the far water's
-                if put < v {
-                    let owed = self.far_owed.entry(key).or_insert((0.0, top));
-                    owed.0 += v - put;
-                }
+            for ((cx, cz), v) in rain {
+                let (ground, _) = g.cell(cx, cz);
+                near_rain.push((b, cx as i32, cz as i32, v, ground));
             }
         }
         self.far = Some(far);
+        for (b, cx, cz, v, ground) in near_rain {
+            self.rain_on(b, cx, cz, v, ground);
+        }
+        self.soak(dt);
+    }
+
+    /// Rain `v` m³ over far cell (cx, cz) on face B or A (its seed ground `ground`, m): an even depth
+    /// on each of its columns, each soaking what its soil takes and has room for (GROUND_WATER.md),
+    /// the rest standing on it (a sleeping chunk owes it, so rain doesn't wake still water). A
+    /// column not loaded takes none (it falls on the far cell's own water next time it uncovers).
+    fn rain_on(&mut self, b: bool, cx: i32, cz: i32, v: f64, ground: f32) {
+        let f = far_frame(b);
+        let cell = f64::from(CHUNK_SIZE);
+        let a = (v / (cell * cell)) as f32;
+        if a <= 0.0 {
+            return;
+        }
+        for (x, z) in Self::far_cols(cx, cz) {
+            // the column, or made on its ground: its floor under the sky as far as the world is loaded
+            let col = match self
+                .find(f, x, z)
+                .filter(|&(c, l)| !self.chunks[c].w.floor[l].is_nan())
+            {
+                Some(col) => col,
+                None => {
+                    let fl = [48.0, 24.0, 12.0, 4.0]
+                        .iter()
+                        .find_map(|&up| floor_at(&self.cells, f, x, z, f64::from(ground) + up));
+                    let Some(fl) = fl else { continue };
+                    let (c, l) = self.column(f, x, z);
+                    let k = &mut self.chunks[c];
+                    k.w.floor[l] = fl;
+                    k.w.depth[l] = 0.0;
+                    if k.r.floor[l].is_nan() {
+                        k.r.floor[l] = fl;
+                        k.r.depth[l] = 0.0;
+                        k.rest_moving = true;
+                    }
+                    (c, l)
+                }
+            };
+            let (c, l) = col;
+            let room = self.soil_room(c, l, f, x, z);
+            let k = &mut self.chunks[c];
+            let into = a.min(room.max(0.0));
+            k.soil[l] += into;
+            let rest = a - into;
+            if rest <= 0.0 {
+                continue;
+            }
+            if k.awake {
+                k.w.depth[l] += rest;
+                self.free(c, l);
+            } else {
+                k.owed += f64::from(rest);
+            }
+        }
+    }
+
+    /// The room left in column l of chunk c's soil (m), by its ground block's soil (0 without one).
+    fn soil_room(&self, c: usize, l: usize, f: FaceFrame, x: i32, z: i32) -> f32 {
+        let k = &self.chunks[c];
+        let below = row_of_m(f64::from(k.w.floor[l])) - 1;
+        let Some((_, cap)) = self
+            .cells
+            .get(cell(f, x, below, z))
+            .and_then(cells::soil_of)
+        else {
+            return 0.0;
+        };
+        cap - k.soil[l]
+    }
+
+    /// Water standing on the awake columns soaks into their soil at its permeability while it has
+    /// room, and the soil dries by evaporation (GROUND_WATER.md), over `dt` water s.
+    fn soak(&mut self, dt: f64) {
+        let dry = (dwell_look::weather::WEATHER.evaporation_mm_per_day / 1000.0 / 86_400.0
+            * 86_400.0
+            / dwell_look::daynight::DAY_NIGHT.day_length_s().max(1.0)
+            * dt) as f32;
+        for c in 0..self.chunks.len() {
+            if !self.chunks[c].awake {
+                continue;
+            }
+            for l in 0..CA {
+                let k = &self.chunks[c];
+                if k.w.floor[l].is_nan() || k.held[l] {
+                    continue;
+                }
+                let (x, z) = k.xz(l);
+                let f = k.f;
+                let below = row_of_m(f64::from(k.w.floor[l])) - 1;
+                let Some((perm, cap)) = self
+                    .cells
+                    .get(cell(f, x, below, z))
+                    .and_then(cells::soil_of)
+                else {
+                    continue;
+                };
+                let k = &mut self.chunks[c];
+                k.soil[l] = (k.soil[l] - dry).max(0.0);
+                let d = k.w.depth[l];
+                if d > DRY {
+                    let take = d.min(perm * dt as f32).min((cap - k.soil[l]).max(0.0));
+                    k.w.depth[l] -= take;
+                    k.soil[l] += take;
+                    self.soaked += f64::from(take);
+                }
+            }
+        }
     }
 
     /// The weather's ground round a player (`WeatherGround`): the `n` × `n` far cells on face B

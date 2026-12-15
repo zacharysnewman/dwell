@@ -2,7 +2,18 @@
 //! (`dwell-sim` `water.rs`) and each liquid's rules, and the weir law the terrain generator sizes
 //! chute streams by. Data: `shared/fluids/flow.json` → `flow.gen.rs` (`node shared/fluids/gen.mjs`).
 
-/// A liquid's rules (`shared/fluids/flow.json` `liquids`).
+/// A ground block's soil (`shared/fluids/flow.json` `soils`; docs/GROUND_WATER.md).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SoilFlow {
+    /// The ground block (a solid, not a liquid).
+    pub block: &'static str,
+    /// How fast it takes water in (mm an hour).
+    pub permeability_mm_h: f64,
+    /// How much water it holds (mm).
+    pub capacity_mm: f64,
+}
+
+/// A liquid the grid moves (`flow.json` `liquids`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LiquidFlow {
     pub block: &'static str,
@@ -87,6 +98,9 @@ pub struct FlowData {
     /// The far water's cell width (m).
     pub far_cell_m: f64,
     pub liquids: &'static [LiquidFlow],
+    /// Each ground block's soil (GROUND_WATER.md): rain soaks into a column whose top block is one
+    /// of them; any other ground takes none.
+    pub soils: &'static [SoilFlow],
 }
 
 // Included (not a `#[path]` module) so rustfmt leaves the generated file as written.

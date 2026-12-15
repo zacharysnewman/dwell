@@ -2636,3 +2636,56 @@ dwell_world::both_faces!(
         );
     }
 );
+
+dwell_world::both_faces!(
+    fn rain_soaks_into_sand_and_stands_on_stone(f: FaceFrame) {
+        // GROUND_WATER.md (owner, 2026-12-15: "Real rain at a certain rate, soaks in, and at a
+        // certain rate or ground capacity begins to flow over, not flood"): 10 mm of rain over the
+        // far cell x 0..32 (sand: holds 25 mm) and x 32..64 (stone: none).
+        let mut s = far_scene(f);
+        s.fill([0, -1, 0], [31, -1, 31], require("dwell:sand"));
+        s.run(1);
+        let ground = m_of_row(BASE) as f32;
+        let b = f.is_b();
+        s.water.rain_on(b, 0, 0, 0.010 * 1024.0, ground);
+        s.water.rain_on(b, 1, 0, 0.010 * 1024.0, ground);
+        let soil = |s: &Scene, x: i32, z: i32| {
+            let (c, l) = s.water.find(f, x, z).expect("a column");
+            s.water.chunks[c].soil[l]
+        };
+        let depth = |s: &Scene, x: i32, z: i32| s.water.column_at(f, x, z).map_or(0.0, |c| c.1);
+        assert!(
+            (soil(&s, 10, 10) - 0.010).abs() < 1e-5,
+            "the sand took it all: {}",
+            soil(&s, 10, 10)
+        );
+        assert!(depth(&s, 10, 10) < 1e-6, "none stands on the sand");
+        assert!(soil(&s, 40, 10) == 0.0, "the stone took none");
+        // on the stone it stands (or, its chunk asleep, is owed to it: rain doesn't wake still water)
+        let stood = s.water.free_volume();
+        assert!(
+            (stood - 10.24).abs() < 0.05,
+            "the stone's 10 mm stands: {stood} m³"
+        );
+        let _ = depth;
+        // water standing on the sand soaks in at its permeability (120 mm an hour) while it has room
+        let cols: Vec<(i32, i32)> = (4..12).flat_map(|x| (4..12).map(move |z| (x, z))).collect();
+        let put = s
+            .water
+            .far_pour(f, &cols, m_of_row(BASE) + 1.0, 0.64, false);
+        assert!(put > 0.6, "poured {put}");
+        let before = s.water.free_volume() + s.water.soaked;
+        s.run(60);
+        let soaked = s.water.soaked;
+        // 64 m² × 120 mm/h × 60 s at most (the sand had 15 mm of room left)
+        assert!(
+            soaked > 0.05 && soaked <= 64.0 * 0.12 / 3600.0 * 61.0,
+            "soaked {soaked} m³"
+        );
+        let after = s.water.free_volume() + s.water.soaked;
+        assert!(
+            (after - before).abs() < 1e-3 * before.max(1.0),
+            "{before} m³ then {after}"
+        );
+    }
+);
