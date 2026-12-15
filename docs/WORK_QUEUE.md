@@ -318,6 +318,10 @@ Starting with just springs as headwaters."
    Yes, please compare." (A clear film, no foam: the shore foam off where the floor is within 5 cm of the surface.)
    Owner (2026-12-15), on the film's missing darker ground, gloss and flow streaks: "Yes, that was part of the
    requirements for the wet thin water look."
+   Owner (2026-12-15), on the wet film (clear, darker glossy ground, faint streaks): "And then do the soaking and run
+   off. also add raindrop splashes and ripples."
+   **Owner should see:** the wet film in the game; rain soaking into the ground by its material and the excess running
+   off as that film; raindrops splashing on the ground and rippling on water.
 
 
 

@@ -4572,3 +4572,26 @@ fn water_draws_no_side_against_an_octagonal_log_standing_in_it() {
         );
     }
 }
+
+// face-a-only: the mesher works face-locally.
+#[test]
+fn an_eighth_deep_water_cell_is_drawn_as_a_thin_film() {
+    //! GROUND_WATER.md §4 (owner, 2026-12-15: "Just flat flowing clear water"): water one drawn
+    //! step deep lies 1 cm on the ground, not a 6 cm block.
+    let eighth = dwell_blocks::parse_state("dwell:water[fill=1]").expect("an eighth of water");
+    let mut cells = Vec::new();
+    for x in 2..6 {
+        for z in 2..6 {
+            cells.push((x, 2, z, dwell_blocks::require("dwell:stone")));
+            cells.push((x, 3, z, eighth));
+        }
+    }
+    let m = mesh(&cells, false).transparent;
+    let top = (0..m.positions.len() / 3)
+        .map(|i| f64::from(m.positions[i * 3 + 1]))
+        .fold(f64::MIN, f64::max);
+    assert!(
+        top - 3.0 < 0.05,
+        "the film's top {top} cells: 1 cm, not an eighth"
+    );
+}

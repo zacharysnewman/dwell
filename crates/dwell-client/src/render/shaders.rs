@@ -3534,7 +3534,7 @@ fn flow_streaks(i: FluidOut, f: Fluid, footprint: f32) -> f32 {
 }
 
 // [`flow_streaks`] with the speeds they begin and are full at given (`starts.x`, `starts.y`, m/s): a thin
-// film's begin slower (PROTOTYPE, GROUND_WATER.md §4).
+// film's begin slower (GROUND_WATER.md §4).
 fn flow_streaks_from(i: FluidOut, f: Fluid, footprint: f32, starts: vec2f) -> f32 {
     if (!flow_on(FLOW_FOAM) || !water_tier_streaks() || f.flow_foam.a <= 0.0 || f.flow.y <= 0.0) {
         return 0.0;
@@ -3686,7 +3686,7 @@ fn water_scene_fs(i: FluidOut, @builtin(front_facing) front: bool) -> @location(
             refl = bank_band(refl.rgb, i.rel, reflected_dir(calm), size, land);
         }
     }
-        // PROTOTYPE (GROUND_WATER.md §4, owner 2026-12-15): thin water is a wet film: the ground under
+        // The wet film (GROUND_WATER.md §4, owner 2026-12-15): thin water (its floor within ~12 cm): the ground under
     // it darker, a glossier surface (more of the sky), its streaks faint.
     let film = 1.0 - smoothstep(0.08, 0.16, under);
         through *= mix(1.0, 0.5, film);
@@ -3696,7 +3696,7 @@ fn water_scene_fs(i: FluidOut, @builtin(front_facing) front: bool) -> @location(
         var foam = 0.0;
     if (!water_off(DBG_FOAM)) {
         foam = foam_amount(i.wrapped, min(min(under, length_in), shore_of(i, f)), f);
-        // PROTOTYPE (GROUND_WATER.md §4; owner 2026-12-15: thin water is a clear film, not
+        // The wet film (GROUND_WATER.md §4; owner 2026-12-15: thin water is a clear film, not
         // foam): no shore foam where the floor is within a few cm of the surface, so a sheet of
         // run-off shows the ground through it; a lake's bands along its beach stay.
         foam *= smoothstep(0.1, 0.16, under);
