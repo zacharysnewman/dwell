@@ -2602,3 +2602,37 @@ fn trace_lake_into_pit() {
         );
     }
 }
+
+dwell_world::both_faces!(
+    fn the_water_s_momentum_is_saved_with_the_world(f: FaceFrame) {
+        // ADR 0081 stage 4 (owner, 2026-12-15: "Yes save momentum"): a world saved mid-flow opens
+        // with its water still moving, not from rest.
+        let mut s = Scene::new(f);
+        s.basin(0, 7, 0, 7, 3);
+        s.run(2);
+        let cut: Vec<(i32, i32, i32)> = (2..=5)
+            .flat_map(|z| (0..=4).map(move |r| (8, r, z)))
+            .collect();
+        s.edit(&cut, M.air);
+        s.run(3);
+        let moving = |w: &Water| -> f32 {
+            (0..8)
+                .flat_map(|x| (0..8).map(move |z| (x, z)))
+                .filter_map(|(x, z)| w.find(f, x, z))
+                .map(|(c, l)| w.chunks[c].w.hu[l].abs() + w.chunks[c].w.hv[l].abs())
+                .sum()
+        };
+        let before = moving(&s.water);
+        assert!(before > 0.1, "the lake drains: momentum {before}");
+        let bytes = s.water.save(|_| 0);
+        let mut back = Scene::new(f);
+        back.basin(0, 7, 0, 7, 3);
+        back.edit(&cut, M.air);
+        back.water.restore(&bytes, |_| 0).expect("the record");
+        let after = moving(&back.water);
+        assert!(
+            (after - before).abs() < 1e-3 * before,
+            "saved {before}, restored {after}"
+        );
+    }
+);

@@ -315,34 +315,109 @@ pub(super) fn riemann_face(
     [f[0], f[1] + pa, f[1] + pb, f[2]]
 }
 
-/// The Riemann law (ADR 0081) over a chunk's +x and +z faces ([`riemann_face`]): each face's mass
-/// flux into `nqx`, `nqz` (the discharge the rest of the water reads) and its momentum fluxes.
-pub(super) fn riemann_faces(h: &Halo, out: &mut Faces) {
-    let face = |a: usize, b: usize, x: bool| {
-        riemann_face(
-            h.floor[a],
-            h.depth[a],
-            (h.hu[a], h.hv[a]),
-            h.floor[b],
-            h.depth[b],
-            (h.hu[b], h.hv[b]),
-            x,
-        )
+/// [`riemann_face`] over eight faces at once (ADR 0081 stage 2): column a's floor, depth and
+/// momentum (x, z), b's, the faces' normal along x (`x`). The same arithmetic, branches as masks.
+#[allow(clippy::too_many_arguments)]
+fn riemann8(
+    fa: f32x8,
+    da: f32x8,
+    ma: (f32x8, f32x8),
+    fb: f32x8,
+    db: f32x8,
+    mb: (f32x8, f32x8),
+    x: bool,
+) -> [f32x8; 4] {
+    let zero = f32x8::ZERO;
+    let (g, half, two, dry) = (
+        f32x8::splat(G),
+        f32x8::splat(0.5),
+        f32x8::splat(2.0),
+        f32x8::splat(DRY),
+    );
+    let (va, vb) = (fa.simd_eq(fa), fb.simd_eq(fb));
+    let (da, db) = (da.max(zero), db.max(zero));
+    // walls: each wet side held by its own pressure
+    let (wpa, wpb) = (
+        va.select(half * g * da * da, zero),
+        vb.select(half * g * db * db, zero),
+    );
+    let both = va & vb;
+    let (fa0, fb0) = (va.select(fa, zero), vb.select(fb, zero));
+    let zf = fa0.max(fb0);
+    let ha = ((fa0 - zf) + da).max(zero);
+    let hb = ((fb0 - zf) + db).max(zero);
+    let vel = |d: f32x8, m: f32x8| d.simd_gt(dry).select(m / d.max(dry), zero);
+    let (ua, wa, ub, wb) = (vel(da, ma.0), vel(da, ma.1), vel(db, mb.0), vel(db, mb.1));
+    let (una, uta, unb, utb) = if x {
+        (ua, wa, ub, wb)
+    } else {
+        (wa, ua, wb, ub)
     };
+    let (ca, cb) = ((g * ha).sqrt(), (g * hb).sqrt());
+    let (adry, bdry) = (ha.simd_le(dry), hb.simd_le(dry));
+    let sl = adry.select(
+        unb - two * cb,
+        bdry.select(una - ca, (una - ca).min(unb - cb)),
+    );
+    let sr = bdry.select(
+        una + two * ca,
+        adry.select(unb + cb, (una + ca).max(unb + cb)),
+    );
+    let (qa, qb) = (ha * una, hb * unb);
+    let fl = [qa, qa * una + half * g * ha * ha, qa * uta];
+    let fr = [qb, qb * unb + half * g * hb * hb, qb * utb];
+    let ul = [ha, ha * una, ha * uta];
+    let ur = [hb, hb * unb, hb * utb];
+    let span = (sr - sl).max(f32x8::splat(1e-6));
+    let (left, right) = (sl.simd_ge(zero), sr.simd_le(zero));
+    let f: [f32x8; 3] = [0, 1, 2].map(|k| {
+        let mid = (sr * fl[k] - sl * fr[k] + sl * sr * (ur[k] - ul[k])) / span;
+        left.select(fl[k], right.select(fr[k], mid))
+    });
+    let pa = half * g * (da * da - ha * ha);
+    let pb = half * g * (db * db - hb * hb);
+    let wet = both & !(da.simd_le(dry) & db.simd_le(dry));
+    [
+        wet.select(f[0], zero),
+        wet.select(f[1] + pa, both.select(zero, wpa)),
+        wet.select(f[1] + pb, both.select(zero, wpb)),
+        wet.select(f[2], zero),
+    ]
+}
+
+/// The Riemann law (ADR 0081) over a chunk's +x and +z faces, eight at a time ([`riemann8`];
+/// [`riemann_face`] one at a time): each face's mass flux into `nqx`, `nqz` (the discharge the
+/// rest of the water reads) and its momentum fluxes.
+pub(super) fn riemann_faces(h: &Halo, out: &mut Faces) {
     for z in 0..CS {
-        for x in 0..CS {
-            let i = Halo::at(x, z);
-            let l = (z * CS + x) as usize;
-            let fx = face(i, i + 1, true);
-            out.nqx[l] = fx[0];
-            out.mxl[l] = fx[1];
-            out.mxr[l] = fx[2];
-            out.tx[l] = fx[3];
-            let fz = face(i, i + HW, false);
-            out.nqz[l] = fz[0];
-            out.mzl[l] = fz[1];
-            out.mzr[l] = fz[2];
-            out.tz[l] = fz[3];
+        for x0 in [0, 8] {
+            let i = Halo::at(x0, z);
+            let l = (z * CS + x0) as usize;
+            let a = (
+                ld(&h.floor, i),
+                ld(&h.depth, i),
+                (ld(&h.hu, i), ld(&h.hv, i)),
+            );
+            for (b, x) in [(i + 1, true), (i + HW, false)] {
+                let f = riemann8(
+                    a.0,
+                    a.1,
+                    a.2,
+                    ld(&h.floor, b),
+                    ld(&h.depth, b),
+                    (ld(&h.hu, b), ld(&h.hv, b)),
+                    x,
+                );
+                let (m, ml, mr, t) = if x {
+                    (&mut out.nqx, &mut out.mxl, &mut out.mxr, &mut out.tx)
+                } else {
+                    (&mut out.nqz, &mut out.mzl, &mut out.mzr, &mut out.tz)
+                };
+                st(m, l, f[0]);
+                st(ml, l, f[1]);
+                st(mr, l, f[2]);
+                st(t, l, f[3]);
+            }
         }
     }
 }
@@ -350,6 +425,58 @@ pub(super) fn riemann_faces(h: &Halo, out: &mut Faces) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // face-a-only: arithmetic over a halo, no up.
+    #[test]
+    fn the_riemann_faces_eight_at_a_time_match_one_at_a_time() {
+        // ADR 0081 stage 2 (owner, 2026-12-15: "add batching"): a halo of floors in steps, walls
+        // (NaN), dry and wet columns, flows each way; every face as `riemann_face` gives it.
+        let mut h = Halo::new();
+        let mut seed = 7u32;
+        let mut rnd = || {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 8) as f32 / (1u32 << 24) as f32
+        };
+        for i in 0..HA {
+            h.floor[i] = if rnd() < 0.08 {
+                f32::NAN
+            } else {
+                (rnd() * 6.0).floor() * 0.5
+            };
+            h.depth[i] = if rnd() < 0.25 { 0.0 } else { rnd() * 3.0 };
+            h.hu[i] = (rnd() - 0.5) * 10.0;
+            h.hv[i] = (rnd() - 0.5) * 10.0;
+        }
+        let mut out = Faces::new();
+        riemann_faces(&h, &mut out);
+        let mut worst = 0.0f32;
+        for z in 0..CS {
+            for x in 0..CS {
+                let i = Halo::at(x, z);
+                let l = (z * CS + x) as usize;
+                for (b, along_x) in [(i + 1, true), (i + HW, false)] {
+                    let f = riemann_face(
+                        h.floor[i],
+                        h.depth[i],
+                        (h.hu[i], h.hv[i]),
+                        h.floor[b],
+                        h.depth[b],
+                        (h.hu[b], h.hv[b]),
+                        along_x,
+                    );
+                    let got = if along_x {
+                        [out.nqx[l], out.mxl[l], out.mxr[l], out.tx[l]]
+                    } else {
+                        [out.nqz[l], out.mzl[l], out.mzr[l], out.tz[l]]
+                    };
+                    for k in 0..4 {
+                        worst = worst.max((got[k] - f[k]).abs() / (1.0 + f[k].abs()));
+                    }
+                }
+            }
+        }
+        assert!(worst < 1e-4, "relative difference {worst}");
+    }
 
     #[test]
     fn the_cube_root_matches_the_scalar_one() {

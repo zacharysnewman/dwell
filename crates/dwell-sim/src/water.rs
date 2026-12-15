@@ -3475,6 +3475,24 @@ impl Water {
         if let Some(far) = &self.far {
             far.save(&mut out);
         }
+        // The Riemann law's momentum (ADR 0081): each kept chunk's free columns' `hu`, `hv`, in the
+        // order above. After everything an older build reads, so it still opens the world.
+        out.extend_from_slice(MOMENTUM_MAGIC);
+        let kept: Vec<&Box<Chunk>> = self
+            .chunks
+            .iter()
+            .filter(|k| (0..CA).any(|l| !k.w.floor[l].is_nan() && !k.held[l]))
+            .collect();
+        out.extend_from_slice(&(kept.len() as u32).to_le_bytes());
+        for k in kept {
+            out.push(u8::from(k.f.is_b()));
+            out.extend_from_slice(&k.cx.to_le_bytes());
+            out.extend_from_slice(&k.cz.to_le_bytes());
+            for l in (0..CA).filter(|&l| !k.w.floor[l].is_nan() && !k.held[l]) {
+                out.extend_from_slice(&k.w.hu[l].to_le_bytes());
+                out.extend_from_slice(&k.w.hv[l].to_le_bytes());
+            }
+        }
         out
     }
 
@@ -3538,15 +3556,52 @@ impl Water {
             k.calm_t = -1.0;
             k.rel_rate = owed / self.cfg.release_s;
         }
+        let mut at = r.at;
         if let Some(far) = self.far.as_mut() {
-            let mut at = r.at;
             let _ = far.restore(r.b, &mut at);
         }
+        // The momentum (a record from before 0.79.19 has none: its water starts from rest).
+        self.restore_momentum(bytes, at);
         Some(n)
+    }
+
+    /// [`Water::save`]'s momentum record from `b[at..]`, if it starts there.
+    fn restore_momentum(&mut self, b: &[u8], mut at: usize) -> Option<()> {
+        let mut take = |n: usize| -> Option<&[u8]> {
+            let s = b.get(at..at + n)?;
+            at += n;
+            Some(s)
+        };
+        if take(4)? != MOMENTUM_MAGIC {
+            return None;
+        }
+        let n = u32::from_le_bytes(take(4)?.try_into().ok()?) as usize;
+        for _ in 0..n {
+            let face_b = take(1)?[0] != 0;
+            let cx = i32::from_le_bytes(take(4)?.try_into().ok()?);
+            let cz = i32::from_le_bytes(take(4)?.try_into().ok()?);
+            let c = self
+                .chunks
+                .iter()
+                .position(|k| k.f.is_b() == face_b && k.cx == cx && k.cz == cz)?;
+            let free: Vec<usize> = (0..CA)
+                .filter(|&l| !self.chunks[c].w.floor[l].is_nan() && !self.chunks[c].held[l])
+                .collect();
+            for l in free {
+                let hu = f32::from_le_bytes(take(4)?.try_into().ok()?);
+                let hv = f32::from_le_bytes(take(4)?.try_into().ok()?);
+                let w = &mut self.chunks[c].w;
+                w.hu[l] = hu;
+                w.hv[l] = hv;
+            }
+        }
+        Some(())
     }
 }
 
 const MAGIC: &[u8; 4] = b"DWG1";
+/// The momentum record after the far water's (ADR 0081; `Water::save`).
+const MOMENTUM_MAGIC: &[u8; 4] = b"MOM1";
 
 struct Reader<'a> {
     b: &'a [u8],
