@@ -2553,7 +2553,7 @@ impl Client {
     }
     /// The water's cost-isolation switches (`?waterdbg=`, a dev tool): names separated by commas,
     /// each turning one piece of the water's shading off (render/water.rs `DEBUG_SWITCHES`).
-        #[wasm_bindgen(js_name = setRain)]
+    #[wasm_bindgen(js_name = setRain)]
     /// A dev override of the rain drawn at the eye (mm an hour; negative: the weather's own): the
     /// raindrops, their splashes and ripples to test the look (GROUND_WATER.md). The look only.
     pub fn set_rain(&self, mm_h: f64) {

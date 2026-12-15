@@ -2848,7 +2848,7 @@ struct FluidOut {
     @location(4) @interpolate(flat) fluid: u32,
     @location(5) @interpolate(flat) draw: u32,
     @location(6) flood: vec2f,
-    // A water top's solid neighbours (dwell_look::waterflow::SHORE_W…, packed over the fluid id
+    // A water top's solid neighbours (dwell_look::waterflow::SHORE_W…, and SHORE_FILM on a film, packed over the fluid id
     // by dwell_mesh::fluid_with_shore; 0: none, or a mesh without them) and the fragment's place
     // in the mesh's cells (x, z), whose fraction is its place in its cell (WATER_RENDERING.md §21).
     @location(7) @interpolate(flat) shore: u32,
@@ -3721,9 +3721,10 @@ fn water_scene_fs(i: FluidOut, @builtin(front_facing) front: bool) -> @location(
             refl = bank_band(refl.rgb, i.rel, reflected_dir(calm), size, land);
         }
     }
-        // The wet film (GROUND_WATER.md §4, owner 2026-12-15): thin water (its floor within ~12 cm): the ground under
-    // it darker, a glossier surface (more of the sky), its streaks faint.
-    let film = 1.0 - smoothstep(0.08, 0.16, under);
+    // The wet film (GROUND_WATER.md §4, owner 2026-12-15): a film top (the mesher's film bit, not
+    // the depth under the pixel, which is shallow at every shore too): the ground under it darker,
+    // a glossier surface (more of the sky), its streaks faint.
+    let film = water_film(i);
         through *= mix(1.0, 0.5, film);
     var color = surface_light(i, s, f, fres, footprint, refl) + (1.0 - fres) * through
         + film * 0.12 * refl.rgb;
@@ -3732,9 +3733,9 @@ fn water_scene_fs(i: FluidOut, @builtin(front_facing) front: bool) -> @location(
     if (!water_off(DBG_FOAM)) {
         foam = foam_amount(i.wrapped, min(min(under, length_in), shore_of(i, f)), f);
         // The wet film (GROUND_WATER.md §4; owner 2026-12-15: thin water is a clear film, not
-        // foam): no shore foam where the floor is within a few cm of the surface, so a sheet of
-        // run-off shows the ground through it; a lake's bands along its beach stay.
-        foam *= smoothstep(0.1, 0.16, under);
+        // foam): no shore foam on a film top, so a sheet of run-off shows the ground through it;
+        // every other water's shore keeps its foam.
+        foam *= 1.0 - film;
     }
     if (foam > 0.0) {
         let lit = lambert_lit(f.foam.rgb, vec3f(0.0, s.up, 0.0), s.frag_y, TerrainLight(s.light.ambient, s.shadow, s.light.glow, s.light.points));
@@ -3752,15 +3753,22 @@ fn water_scene_fs(i: FluidOut, @builtin(front_facing) front: bool) -> @location(
 
 const DEEP_M: f32 = 1e4;
 
+// 1 on a wet film's top (dwell_look::waterflow::SHORE_FILM packed with the shore bits; the
+// mesher's FILM_FILL), else 0.
+fn water_film(i: FluidOut) -> f32 {
+    return select(0.0, 1.0, (i.shore & 256u) != 0u);
+}
+
 // The distance across the surface to the shore a water top's mask names (WATER_RENDERING.md §21;
 // owner, 2026-11-13: 'smoother or thicker around corners, so it doesn't looks so squared off'):
 // round an outer corner, filleted into an inner one. DEEP_M where the quad has no mask (open
 // water, LOD water, the heightfield) or the switch is off (`?waterdbg=corners`).
 fn shore_of(i: FluidOut, f: Fluid) -> f32 {
-    if (i.shore == 0u || water_off(DBG_CORNERS)) {
+    let mask = i.shore & 255u;
+    if (mask == 0u || water_off(DBG_CORNERS)) {
         return DEEP_M;
     }
-    return shore_xz(i.shore, fract(i.cell_xz), f.shore_soft.z);
+    return shore_xz(mask, fract(i.cell_xz), f.shore_soft.z);
 }
 
 // dwell_look::waterflow::shore_xz's mirror (its tests pin it): the Euclidean distance from `p`

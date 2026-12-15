@@ -6,6 +6,19 @@ pins it.
 
 ## Open
 
+### 262. Shore foam gone, and thin water on slopes drawn flat (owner, 2026-12-15)
+
+"I think we may have broken water edge foam with that change. And slopes with thin water is not rendered with a
+properly rotated thin water render." Causes: the wet film (0.79.21) left out shore foam wherever the floor behind a
+pixel was within 16 cm, which is every shore (the foam's own band); and a film over a terrace flooded the ramps at its
+edge (`flood_near` took the highest level round them, a film's over half a step into their cell), each then drawn as a
+cell of water flat at the ramp's top, while a film over a ramp's own column was drawn flat at its top too. Fixed 0.79.24:
+the mesher marks film tops (`SHORE_FILM`) and the shader leaves only those without foam; films over ramps lie on the
+slope (`film_on_slope`, cell tops and the smooth surface); ramps flood only from water on a lower floor. Tests:
+`a_film_on_the_ramps_high_side_leaves_it_dry` (dwell-sim, red: the ramps flooded) and
+`a_film_over_a_ramp_lies_on_its_slope_and_is_marked_a_film` (dwell-mesh, red: flat sides, no mark). Owner should see:
+the foam lines back along shores; films lying along ramps. Shots sent; waiting on the owner's look.
+
 ### 261. The Character painter: inverted camera turns, panes locked open, the mouse aim lost (owner, 2026-12-13)
 
 "Some bugs were camera rotation directions being inverted, panes getting locked open, losing your mouse aiming because

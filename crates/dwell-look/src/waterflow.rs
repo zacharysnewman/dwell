@@ -135,6 +135,11 @@ pub const SHORE_SW: u32 = 16;
 pub const SHORE_SE: u32 = 32;
 pub const SHORE_NW: u32 = 64;
 pub const SHORE_NE: u32 = 128;
+/// Not a neighbour: the top is a wet film (GROUND_WATER.md §4; the mesher's `FILM_FILL`), drawn
+/// clear over darker ground with no shore foam. Packed with the shore bits; the WGSL reads it.
+pub const SHORE_FILM: u32 = 256;
+/// The neighbour bits of a packed shore value (all but [`SHORE_FILM`]).
+pub const SHORE_MASK: u32 = 255;
 /// What [`shore_xz`] returns where no neighbour is solid (no shore within the cell's reach).
 pub const SHORE_FAR: f64 = 1.0e4;
 

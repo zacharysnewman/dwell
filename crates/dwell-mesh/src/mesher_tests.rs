@@ -4595,3 +4595,89 @@ fn an_eighth_deep_water_cell_is_drawn_as_a_thin_film() {
         "the film's top {top} cells: 1 cm, not an eighth"
     );
 }
+
+// face-a-only: the mesher works face-locally (a face-B chunk is meshed face-local and mirrored).
+#[test]
+fn a_film_over_a_ramp_lies_on_its_slope_and_is_marked_a_film() {
+    //! Owner, 2026-12-15: "slopes with thin water is not rendered with a properly rotated thin
+    //! water render" and "we may have broken water edge foam": a film over a ramp was a flat
+    //! top at the ramp's top; a film's top is marked (SHORE_FILM) so the shader leaves only films
+    //! without foam, every other water's shore keeping it.
+    let eighth = dwell_blocks::parse_state("dwell:water[fill=1]").expect("an eighth of water");
+    let ramp = require("dwell:stone_ramp[facing=east,flooded=false,half=bottom,shape=ramp]");
+    let mut cells = Vec::new();
+    for z in 2..6 {
+        cells.push((4, 2, z, ramp));
+        cells.push((4, 3, z, eighth));
+    }
+    let m = mesh(&cells, false).transparent;
+    assert!(!m.indices.is_empty(), "the film is drawn");
+    let film = dwell_look::waterflow::SHORE_FILM;
+    for t in m.indices.chunks(3) {
+        let n = normal_of(&m.positions, t[0], t[1], t[2]);
+        let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+        assert!(
+            n[1] / len > 0.3 && n[1] / len < 0.99,
+            "every face tilted up with the slope: {n:?}"
+        );
+        for &i in t {
+            let [_, y, _] = vertex(&m.positions, i);
+            assert!(
+                (2.0..=3.05).contains(&y),
+                "on the ramp (cells 2..3), not over its top: {y}"
+            );
+            assert!(
+                crate::shore_of(m.fluids[i as usize]) & film != 0,
+                "marked a film"
+            );
+        }
+    }
+    // a flat film is marked too, and a deeper top is not
+    let flat = mesh(&[(4, 2, 4, stone()), (4, 3, 4, eighth)], false).transparent;
+    assert!(
+        flat.fluids
+            .iter()
+            .zip(flat.normals.chunks(3))
+            .filter(|(_, n)| n[1] > 0.5)
+            .all(|(&v, _)| crate::shore_of(v) & film != 0)
+    );
+    let deep = mesh(&[(4, 2, 4, stone()), (4, 3, 4, water())], false).transparent;
+    assert!(deep.fluids.iter().all(|&v| crate::shore_of(v) & film == 0));
+    // the same with the smooth surface (the game's: watertiers.json smoothMeshed)
+    let flags = ChunkFlags {
+        smooth_water: true,
+        ..ChunkFlags::default()
+    };
+    let smooth = |cells: &[(i32, i32, i32, u16)]| {
+        in_cells(
+            super::mesh_chunk_flags(&voxels(cells), &[], false, [0; 3], &[], None, flags)
+                .expect("meshes"),
+        )
+        .transparent
+    };
+    let m = smooth(&cells);
+    assert!(!m.indices.is_empty(), "the smooth film is drawn");
+    for t in m.indices.chunks(3) {
+        let n = normal_of(&m.positions, t[0], t[1], t[2]);
+        let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+        assert!(
+            n[1] / len > 0.3 && n[1] / len < 0.99,
+            "smooth: tilted with the slope: {n:?}"
+        );
+        assert!(
+            t.iter()
+                .all(|&i| crate::shore_of(m.fluids[i as usize]) & film != 0)
+        );
+    }
+    let flat = smooth(&[(4, 2, 4, stone()), (4, 3, 4, eighth)]);
+    assert!(!flat.fluids.is_empty());
+    assert!(
+        flat.fluids.iter().all(|&v| crate::shore_of(v) & film != 0),
+        "smooth: a flat film marked"
+    );
+    let deep = smooth(&[(4, 2, 4, stone()), (4, 3, 4, water())]);
+    assert!(
+        deep.fluids.iter().all(|&v| crate::shore_of(v) & film == 0),
+        "smooth: deep water not"
+    );
+}

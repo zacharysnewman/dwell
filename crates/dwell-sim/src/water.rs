@@ -3478,21 +3478,24 @@ impl Water {
         writes
     }
 
-    /// The highest water level in face `f`'s column (x, z) and the four beside it (face-local m).
-    fn level_near(&self, f: FaceFrame, x: i32, z: i32) -> Option<f32> {
+    /// The water in face `f`'s column (x, z) and the four beside it: each wet column's floor and
+    /// level (face-local m).
+    fn water_near(&self, f: FaceFrame, x: i32, z: i32) -> Vec<(f32, f32)> {
         [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)]
             .into_iter()
             .filter_map(|(dx, dz)| {
                 let (c, l) = self.find(f, x + dx, z + dz)?;
                 let k = &self.chunks[c];
-                (!k.w.floor[l].is_nan() && k.w.depth[l] > 0.01).then(|| k.w.floor[l] + k.w.depth[l])
+                (!k.w.floor[l].is_nan() && k.w.depth[l] > 0.01)
+                    .then(|| (k.w.floor[l], k.w.floor[l] + k.w.depth[l]))
             })
-            .reduce(f32::max)
+            .collect()
     }
 
     /// Blocks holding water in their open part (ramps, `cells::HOLDS_*`) in rows `r0..=r1` of
     /// column (x, z) and the four beside it: flooded while the water beside or over them stands
-    /// half a fill step into their cell, dry when it goes (BUGS.md #36: the grid had kept them dry).
+    /// half a fill step into their cell, dry when it goes (BUGS.md #36: the grid had kept them dry);
+    /// water standing over them on higher floors (a film over a terrace) leaves them dry.
     fn flood_near(
         &mut self,
         f: FaceFrame,
@@ -3513,7 +3516,7 @@ impl Water {
             {
                 continue;
             }
-            let mut near = None;
+            let mut near: Option<Vec<(f32, f32)>> = None;
             for r in r0..=r1 {
                 let w = cell(f, cx, r, cz);
                 let Some(now) = self.cells.get(w) else {
@@ -3522,8 +3525,14 @@ impl Water {
                 let Some(wet) = cells::holds(now) else {
                     continue;
                 };
-                let level = *near.get_or_insert_with(|| self.level_near(f, cx, cz));
-                let want = level.is_some_and(|lv| lv >= m_of_row(r) as f32 + STEP * 0.5);
+                // Only water that can reach the open part: a column whose floor is below half a
+                // step into the cell (the low side's), not a film running over the ramp's top or
+                // the terrace above it (owner, 2026-12-15).
+                let near = near.get_or_insert_with(|| self.water_near(f, cx, cz));
+                let half = m_of_row(r) as f32 + STEP * 0.5;
+                let want = near
+                    .iter()
+                    .any(|&(floor, level)| floor < half && level >= half);
                 if want != wet {
                     let b = if want {
                         cells::HOLDS_WET

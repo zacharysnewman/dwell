@@ -1008,7 +1008,7 @@ pub struct Game<S: Scene> {
     /// snow) and when it was last worked out (ms): the weather drawn (LIVING_WORLD.md release 1).
     precip_eye: Option<[f64; 3]>,
     precip: (f64, bool, f64),
-        /// A dev override of the rain at the eye (mm an hour; `__dwell.setRain`): the weather's own when
+    /// A dev override of the rain at the eye (mm an hour; `__dwell.setRain`): the weather's own when
     /// none.
     pub rain_override: Option<f64>,
     /// Each splash spot's surface, found once a slot (GROUND_WATER.md).
@@ -1625,7 +1625,7 @@ impl<S: Scene> Game<S> {
             far_terrain: None,
             precip_eye: None,
             precip: (0.0, false, 0.0),
-                        splash_cache: std::collections::HashMap::new(),
+            splash_cache: std::collections::HashMap::new(),
             rain_override: None,
             precip_at_ms: f64::NEG_INFINITY,
             far_herds_shown: true,
@@ -6727,7 +6727,7 @@ impl<S: Scene> Game<S> {
             if now_ms - self.precip_at_ms > 500.0 {
                 self.precip_at_ms = now_ms;
                 let world_s = self.clock.seconds(now_ms).unwrap_or(0.0);
-                                self.precip = match self.rain_override {
+                self.precip = match self.rain_override {
                     Some(mm_h) => (
                         mm_h / 1000.0 / 3600.0,
                         false,
