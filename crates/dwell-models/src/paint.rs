@@ -164,6 +164,282 @@ impl Paint {
     }
 }
 
+/// Painting a [`Paint`] on the player model in its own space (the Settings pane's painter,
+/// docs/CHARACTERS.md §9.4): life size in metres, the soles at y 0, facing +z, at rest. Picks faces
+/// along a ray, paints with a brush or a connected fill, and keeps undo and redo. No world, no
+/// camera: the pane casts its own rays.
+pub struct Editor {
+    paint: Paint,
+    original: Paint,
+    tris: Vec<[[f32; 3]; 3]>,
+    /// Faces joined to each face by an edge.
+    joined: Vec<Vec<u32>>,
+    undo: Vec<Paint>,
+    redo: Vec<Paint>,
+    /// A stroke is open (its first change pushed the undo step).
+    stroke: bool,
+}
+
+impl Editor {
+    /// An editor over `paint` (None or one that doesn't fit: the model's own colours).
+    pub fn new(data: &ModelData, model: &Model, paint: Option<Paint>) -> Self {
+        let original = default_paint(data, model);
+        let paint = paint
+            .filter(|p| p.fits(model))
+            .unwrap_or_else(|| original.clone());
+        let m = model.level(PAINT_LEVEL);
+        let turn = crate::math::axis_angle([0.0, 1.0, 0.0], data.yaw);
+        let local = crate::math::trs([0.0; 3], turn, [data.scale; 3]);
+        let placed: Vec<[f32; 3]> = m
+            .positions
+            .iter()
+            .map(|&p| crate::math::point(&local, p))
+            .collect();
+        let floor = placed.iter().map(|p| p[1]).fold(f32::MAX, f32::min);
+        let tris: Vec<[[f32; 3]; 3]> = m
+            .indices
+            .chunks_exact(3)
+            .map(|t| {
+                std::array::from_fn(|k| {
+                    let p = placed[t[k] as usize];
+                    [p[0], p[1] - floor, p[2]]
+                })
+            })
+            .collect();
+        let joined = joined_faces(&tris);
+        Self {
+            paint,
+            original,
+            tris,
+            joined,
+            undo: Vec::new(),
+            redo: Vec::new(),
+            stroke: false,
+        }
+    }
+
+    pub fn paint(&self) -> &Paint {
+        &self.paint
+    }
+
+    /// The painted level's triangles (model space, metres).
+    pub fn triangles(&self) -> &[[[f32; 3]; 3]] {
+        &self.tris
+    }
+
+    /// Each face's colour (sRGB bytes) from its slot.
+    pub fn face_colors(&self) -> Vec<[u8; 3]> {
+        let slots = self.paint.slot_bytes();
+        self.paint
+            .faces
+            .iter()
+            .map(|&s| slots[usize::from(s).min(PAINT_SLOTS - 1)])
+            .collect()
+    }
+
+    /// The model's bounds: (min, max) corners.
+    pub fn bounds(&self) -> ([f32; 3], [f32; 3]) {
+        let mut lo = [f32::MAX; 3];
+        let mut hi = [f32::MIN; 3];
+        for p in self.tris.iter().flatten() {
+            for k in 0..3 {
+                lo[k] = lo[k].min(p[k]);
+                hi[k] = hi[k].max(p[k]);
+            }
+        }
+        (lo, hi)
+    }
+
+    /// The face a ray from `origin` along `dir` hits first, and the point it hits.
+    pub fn hit(&self, origin: [f32; 3], dir: [f32; 3]) -> Option<(usize, [f32; 3])> {
+        let mut best: Option<(usize, f32)> = None;
+        for (i, t) in self.tris.iter().enumerate() {
+            let rel = t.map(|v| std::array::from_fn(|k| v[k] - origin[k]));
+            if let Some(s) = ray_triangle(dir, &rel)
+                && best.is_none_or(|(_, b)| s < b)
+            {
+                best = Some((i, s));
+            }
+        }
+        best.map(|(i, s)| (i, std::array::from_fn(|k| origin[k] + dir[k] * s)))
+    }
+
+    fn begin_change(&mut self) {
+        if !self.stroke {
+            self.undo.push(self.paint.clone());
+            self.redo.clear();
+            self.stroke = true;
+        }
+    }
+
+    /// Ends a stroke (the button released): the next change is a new undo step.
+    pub fn end_stroke(&mut self) {
+        self.stroke = false;
+    }
+
+    /// Paints with `slot` every face whose centre is within `radius_m` of where the ray hits.
+    /// Whether any face changed.
+    pub fn brush(&mut self, origin: [f32; 3], dir: [f32; 3], slot: u8, radius_m: f32) -> bool {
+        if usize::from(slot) >= PAINT_SLOTS {
+            return false;
+        }
+        let Some((_, at)) = self.hit(origin, dir) else {
+            return false;
+        };
+        let near: Vec<usize> = self
+            .tris
+            .iter()
+            .enumerate()
+            .filter(|(i, t)| {
+                let c: [f32; 3] = std::array::from_fn(|k| (t[0][k] + t[1][k] + t[2][k]) / 3.0);
+                dist2(c, at) <= radius_m * radius_m && self.paint.faces[*i] != slot
+            })
+            .map(|(i, _)| i)
+            .collect();
+        if near.is_empty() {
+            return false;
+        }
+        self.begin_change();
+        for i in near {
+            self.paint.faces[i] = slot;
+        }
+        true
+    }
+
+    /// Fills with `slot` the hit face and every face joined to it by an edge in its slot (one
+    /// undo step). Whether any face changed.
+    pub fn fill(&mut self, origin: [f32; 3], dir: [f32; 3], slot: u8) -> bool {
+        if usize::from(slot) >= PAINT_SLOTS {
+            return false;
+        }
+        let Some((start, _)) = self.hit(origin, dir) else {
+            return false;
+        };
+        let from = self.paint.faces[start];
+        if from == slot {
+            return false;
+        }
+        self.end_stroke();
+        self.begin_change();
+        let mut todo = vec![start];
+        while let Some(i) = todo.pop() {
+            if self.paint.faces[i] != from {
+                continue;
+            }
+            self.paint.faces[i] = slot;
+            todo.extend(
+                self.joined[i]
+                    .iter()
+                    .map(|&j| j as usize)
+                    .filter(|&j| self.paint.faces[j] == from),
+            );
+        }
+        self.end_stroke();
+        true
+    }
+
+    /// Slot `k`'s colour (a paint ramp): every face painted with it changes (one undo step).
+    pub fn set_slot(&mut self, k: usize, ramp: &str) -> bool {
+        if k >= PAINT_SLOTS || !PAINT_RAMPS.contains(&ramp) || self.paint.slots[k] == ramp {
+            return false;
+        }
+        self.end_stroke();
+        self.begin_change();
+        self.paint.slots[k] = ramp.to_string();
+        self.end_stroke();
+        true
+    }
+
+    pub fn undo(&mut self) -> bool {
+        self.end_stroke();
+        let Some(p) = self.undo.pop() else {
+            return false;
+        };
+        self.redo.push(std::mem::replace(&mut self.paint, p));
+        true
+    }
+
+    pub fn redo(&mut self) -> bool {
+        self.end_stroke();
+        let Some(p) = self.redo.pop() else {
+            return false;
+        };
+        self.undo.push(std::mem::replace(&mut self.paint, p));
+        true
+    }
+
+    /// Back to the model's own colours (an undo step).
+    pub fn reset(&mut self) -> bool {
+        if self.paint == self.original {
+            return false;
+        }
+        self.end_stroke();
+        self.begin_change();
+        self.paint = self.original.clone();
+        self.end_stroke();
+        true
+    }
+}
+
+/// Faces joined by an edge (vertices matched by position, to a 1/64 of the model's unit).
+fn joined_faces(tris: &[[[f32; 3]; 3]]) -> Vec<Vec<u32>> {
+    let key = |p: [f32; 3]| p.map(|v| (v * 1024.0).round() as i64);
+    let mut by_edge: std::collections::HashMap<([i64; 3], [i64; 3]), Vec<u32>> =
+        std::collections::HashMap::new();
+    for (i, t) in tris.iter().enumerate() {
+        for e in 0..3 {
+            let (a, b) = (key(t[e]), key(t[(e + 1) % 3]));
+            by_edge
+                .entry((a.min(b), a.max(b)))
+                .or_default()
+                .push(i as u32);
+        }
+    }
+    let mut joined = vec![Vec::new(); tris.len()];
+    for faces in by_edge.values() {
+        for &a in faces {
+            for &b in faces {
+                if a != b && !joined[a as usize].contains(&b) {
+                    joined[a as usize].push(b);
+                }
+            }
+        }
+    }
+    joined
+}
+
+/// The distance along `d` from the origin to triangle `t` (Möller–Trumbore), either side.
+fn ray_triangle(d: [f32; 3], t: &[[f32; 3]; 3]) -> Option<f32> {
+    let sub = |a: [f32; 3], b: [f32; 3]| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    let cross = |a: [f32; 3], b: [f32; 3]| {
+        [
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+        ]
+    };
+    let dot = |a: [f32; 3], b: [f32; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let (e1, e2) = (sub(t[1], t[0]), sub(t[2], t[0]));
+    let p = cross(d, e2);
+    let det = dot(e1, p);
+    if det.abs() < 1e-12 {
+        return None;
+    }
+    let inv = 1.0 / det;
+    let s = sub([0.0; 3], t[0]);
+    let u = dot(s, p) * inv;
+    if !(0.0..=1.0).contains(&u) {
+        return None;
+    }
+    let q = cross(s, e1);
+    let v = dot(d, q) * inv;
+    if v < 0.0 || u + v > 1.0 {
+        return None;
+    }
+    let dist = dot(e2, q) * inv;
+    (dist > 0.0).then_some(dist)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -208,5 +484,61 @@ mod tests {
             assert_eq!(faces.len(), model.level(level).indices.len() / 3);
             assert!(faces.iter().all(|&f| f == 3));
         }
+    }
+
+    #[test]
+    fn the_editor_paints_the_model_where_it_is_aimed() {
+        // face-a-only: model space, no face frame (the Settings pane's painter, owner 2026-12-13).
+        let (data, model) = crate::model(crate::PLAYER).unwrap();
+        let mut e = Editor::new(data, model, None);
+        let before = e.paint().clone();
+        // Life size, the soles at 0, about 1.8 m tall, facing +z.
+        let (lo, hi) = e.bounds();
+        assert!(
+            lo[1].abs() < 1e-4 && (1.4..2.4).contains(&hi[1]),
+            "{lo:?} {hi:?}"
+        );
+        // Aimed from 3 m in front at the chest.
+        let chest = hi[1] * 0.6;
+        let (origin, dir) = ([0.0, chest, 3.0], [0.0, 0.0, -1.0]);
+        let (face, at) = e.hit(origin, dir).expect("the chest is hit");
+        assert!(at[2] > 0.0 && at[2] < 0.6, "the front is hit first: {at:?}");
+        let slot = (before.faces[face] + 1) % PAINT_SLOTS as u8;
+        assert!(e.brush(origin, dir, slot, 0.05));
+        e.end_stroke();
+        let painted: Vec<usize> = (0..before.faces.len())
+            .filter(|&i| e.paint().faces[i] != before.faces[i])
+            .collect();
+        assert!(
+            painted.contains(&face) && painted.len() < 80,
+            "{}",
+            painted.len()
+        );
+        // A miss paints nothing.
+        assert!(!e.brush(origin, [0.0, 0.0, 1.0], slot, 0.05));
+        // A fill over the patch: those faces (and same-slot neighbours) change, in one step.
+        let other = (slot + 1) % PAINT_SLOTS as u8;
+        assert!(e.fill(origin, dir, other));
+        assert!(painted.iter().all(|&i| e.paint().faces[i] == other));
+        assert_eq!(
+            e.face_colors()[face],
+            e.paint().slot_bytes()[usize::from(other)]
+        );
+        // Undo steps back through the fill and the stroke, redo forward, reset to the model's.
+        assert!(e.undo() && e.undo());
+        assert_eq!(e.paint(), &before);
+        assert!(!e.undo());
+        assert!(e.redo());
+        assert_ne!(e.paint(), &before);
+        assert!(e.reset());
+        assert_eq!(e.paint(), &before);
+        assert!(e.set_slot(0, "skin_deep") && e.paint().slots[0] == "skin_deep");
+        assert!(!e.set_slot(0, "no_such_ramp"));
+        // A paint that doesn't fit the model opens as the model's colours.
+        let short = Paint {
+            slots: before.slots.clone(),
+            faces: vec![0; 3],
+        };
+        assert_eq!(Editor::new(data, model, Some(short)).paint(), &before);
     }
 }

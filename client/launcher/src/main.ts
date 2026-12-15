@@ -10,6 +10,7 @@ import { withRoute } from '../../src/ui/launch';
 import { LAUNCH_AT_KEY } from '../../src/ui/loadingStages';
 import { changesView } from '../../src/ui/changesView';
 import { showMenu, type PingServer } from '../../src/ui/menuPage';
+import type { PaneDeps } from '../../src/ui/characterPane';
 import { isBuildOf, parseManifest, type BuildEntry, type Manifest } from './manifest';
 import {
   canRegenerate,
@@ -252,6 +253,18 @@ function menu(manifest: Manifest, pinned?: BuildEntry): void {
                 /* @vite-ignore */ new URL('tools.js', buildUrl(latest.version)).href
               )) as { ping: PingServer }
             ).ping,
+        }
+      : {}),
+    // The Character pane's engine from the same build's tools.js (older builds have none).
+    ...(latest
+      ? {
+          paneDeps: async () => {
+            const tools = (await import(
+              /* @vite-ignore */ new URL('tools.js', buildUrl(latest.version)).href
+            )) as { paneDeps?: () => Promise<PaneDeps> };
+            if (!tools.paneDeps) throw new Error(`Dwell ${latest.version} has no Character pane`);
+            return tools.paneDeps();
+          },
         }
       : {}),
     canRegenerate: (world) => canRegenerate(manifest, index.get(world.id)?.appVersion ?? null),

@@ -17,6 +17,39 @@ cannons only hold rules." The 2026-11-18 hold ("Put a hold on everything except 
 failures, the queued items and the owner's list of 2026-11-23 are all workable again. (The parked cold desert fix rides
 the deep-seas line, PR #1109.)
 
+## The Character painter rebuilt as a Settings pane (owner, 2026-12-13)
+
+"The character painter sucks. All kinds of bugs in it. Make a much less integrated version of it with a simple pane
+that allows basic camera adjustments instead of free flying. Shouldn't be a real player driving it. And it should be
+useable from within the settings menu." Replaces CHARACTERS.md §9.4's
+in-world painter (the 30 m giant on a stage, flown round with theater's free camera).
+Answers (owner, 2026-12-13):
+- Where: "In Settings, everywhere": a preview canvas inside Settings → Character with its own light renderer of the
+  60 % mesh, working on the title screen (no WASM, no world) and in a world alike; no player drives it.
+- Camera: "Drag to orbit, Zoom slider / wheel, View preset buttons, Pan / height" (turntable drag, zoom from the whole
+  body to close-ups, front/back/left/right/top/below presets, the focus moved up and down the body).
+- Painting: "Same as now": 7 palette slots, brush and connected fill, undo/redo/reset, face by face on the 60 % mesh;
+  the saved look (`dwell.look`) and the network's look unchanged.
+- The old painter: "Remove it" (the stage, the giant and the fly-camera painter go; the pane is the only painter).
+
+- Bugs the old one had (owner, 2026-12-13): "camera rotation directions being inverted, panes getting locked open,
+  losing your mouse aiming because it did or didn't swap back from player to cursor controls" (BUGS.md #261), and "it
+  doesn't seem to equally update the first person player and the third person player (driving a boat)" (BUGS.md #260).
+- Controller: "yes controller support is a must" (the pane driven by a controller too; touch not asked).
+
+**Owner should see:** Settings → Character (from the title screen or in a world) shows your character in a small
+preview you drag to turn, zoom and move up and down, with view buttons (front, back, sides, top, below), all also by
+controller; you paint
+faces with the 7 slots, brush and fill, undo and reset there; the look is kept and others see it in a world; no giant,
+no stage, no flying; leaving Settings gives the mouse back to the player's aim; at a ship's helm your third-person body
+wears the same paint as your first-person arms.
+Built 2026-12-13 (branch `claude/beautiful-hypatia-96tpyq`; CHARACTERS.md §9.4): `ui/characterPane.ts` (WebGL2
+preview, data `shared/characters/pane.json`), the WASM `PaintPane` over `dwell_models::paint::Editor`, the launcher's
+menu through `tools.js` `paneDeps`; the old painter removed. Tests: `characterPane.test.ts` (drag direction red with the
+turn inverted, the controller's take and give-back, letting go when left), `paint.rs`
+`the_editor_paints_the_model_where_it_is_aimed`, `looks.rs` (#260, red → green), the main-menu e2e's Character page.
+Checked in Chrome from the title screen (turn, paint, fill, Below view, the look saved). Waiting on the owner's look.
+
 ## The moon rolled back; the planet the default again (owner, 2026-12-12)
 
 "I'm going to roll back our decisions about the moon. We had a really good start with the world as it was and I sort of

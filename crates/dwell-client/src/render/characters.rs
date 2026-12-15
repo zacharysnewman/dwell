@@ -312,8 +312,6 @@ pub struct CharacterStats {
 }
 
 pub struct CharacterRenderer {
-    /// The Character painter's giant, drawn as the only skinned body while it paints.
-    stage: Option<super::skinned::SkinnedDraw>,
     character: &'static Character,
     look: &'static str,
     pipeline: crate::render::pipeline::Lazy,
@@ -770,8 +768,6 @@ pub fn creature_draw(
         idle_pose: c.pose,
         tint: c.tint,
         paint: 0,
-        size: 1.0,
-        rest: false,
     };
     (draw, held)
 }
@@ -1169,7 +1165,6 @@ impl CharacterRenderer {
             samples,
         );
         Self {
-            stage: None,
             skinned,
             creatures: Vec::new(),
             character,
@@ -1356,8 +1351,6 @@ impl CharacterRenderer {
                         idle_pose: None,
                         tint: crate::render::skinned::NO_TINT,
                         paint: d.paint,
-                        size: 1.0,
-                        rest: false,
                     },
                     forward: basis.forward(),
                     body: b,
@@ -1396,8 +1389,6 @@ impl CharacterRenderer {
                     idle_pose: None,
                     tint: crate::render::skinned::NO_TINT,
                     paint: d.paint,
-                    size: 1.0,
-                    rest: false,
                 });
                 held_items.push(HeldOnSkin {
                     held: d.held,
@@ -1506,9 +1497,6 @@ impl CharacterRenderer {
             }
             _ => None,
         };
-        if let Some(g) = self.stage {
-            skinned.push(g);
-        }
         let (hands, arms_hand) = self.skinned.prepare(
             device,
             queue,
@@ -1703,11 +1691,6 @@ impl CharacterRenderer {
     /// The Model detail setting (ADR 0070 §10): the skinned bodies' level.
     pub fn set_model_detail(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, level: usize) {
         self.skinned.set_level(device, queue, level);
-    }
-
-    /// The Character painter's giant (None: no stage): drawn as the only skinned body.
-    pub fn set_stage(&mut self, giant: Option<super::skinned::SkinnedDraw>) {
-        self.stage = giant;
     }
 
     /// The players' paints drawn now and your own's key (the Character painter).
@@ -2076,8 +2059,6 @@ mod tests {
                         idle_pose: None,
                         tint: crate::render::skinned::NO_TINT,
                         paint: 0,
-                        size: 1.0,
-                        rest: false,
                     };
                     let place = body_matrix(&d, data, [0.0; 3]);
                     let p = dwell_models::anim::Player::new(data, model, "idle");
@@ -2979,8 +2960,6 @@ mod tests {
                 idle_pose: None,
                 tint: crate::render::skinned::NO_TINT,
                 paint: 0,
-                size: 1.0,
-                rest: false,
             }
         }
 

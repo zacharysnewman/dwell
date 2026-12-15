@@ -1360,7 +1360,11 @@ export class SettingsMenu {
       this.refreshDebug();
       // Keyboard and controller start on the page shown's tab (GAMEPAD.md: menus by controller).
       this.tabs.querySelector<HTMLElement>('.gm-tab[aria-selected="true"]')?.focus();
-    } else this.leaveController?.();
+      if (this.pages.get('character')?.page.hidden === false) this.characterShow?.();
+    } else {
+      this.leaveController?.();
+      this.leaveCharacter?.();
+    }
     this.onOpenChange?.(open);
   }
 
@@ -1446,28 +1450,29 @@ export class SettingsMenu {
     });
   }
 
-  /** Adds the Character page (docs/CHARACTERS.md §9.4): opens the painter. */
-  addCharacterPage(enter: () => boolean): void {
+  /**
+   * Adds the Character page (docs/CHARACTERS.md §9.4): the Character pane (ui/characterPane.ts),
+   * `onShow` each time the page is shown, `onLeave` when another page is shown or the menu closes.
+   */
+  addCharacterPage(pane: HTMLElement, onShow: () => void, onLeave: () => void): void {
     const page = el('section');
-    const b = el('button', 'block-button', 'Paint your character');
-    b.type = 'button';
-    b.id = 'menu-character-paint';
-    b.addEventListener('click', () => {
-      this.setOpen(false);
-      enter();
-    });
     page.append(
       el(
         'p',
         'gm-lead',
-        'Fly round your character as a giant and paint it face by face from seven colours. ' +
-          'Others see your look.',
+        'Paint your character face by face from seven colours. In a world, others see your look.',
       ),
-      b,
+      pane,
     );
     this.addPage('character', page);
-    this.pages.get('character')?.tab.setAttribute('id', 'menu-character');
+    const tab = this.pages.get('character')?.tab;
+    tab?.setAttribute('id', 'menu-character');
+    this.characterShow = onShow;
+    this.leaveCharacter = onLeave;
   }
+
+  private characterShow: (() => void) | null = null;
+  private leaveCharacter: (() => void) | null = null;
 
   /** Adds the Host page (local worlds, Phase 5c): `panel` is ui/hostPanel.ts's. */
   addHostPanel(panel: HTMLElement): void {
@@ -1516,6 +1521,12 @@ export class SettingsMenu {
     const tab = this.pages.get('structures')?.tab;
     tab?.setAttribute('id', 'menu-structures');
     tab?.addEventListener('click', onShow);
+  }
+
+  /** Opens the menu on the Character page, as its tab does. */
+  openCharacter(): void {
+    this.setOpen(true);
+    this.pages.get('character')?.tab.click();
   }
 
   /** Opens the menu on the Structures page, as its tab does (the touch region bar's Save). */
@@ -1623,6 +1634,7 @@ export class SettingsMenu {
 
   private show(name: Page): void {
     if (name !== 'controller') this.leaveController?.();
+    if (name !== 'character') this.leaveCharacter?.();
     for (const [n, { tab, page }] of this.pages) {
       page.hidden = n !== name;
       tab.setAttribute('aria-selected', String(n === name));
@@ -1630,6 +1642,7 @@ export class SettingsMenu {
     // Reset and Copy JSON under every settings pane, not the other pages.
     this.tail.hidden = !(SETTINGS_PANES as readonly Page[]).includes(name);
     this.pagesBox.scrollTop = 0;
+    if (name === 'character' && this.isOpen) this.characterShow?.();
   }
 
   /** A settings pane: the Graphics pane's preset slider first, then its groups of rows. */

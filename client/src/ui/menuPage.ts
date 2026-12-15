@@ -14,6 +14,7 @@ import { startMenuGamepad } from '../input/gamepad';
 import { loadGamepadSettings, saveGamepadSettings } from '../input/gamepadSettings';
 import { ControllerPanel } from './controllerPanel';
 import { SettingsMenu } from './settingsMenu';
+import { CharacterPane, saveLook, type PaneDeps } from './characterPane';
 import { prefersTouch } from './touchControls';
 import { audio } from '../audio/engine';
 
@@ -41,6 +42,11 @@ export interface MenuPageOptions {
   /** Pings dedicated servers in the server browser; without it they show no round trip. */
   ping?: () => Promise<PingServer>;
   canRegenerate?: (world: WorldMeta) => boolean;
+  /**
+   * The Character pane's engine (Settings → Character, docs/CHARACTERS.md §9.4): this build's WASM,
+   * or the latest build's `tools.js`; without it the page says it can't paint here.
+   */
+  paneDeps?: () => Promise<PaneDeps>;
 }
 
 /** Local storage, or null where it is blocked. */
@@ -122,6 +128,24 @@ export function showMenu(options: MenuPageOptions): MainMenu {
     },
   );
   addWorldPages(settings);
+  // Settings → Character: your look painted here is kept and worn in the next world you open.
+  const paneDeps = options.paneDeps;
+  const character = new CharacterPane(
+    document,
+    paneDeps ?? (() => Promise.reject(new Error('this launcher has no painter'))),
+    (look) => {
+      saveLook(look, storage());
+    },
+    storage(),
+  );
+  settings.addCharacterPage(
+    character.element,
+    () => void character.show(),
+    () => {
+      character.hide();
+    },
+  );
+  pad.takeover = (buttons, axes, now) => character.pad(buttons, axes, now);
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     // Esc (a controller's B) closes Settings, else goes back a page (ui/menuNav.ts).
