@@ -2077,33 +2077,43 @@ fn slope_under(cells: &Cells<'_>, [x, y, z]: [i32; 3]) -> Option<&'static ShapeI
         .then_some(def)
 }
 
-/// A film over a slope (`slope_under`): the shape's upward faces, a film's thickness over them
-/// in the cell below, so the film lies on the ramp instead of standing flat at its top.
+/// Whether a liquid kind is thin enough to lie on a slope under it (`slope_under`): up to two
+/// drawn steps (a flowing film's depth varies between one and two eighths; owner, 2026-12-15).
+fn thin_on_slope(k: &Kind) -> bool {
+    k.liquid && k.fill > 0.0 && k.fill <= 0.25 + 1e-9
+}
+
+/// Thin water over a slope (`slope_under`, `thin_on_slope`): the shape's upward faces in the cell
+/// below, each point raised to `height(x, z, ground)` (the cell's x, z in 0..=1 and the ground's
+/// height there in 0..=1 of the cell below; the result relative to the water's cell), so the
+/// water lies on the ramp instead of standing flat at its top, its edges where its neighbours draw
+/// theirs.
 fn film_on_slope(
     b: &mut Builder,
     style: &MaterialStyle,
     def: &ShapeInfo,
     [x, y, z]: [i32; 3],
     flood: [f32; 2],
+    height: &dyn Fn(f64, f64, f64) -> f64,
 ) {
     let (color, tile) = surface(style, 1, 1);
-    let lift = FILM_FILL * (1.0 - style.surface_drop);
     for f in faces_of(def) {
         if f.tag == 3 {
             continue;
         }
-        let pts: Vec<[f64; 3]> = f.v[..usize::from(f.count)]
+        let ground: Vec<[f64; 3]> = f.v[..usize::from(f.count)]
             .iter()
-            .map(|p| {
-                [
-                    f64::from(p[0]),
-                    f64::from(p[1]) - 1.0 + lift,
-                    f64::from(p[2]),
-                ]
-            })
+            .map(|p| p.map(f64::from))
+            .collect();
+        if polygon_normal(&ground)[1] < 0.3 {
+            continue;
+        }
+        let pts: Vec<[f64; 3]> = ground
+            .iter()
+            .map(|p| [p[0], height(p[0], p[2], p[1]), p[2]])
             .collect();
         let normal = polygon_normal(&pts);
-        if normal[1] < 0.3 {
+        if normal[1] <= 0.0 {
             continue;
         }
         let at = [f64::from(x), f64::from(y), f64::from(z)];
@@ -3604,12 +3614,20 @@ fn mesh_cells(
                     }
                     // A film over a ramp lies on the ramp: its top drawn along the slope, no
                     // other face (they would stand at the ramp's top).
-                    if is_film(&k)
+                    if thin_on_slope(&k)
                         && let Some(def) = slope_under(&cells, cell)
                     {
                         if face == 2 {
                             let lit = cells.flood.cell([nx, ny, nz]);
-                            film_on_slope(&mut transparent, &k.style, def, cell, lit);
+                            let lift = k.fill * (1.0 - k.style.surface_drop);
+                            film_on_slope(
+                                &mut transparent,
+                                &k.style,
+                                def,
+                                cell,
+                                lit,
+                                &|_, _, g| g - 1.0 + lift,
+                            );
                         }
                         continue;
                     }
@@ -4116,11 +4134,34 @@ fn smooth_surface(
             let k = cells.kind(cx, w.top, cz);
             let style = k.style;
             // a film over a ramp lies on the ramp (`film_on_slope`), no flat top or walls
-            if is_film(&k)
+            // Thin water over a ramp lies on the ramp (`film_on_slope`), no flat top or walls; its
+            // corners at the ramp's top where its neighbours there draw theirs (`corner` from its
+            // own level), those at its foot where the water below draws its (`corner` from the
+            // level a step down), so no gap opens between it and the flat water round it.
+            if thin_on_slope(&k)
                 && let Some(def) = slope_under(cells, [cx, w.top, cz])
             {
                 let lit = cells.flood.cell([cx, w.top + 1, cz]);
-                film_on_slope(b, &style, def, [cx, w.top, cz], lit);
+                let own = f64::from(w.level) / CELL_H;
+                let row = f64::from(w.top);
+                let lift = own - row;
+                let foot = own - 1.0;
+                let at_corner = |i: i32, j: i32, from: f64| {
+                    let c = corner(i, j, from);
+                    if c.is_finite() { c } else { from }
+                };
+                let height = |px: f64, pz: f64, g: f64| -> f64 {
+                    let on_corner = (px == 0.0 || px == 1.0) && (pz == 0.0 || pz == 1.0);
+                    let (i, j) = (cx + px as i32, cz + pz as i32);
+                    if on_corner && g >= 1.0 - 1e-9 {
+                        at_corner(i, j, own) - row
+                    } else if on_corner && g <= 1e-9 {
+                        at_corner(i, j, foot) - row
+                    } else {
+                        g - 1.0 + lift
+                    }
+                };
+                film_on_slope(b, &style, def, [cx, w.top, cz], lit, &height);
                 continue;
             }
             let own = f64::from(w.level) / CELL_H;

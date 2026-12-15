@@ -4681,3 +4681,70 @@ fn a_film_over_a_ramp_lies_on_its_slope_and_is_marked_a_film() {
         "smooth: deep water not"
     );
 }
+
+// face-a-only: the mesher works face-locally.
+#[test]
+fn thin_water_on_a_ramp_meets_the_flat_water_round_it_without_a_gap() {
+    //! Owner, 2026-12-15: "Slopes with thin water gap against flats with thin water". A flowing
+    //! film is one or two eighths deep from column to column; the ramp's water must meet the
+    //! smooth surface's corners on the terrace above and the water below it, at any mix.
+    let one = dwell_blocks::parse_state("dwell:water[fill=1]").expect("an eighth");
+    let two = dwell_blocks::parse_state("dwell:water[fill=2]").expect("two eighths");
+    let ramp = require("dwell:stone_ramp[facing=east,flooded=false,half=bottom,shape=ramp]");
+    let flags = ChunkFlags {
+        smooth_water: true,
+        ..ChunkFlags::default()
+    };
+    for (high, on_ramp, low) in [
+        (two, one, one),
+        (one, two, two),
+        (two, two, one),
+        (one, one, two),
+    ] {
+        let mut cells = Vec::new();
+        for z in 1..7 {
+            for x in 1..4 {
+                cells.push((x, 1, z, stone()));
+                cells.push((x, 2, z, stone()));
+                cells.push((x, 3, z, high));
+            }
+            cells.push((4, 1, z, stone()));
+            cells.push((4, 2, z, ramp));
+            cells.push((4, 3, z, on_ramp));
+            for x in 5..8 {
+                cells.push((x, 1, z, stone()));
+                cells.push((x, 2, z, low));
+            }
+        }
+        let m = in_cells(
+            super::mesh_chunk_flags(&voxels(&cells), &[], false, [0; 3], &[], None, flags)
+                .expect("meshes"),
+        )
+        .transparent;
+        // every upward face's vertex heights at each corner along the ramp's two edges
+        let mut at: std::collections::BTreeMap<(i32, i32), Vec<f64>> = Default::default();
+        for t in m.indices.chunks(3) {
+            let n = normal_of(&m.positions, t[0], t[1], t[2]);
+            let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+            if n[1] / len < 0.3 {
+                continue;
+            }
+            for &i in t {
+                let [x, y, z] = vertex(&m.positions, i);
+                if (x == 4.0 || x == 5.0) && (2.0..=5.0).contains(&z) {
+                    at.entry((x as i32, z as i32)).or_default().push(y);
+                }
+            }
+        }
+        assert_eq!(at.len(), 8, "the tops reach both edges: {at:?}");
+        for ((x, z), ys) in &at {
+            let (lo, hi) = ys
+                .iter()
+                .fold((f64::MAX, f64::MIN), |(a, b), &y| (a.min(y), b.max(y)));
+            assert!(
+                hi - lo < 1e-3,
+                "{high}/{on_ramp}/{low}: the tops at ({x}, {z}) meet at one height: {ys:?}"
+            );
+        }
+    }
+}

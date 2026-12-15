@@ -17,7 +17,12 @@ the mesher marks film tops (`SHORE_FILM`) and the shader leaves only those witho
 slope (`film_on_slope`, cell tops and the smooth surface); ramps flood only from water on a lower floor. Tests:
 `a_film_on_the_ramps_high_side_leaves_it_dry` (dwell-sim, red: the ramps flooded) and
 `a_film_over_a_ramp_lies_on_its_slope_and_is_marked_a_film` (dwell-mesh, red: flat sides, no mark). Owner should see:
-the foam lines back along shores; films lying along ramps. Shots sent; waiting on the owner's look.
+the foam lines back along shores; films lying along ramps. Shots sent; waiting on the owner's look. Then (owner, same day): "Slopes with
+thin water gap against flats with thin water": a flowing film is one or two eighths deep column to column, and the
+ramp's water (only one eighth was laid on the slope, at its own depth) stood up to 10 cm under the smooth surface's
+corners beside it. Fixed 0.79.25: water up to two eighths deep lies on a ramp, its corners at the ramp's top where the
+surface there draws them and at its foot where the water below does (`thin_water_on_a_ramp_meets_the_flat_water_round_it_without_a_gap`,
+red: a 10 cm step).
 
 ### 261. The Character painter: inverted camera turns, panes locked open, the mouse aim lost (owner, 2026-12-13)
 

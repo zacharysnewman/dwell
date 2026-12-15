@@ -46,8 +46,9 @@ drawn in eighths of a ½ m cell, so a 1 cm film shows as a 6 cm block.
   tops and the smooth surface alike); a film takes no shore foam, the ground under it darker (half) and a little
   glossier, its flow streaks beginning at 0.05 m/s and faint; every other water draws as before, its shore foam
   included (0.79.21–23 chose by the depth under the pixel, which is shallow at every shore too, and lost the foam:
-  BUGS.md #262). Over a ramp (a dry, upright shaped block with an open top) the film lies on the ramp's upward faces
-  (`film_on_slope`), not flat at its top; and a ramp floods only from water whose floor is below half a step into its
+  BUGS.md #262). Over a ramp (a dry, upright shaped block with an open top) water up to two eighths deep lies on the
+  ramp's upward faces (`film_on_slope`), not flat at its top, its corners where the smooth surface round it draws
+  them (at the ramp's top from its own level, at its foot from the water below); and a ramp floods only from water whose floor is below half a step into its
   cell (the low side's), not from a film running over it or the terrace above (`water.rs` `flood_near`).
 - **Wet ground per column** (replacing the 32 m `WeatherGround` tint near the player) from each column's soil water.
 
