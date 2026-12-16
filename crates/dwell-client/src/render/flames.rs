@@ -131,13 +131,15 @@ const KIND_FLECK: u32 = 4;
 /// Lit as the world is, over what is behind (kinds 5–7 are the waterfalls', 8–12 the blasts').
 const KIND_PRECIP: u32 = 13;
 
-/// The rain or snow falling round `eye` (`rate` m of water a second; dwell-look
-/// `weather::fallers`): rain a thin streak upright along the face's down, facing the camera across;
-/// snow a small flake facing it. Returns the vertices and the drops drawn (none when not
-/// `animated`: a CPU adapter draws no weather).
+/// The rain or snow falling round `eye` (`rate` m of water a second): rain the drops' `streaks`
+/// (their centres, world m; dwell-look `weather::rain_view`), each a thin streak upright along the
+/// face's down, facing the camera across; snow (dwell-look `weather::fallers`) a small flake facing
+/// it. Returns the vertices and the drops drawn (none when not `animated`: a CPU adapter draws no
+/// weather).
 pub fn precip_quads(
     rate: f64,
     snow: bool,
+    streaks: &[[f64; 3]],
     eye: [f64; 3],
     basis: &Basis,
     seconds: f64,
@@ -151,9 +153,16 @@ pub fn precip_quads(
     let down = face.vector([0.0, -1.0, 0.0]);
     let t = wrapped(seconds);
     let mut out = Vec::new();
-    let fallers = dwell_look::weather::fallers(&w, eye, face, rate, snow, seconds);
-    for (i, d) in fallers.iter().enumerate() {
-        let rel: [f64; 3] = std::array::from_fn(|k| d.at[k] - eye[k]);
+    let fallers: Vec<[f64; 3]> = if snow {
+        dwell_look::weather::fallers(&w, eye, face, rate, snow, seconds)
+            .iter()
+            .map(|d| d.at)
+            .collect()
+    } else {
+        streaks.to_vec()
+    };
+    for (i, at) in fallers.iter().enumerate() {
+        let rel: [f64; 3] = std::array::from_fn(|k| at[k] - eye[k]);
         if snow {
             let s = 0.5 * w.flake_size_m;
             quad(
@@ -832,6 +841,8 @@ pub struct FlameRenderer {
     pub precip: (f64, bool),
     /// The raindrops' splashes (world point, age 0–1; `Scene::set_splashes`).
     pub splashes: Vec<([f64; 3], f32)>,
+    /// The raindrops falling (each streak's centre, world m; `Scene::set_streaks`).
+    pub streaks: Vec<[f64; 3]>,
     pub precip_drawn: usize,
     /// Whether the motes move (a CPU adapter draws its few, still: `cpu_count`).
     pub(crate) animated: bool,
@@ -999,6 +1010,7 @@ impl FlameRenderer {
             puffs_drawn: 0,
             precip: (0.0, false),
             splashes: Vec::new(),
+            streaks: Vec::new(),
             precip_drawn: 0,
             animated,
         }
@@ -1057,6 +1069,7 @@ impl FlameRenderer {
         let (pq, np) = precip_quads(
             self.precip.0,
             self.precip.1,
+            &self.streaks,
             eye,
             basis,
             seconds,
@@ -1301,12 +1314,20 @@ mod tests {
         };
         let eye = [10.0, 700.0, 10.0];
         let rate = 10.0 / 1000.0 / 3600.0;
-        let (v, n) = precip_quads(rate, false, eye, &basis, 2.0, true);
-        assert!(n > 0 && v.len() == n * QUAD_VERTICES * VERTEX_FLOATS);
-        let (_, s) = precip_quads(rate, true, eye, &basis, 2.0, true);
-        assert_eq!(s, n, "as many flakes as drops");
-        assert_eq!(precip_quads(rate, false, eye, &basis, 2.0, false).1, 0);
-        assert_eq!(precip_quads(0.0, false, eye, &basis, 2.0, true).1, 0);
+        // rain draws the drops' streaks it is given (dwell-look `weather::rain_view`)
+        let streaks = [[11.0, 705.0, 12.0], [9.0, 702.0, 8.0]];
+        let (v, n) = precip_quads(rate, false, &streaks, eye, &basis, 2.0, true);
+        assert!(n == 2 && v.len() == n * QUAD_VERTICES * VERTEX_FLOATS);
+        let (_, s) = precip_quads(rate, true, &[], eye, &basis, 2.0, true);
+        assert!(s > 0, "snow falls by its own fallers");
+        assert_eq!(
+            precip_quads(rate, false, &streaks, eye, &basis, 2.0, false).1,
+            0
+        );
+        assert_eq!(
+            precip_quads(0.0, false, &streaks, eye, &basis, 2.0, true).1,
+            0
+        );
     }
 
     #[test]

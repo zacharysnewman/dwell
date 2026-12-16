@@ -337,6 +337,17 @@ Starting with just springs as headwaters."
    ramp meeting the flat thin water above and below it with no gap or step. Fixed (0.79.25): the ramp's water takes its
    corners from the smooth surface round it, and water up to two eighths deep lies on the ramp (a flowing film varies
    between one and two).
+   Owner (2026-12-15, a photo in rain): "1) There's z fighting between the ground and the thin rain water, I wonder if
+   we should apply the reflective shader to the ground itself instead which would mean no z fighting by reducing the
+   surfaces from 2 to 1? 2) Also, slopes still aren't handled well, they sort of overhang in some cases, not aligning
+   to the slope. 3) Rain drop ripples don't seem to align with the rain drops hitting the ground?" (BUGS.md #263.)
+   **Owner should see:** no flicker where thin water lies on the ground; thin water on every ramp lying on the slope
+   with nothing hanging past it; each ring starting where a falling drop lands.
+   Asked how to fix (1): "Wet ground shader" (thin water no longer its own surface; the ground's own faces, ramps
+   included, take the wet look from where the water lies; deeper water stays a water surface).
+   Owner (2026-12-15): "The ripple rings and falling streaks should use a deterministic random system to align."
+   **Owner should see:** every ring spreading from the spot a streak just fell onto. Built that way: one hashed drop
+   schedule (`dwell_look::weather::drops`, the shader's `drop_rings` its bit-for-bit twin) for streaks, splashes and rings.
 
 
 

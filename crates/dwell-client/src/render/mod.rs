@@ -924,10 +924,12 @@ fn packed_lit(m: &MeshArrays, light: &[f32], flood: &[f32], bare: bool) -> (Vec<
         .collect();
     let lit = (0..count)
         .map(|k| {
+            // w: a cutout's bare flag, or an opaque face's wet ground (`MeshArrays::wet`,
+            // GROUND_WATER.md §4; `terrain_fs`).
             let bare = if bare {
                 m.bare.get(k).copied().unwrap_or(0.0)
             } else {
-                0.0
+                m.wet.get(k).copied().unwrap_or(0.0)
             };
             unorm8x4([light[k], flood[2 * k], flood[2 * k + 1], bare])
         })
@@ -7248,22 +7250,23 @@ pub(crate) fn weather_ground_uniforms(
 /// And the weather's ground (`weather_ground_uniforms`) after them, just before the day/night block.
 pub(crate) const LEAN_FLOATS: usize = 7 * 4 + DRY_HULLS * 3 * 4 + WEATHER_GROUND_FLOATS + 4;
 
-/// The raindrops' ripples on water (shaders.rs `rain_ripples`, GROUND_WATER.md), the vec4 after the
-/// weather's ground: their strength for rain `rate` (m a second; full at `rippleFullMmH`, none in
-/// snow or on a CPU adapter), a ring's cell (m) and its life (s).
+/// The raindrops' rings (shaders.rs `rain_ripples`, GROUND_WATER.md), the vec4 after the weather's
+/// ground: the drops' schedule (dwell-look `weather::drops`) for rain `rate` (m a second): the share
+/// of cycles with a drop (none in snow or on a CPU adapter), a cell (m), a cycle (s) and the cells
+/// across the wrap.
 pub(crate) fn rain_uniform(rate: f64, snow: bool, animated: bool) -> [f32; 4] {
-    let w = dwell_look::weather::WEATHER;
-    let mm_h = rate * 1000.0 * 3600.0;
-    let k = if snow || !animated {
-        0.0
+    use dwell_look::weather::{WEATHER, drop_cell_m, drop_cells, drop_density};
+    let w = WEATHER;
+    let k = if animated {
+        drop_density(&w, rate, snow)
     } else {
-        (mm_h / w.ripple_full_mm_h).clamp(0.0, 1.0)
+        0.0
     };
     [
         k as f32,
-        w.ripple_cell_m as f32,
+        drop_cell_m(&w) as f32,
         w.ripple_life_s as f32,
-        0.0,
+        drop_cells(&w) as f32,
     ]
 }
 
@@ -7625,6 +7628,12 @@ impl crate::game::Scene for Renderer {
     }
     fn set_splashes(&mut self, splashes: Vec<([f64; 3], f32)>) {
         self.flames.splashes = splashes;
+    }
+    fn set_streaks(&mut self, streaks: Vec<[f64; 3]>) {
+        self.flames.streaks = streaks;
+    }
+    fn look_seconds(&self) -> f64 {
+        (crate::render_clock::now_ms() - self.start_ms) / 1000.0
     }
     fn set_precip(&mut self, rate: f64, snow: bool) {
         self.flames.precip = (rate, snow);

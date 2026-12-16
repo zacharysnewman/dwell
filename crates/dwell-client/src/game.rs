@@ -311,6 +311,13 @@ pub trait Scene: TerrainRenderer {
     fn set_precip(&mut self, _rate: f64, _snow: bool) {}
     /// The raindrops' splashes this frame (world point, age 0–1; GROUND_WATER.md).
     fn set_splashes(&mut self, _splashes: Vec<([f64; 3], f32)>) {}
+    /// The raindrops falling this frame (each streak's centre, world m; `weather::rain_view`).
+    fn set_streaks(&mut self, _streaks: Vec<[f64; 3]>) {}
+    /// The render clock's seconds the look runs on (the water's scroll, `frame.fog.z`): the rain's
+    /// drops are scheduled on it, so the shader's rings meet them.
+    fn look_seconds(&self) -> f64 {
+        0.0
+    }
     /// The sky's cloud cover over the eye by the storms (none: the clouds' own coverage).
     fn set_storm_cover(&mut self, _cover: Option<f64>) {}
     /// The weather's ground round the eye (`WeatherGround`): wet ground and snow drawn.
@@ -1012,7 +1019,7 @@ pub struct Game<S: Scene> {
     /// none.
     pub rain_override: Option<f64>,
     /// Each splash spot's surface, found once a slot (GROUND_WATER.md).
-    splash_cache: std::collections::HashMap<(u32, i64), Option<[f64; 3]>>,
+    splash_cache: std::collections::HashMap<(u32, u32, i64), Option<[f64; 3]>>,
     precip_at_ms: f64,
     /// Graphics → Far herds: the far ecology's herds drawn past the near creatures.
     pub far_herds_shown: bool,
@@ -6741,46 +6748,52 @@ impl<S: Scene> Game<S> {
                     ),
                 };
             }
-            // Raindrops' splashes (GROUND_WATER.md): each spot's surface found once a slot (the
-            // first open cell down from over the eye: ground or water), drawn as it ages.
+            // The rain's drops (GROUND_WATER.md, dwell-look `weather::rain_view`): one schedule for
+            // the streaks, the splashes and the water's rings; each drop's surface found once (the
+            // first open cell down from over the eye: ground or water).
             let w = dwell_look::weather::WEATHER;
             let face = FaceFrame::at_height(eye[1]);
             let local = face.point(eye);
-            let spots =
-                dwell_look::weather::splashes(&w, self.precip.0, self.precip.1, now_ms / 1000.0);
-            let mut drawn = Vec::with_capacity(spots.len());
+            let look_s = self.scene.borrow().look_seconds();
             let mut cache = std::mem::take(&mut self.splash_cache);
-            cache.retain(|k, _| spots.iter().any(|s| s.key == *k));
-            for sp in &spots {
-                let at = *cache.entry(sp.key).or_insert_with(|| {
-                    let (x, z) = (local[0] + sp.at[0], local[2] + sp.at[1]);
-                    let top = dwell_world::row_of_m(local[1] + 12.0);
-                    (0..96).find_map(|d| {
-                        let r = top - d;
-                        let c = face.cell([x.floor() as i32, r, z.floor() as i32]);
-                        let m = self.world().get_voxel_if_loaded(c);
-                        let info = dwell_blocks::try_info(m)?;
-                        (info.solid || info.liquid).then(|| {
-                            let fill = if info.liquid && info.fill > 0.0 {
-                                f64::from(info.fill).min(1.0)
-                            } else {
-                                1.0
-                            };
-                            face.point([
-                                x,
-                                dwell_world::m_of_row(r) + fill * dwell_world::CELL_H,
-                                z,
-                            ])
+            let view = dwell_look::weather::rain_view(
+                &w,
+                self.precip.0,
+                self.precip.1,
+                eye,
+                face,
+                look_s,
+                |d| {
+                    *cache.entry(d.key).or_insert_with(|| {
+                        let [x, z] = d.at;
+                        let top = dwell_world::row_of_m(local[1] + 12.0);
+                        (0..96).find_map(|k| {
+                            let r = top - k;
+                            let c = face.cell([x.floor() as i32, r, z.floor() as i32]);
+                            let m = self.world().get_voxel_if_loaded(c);
+                            let info = dwell_blocks::try_info(m)?;
+                            (info.solid || info.liquid).then(|| {
+                                let fill = if info.liquid && info.fill > 0.0 {
+                                    f64::from(info.fill).min(1.0)
+                                } else {
+                                    1.0
+                                };
+                                face.point([
+                                    x,
+                                    dwell_world::m_of_row(r) + fill * dwell_world::CELL_H,
+                                    z,
+                                ])
+                            })
                         })
                     })
-                });
-                if let Some(at) = at {
-                    drawn.push((at, sp.age as f32));
-                }
-            }
+                },
+            );
+            let live: std::collections::HashSet<_> = view.keys.iter().copied().collect();
+            cache.retain(|k, _| live.contains(k));
             self.splash_cache = cache;
             let mut scene = self.scene.borrow_mut();
-            scene.set_splashes(drawn);
+            scene.set_splashes(view.splashes);
+            scene.set_streaks(view.streaks);
             scene.set_precip(self.precip.0, self.precip.1);
             scene.set_storm_cover(Some(self.precip.2));
         }

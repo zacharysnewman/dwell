@@ -1,0 +1,7 @@
+{
+  "changes": [
+    "Thin rain water no longer flickers against the ground: the ground itself turns wet and glossy, reflecting the sky and the sun.",
+    "Thin water on slopes now lies exactly on the slope, with nothing hanging past it.",
+    "Raindrops now ring on water and wet ground exactly where each falling drop lands, and splash there."
+  ]
+}
