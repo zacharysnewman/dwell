@@ -1504,7 +1504,7 @@ body.menu-open #menu-button {
   display: grid;
   grid-template:
     'head head' auto
-    'tabs pages' 1fr
+    'tabs pages' minmax(0, 1fr)
     'foot foot' auto
     / 190px 1fr;
   width: min(1000px, 100%);
@@ -1578,6 +1578,10 @@ body.menu-open #main-menu .mm-shell {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  /* On a short window the middle row shrinks (minmax(0, 1fr)) and the tabs scroll, as the pages
+     do, so the foot (Resume, Quit) stays on screen (BUGS.md #264). */
+  min-height: 0;
+  overflow-y: auto;
   padding: 8px 10px 16px 16px;
 }
 
@@ -2047,7 +2051,7 @@ body.menu-open #main-menu .mm-shell {
     grid-template:
       'head' auto
       'tabs' auto
-      'pages' 1fr
+      'pages' minmax(0, 1fr)
       'foot' auto
       / 1fr;
     width: 100%;

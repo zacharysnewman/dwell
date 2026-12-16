@@ -6,6 +6,12 @@ pins it.
 
 ## Open
 
+### 264. The menu's Resume and Quit cut off on short windows (owner, 2026-12-15)
+
+"The menu options for quitting gets cut off on the bottom of the menu screen for shorter heights, like this Mac when the dock is up, the max view won't show those buttons." Cause: the game menu's sheet is a grid whose middle row (`1fr`) can't shrink below its content, so on a short
+window it pushes the foot (Resume, Quit to main menu) past the sheet's clipped bottom. Owner should see: on a short
+window (the dock up) the menu's Resume and Quit buttons always on screen, the page above them scrolling.
+
 ### 263. Thin water flickers on the ground, overhangs ramps, and its rings miss the drops (owner, 2026-12-15)
 
 "1) There's z fighting between the ground and the thin rain water, I wonder if we should apply the reflective shader to

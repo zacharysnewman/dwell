@@ -229,3 +229,19 @@ test('main menu: joining asks for a join code, an address or an invite link', as
   );
   await expect(page).toHaveURL(/\?debug=1$/);
 });
+
+test('game menu: Resume and Quit stay on screen on a short window', async ({ page }) => {
+  // BUGS.md #264 (owner, 2026-12-15): "The menu options for quitting gets cut off on the bottom of
+  // the menu screen for shorter heights, like this Mac when the dock is up".
+  await page.goto('./?world=flat&seed=77&fresh=1');
+  await expect(page.locator('#menu-button')).toBeVisible({ timeout: 30_000 });
+  await page.locator('#menu-button').click();
+  for (const height of [700, 560, 420]) {
+    await page.setViewportSize({ width: 1280, height });
+    for (const id of ['#menu-quit', '#menu-resume']) {
+      const b = await page.locator(id).boundingBox();
+      expect(b, `${id} at ${height}`).not.toBeNull();
+      expect(b!.y + b!.height, `${id}'s bottom at height ${height}`).toBeLessThanOrEqual(height);
+    }
+  }
+});

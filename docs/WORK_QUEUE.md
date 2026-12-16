@@ -348,6 +348,8 @@ Starting with just springs as headwaters."
    Owner (2026-12-15): "The ripple rings and falling streaks should use a deterministic random system to align."
    **Owner should see:** every ring spreading from the spot a streak just fell onto. Built that way: one hashed drop
    schedule (`dwell_look::weather::drops`, the shader's `drop_rings` its bit-for-bit twin) for streaks, splashes and rings.
+   Owner (2026-12-15): "The menu options for quitting gets cut off on the bottom of the menu screen for shorter heights, like this Mac when the dock is up, the max view won't show those buttons." (BUGS.md #264.) **Owner should see:** Resume and Quit always visible on a short window,
+   the menu's page scrolling above them.
 
 
 
