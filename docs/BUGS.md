@@ -22,6 +22,15 @@ the ground (`FILM_FILL`); the rings are the water shader's own (`rain_ripples`: 
 splashes another hash (`weather::splashes`) and the falling streaks a third (`weather::fallers`), so no ring is tied to a
 drop. Owner should see: no flicker where thin water lies; thin water on ramps lying on the slope; rings where drops land.
 
+Then (owner, 2026-12-16, 0.79.27): "Take another look at ramps, they're still showing with sides and z fighting. Maybe a flat top in some cases too?" Owner should see: no water sides, flat tops or flicker on ramps under
+thin water; a ramp drawn as wet ground unless water really stands over it.
+Causes: thin water at a ramp's foot (an eighth stands over half a step into its cell) flooded the ramp, drawn as a
+cell of water (sides, a sliver fighting the slope); and a ramp flooded by a pool, thin water over it, was filled to its
+top (flat, with sides) under a film. Fixed 0.79.28: thin water floods no ramp (`THIN_STEPS`), and a flooded ramp under
+thin water is wet ground holding water only to the pool beside it. Tests:
+`thin_water_at_a_ramps_foot_leaves_it_dry_and_deeper_water_floods_it` (dwell-sim, red: flooded) and
+`a_flooded_ramp_under_thin_water_holds_only_the_pool_beside_it` (dwell-mesh, red: water at the ramp's top).
+
 ### 262. Shore foam gone, and thin water on slopes drawn flat (owner, 2026-12-15)
 
 "I think we may have broken water edge foam with that change. And slopes with thin water is not rendered with a

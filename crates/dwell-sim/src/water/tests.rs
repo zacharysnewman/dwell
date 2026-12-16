@@ -947,6 +947,53 @@ dwell_world::both_faces!(
 );
 
 dwell_world::both_faces!(
+    fn thin_water_at_a_ramps_foot_leaves_it_dry_and_deeper_water_floods_it(f: FaceFrame) {
+        // Owner, 2026-12-16: "Take another look at ramps, they're still showing with sides and z
+        // fighting. Maybe a flat top in some cases too?" Thin water (an eighth) at a ramp's foot
+        // stood over half a step into its cell and flooded it: the ramp drawn as a cell of water
+        // (sides, a flat top fighting the slope) instead of wet ground. Thin water (up to two
+        // eighths, drawn as wet ground) floods no ramp; water deeper than that does.
+        for (fill, floods) in [(1, false), (2, false), (4, true)] {
+            let mut s = Scene::new(f);
+            let stone = require("dwell:stone");
+            let ramp = f.state(require(
+                "dwell:stone_ramp[facing=east,flooded=false,half=bottom,shape=ramp]",
+            ));
+            s.fill([0, 0, 0], [5, 0, 4], stone);
+            for z in 0..=4 {
+                s.set(6, 0, z, ramp);
+            }
+            s.fill([7, -1, 0], [11, -1, 4], stone);
+            s.fill([12, -1, -1], [12, 2, 5], stone);
+            s.fill([-1, 0, -1], [-1, 2, 5], stone);
+            s.fill([-1, -1, -1], [12, 2, -1], stone);
+            s.fill([-1, -1, 5], [12, 2, 5], stone);
+            s.fill(
+                [7, 0, 0],
+                [11, 0, 4],
+                require(&format!("dwell:water[fill={fill}]")),
+            );
+            s.run(2);
+            s.water.wave(Wave {
+                at: f.point([9.5, m_of_row(BASE) + 0.05, 2.5]),
+                reach: 4.0,
+                speed: 0.3,
+                free: 16.0,
+            });
+            s.run(30);
+            assert!(s.level(9, 2).is_some(), "{fill}/8: the water stays");
+            for z in 0..=4 {
+                assert_eq!(
+                    info(s.get(6, 0, z)).flooded,
+                    floods,
+                    "{fill}/8 at the foot: ramp at z {z}"
+                );
+            }
+        }
+    }
+);
+
+dwell_world::both_faces!(
     fn water_risen_over_leaves_floods_them_and_leaves_above_it_stay_dry(f: FaceFrame) {
         // Owner, 2026-11-07: "underwater leaves z fighting, I think they should be 'flooded'".
         // Leaves (a see-through full block with a `flooded` state) hold water in their gaps: the

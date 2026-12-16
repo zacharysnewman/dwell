@@ -350,6 +350,8 @@ Starting with just springs as headwaters."
    schedule (`dwell_look::weather::drops`, the shader's `drop_rings` its bit-for-bit twin) for streaks, splashes and rings.
    Owner (2026-12-15): "The menu options for quitting gets cut off on the bottom of the menu screen for shorter heights, like this Mac when the dock is up, the max view won't show those buttons." (BUGS.md #264.) **Owner should see:** Resume and Quit always visible on a short window,
    the menu's page scrolling above them.
+   Owner (2026-12-16): "Take another look at ramps, they're still showing with sides and z fighting. Maybe a flat top in some cases too?" (BUGS.md #263, reopened.) **Owner should see:** ramps under thin water wet, with no water
+   sides, flat tops or flicker.
 
 
 

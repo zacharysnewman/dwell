@@ -1,0 +1,5 @@
+{
+  "changes": [
+    "Ramps under thin water no longer show water sides, flat tops or flicker: thin water leaves them as wet ground, and a ramp beside a pool holds water only up to the pool."
+  ]
+}

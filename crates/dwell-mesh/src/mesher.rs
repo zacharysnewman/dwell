@@ -2118,9 +2118,12 @@ pub(crate) fn wet_ground(kinds: &Kinds, padded: &[u16]) -> Option<(Vec<u16>, Vec
                     continue;
                 }
                 let below = kinds.of(padded[padded_index(x, y - 1, z)]);
+                // A flooded ramp too (owner, 2026-12-16: ramps "still showing with sides and z
+                // fighting"): wet over the pool in its open part, which then stands at the water
+                // beside it (`flooded_top`), not full under the thin water over it.
                 let ground = below.style.render == RenderMode::Opaque
                     && !below.liquid
-                    && !below.flooded
+                    && (!below.flooded || below.shape == Shape::Shaped)
                     && match below.shape {
                         Shape::Full => !below.style.octagon,
                         Shape::Shaped => below

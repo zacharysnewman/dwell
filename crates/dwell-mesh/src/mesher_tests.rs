@@ -4682,6 +4682,66 @@ fn thin_water_is_drawn_as_wet_ground_not_a_second_surface() {
 
 // face-a-only: the mesher works face-locally.
 #[test]
+fn a_flooded_ramp_under_thin_water_holds_only_the_pool_beside_it() {
+    //! Owner, 2026-12-16: ramps "still showing with sides and z fighting. Maybe a flat top in some
+    //! cases too?" A ramp flooded by a pool at its foot, thin water running over it from the
+    //! terrace: its open part was drawn full (the water over it covering it), a flat top at the
+    //! ramp's top with sides, and the thin water over it as a film. Now the ramp is wet ground and
+    //! holds water only to the pool's level.
+    let one = dwell_blocks::parse_state("dwell:water[fill=1]").expect("an eighth");
+    let four = dwell_blocks::parse_state("dwell:water[fill=4]").expect("half a cell");
+    let ramp = require("dwell:stone_ramp[facing=east,flooded=true,half=bottom,shape=ramp]");
+    for smooth in [false, true] {
+        let flags = ChunkFlags {
+            smooth_water: smooth,
+            ..ChunkFlags::default()
+        };
+        let mut cells = Vec::new();
+        for z in 1..7 {
+            for x in 1..4 {
+                cells.push((x, 1, z, stone()));
+                cells.push((x, 2, z, stone()));
+                cells.push((x, 3, z, one));
+            }
+            cells.push((4, 1, z, stone()));
+            cells.push((4, 2, z, ramp));
+            cells.push((4, 3, z, one));
+            for x in 5..8 {
+                cells.push((x, 1, z, stone()));
+                cells.push((x, 2, z, four));
+            }
+        }
+        let m = in_cells(
+            super::mesh_chunk_flags(&voxels(&cells), &[], false, [0; 3], &[], None, flags)
+                .expect("meshes"),
+        );
+        for t in m.transparent.indices.chunks(3) {
+            let ps: Vec<[f64; 3]> = t
+                .iter()
+                .map(|&i| vertex(&m.transparent.positions, i))
+                .collect();
+            let over_ramp = ps.iter().all(|p| p[0] >= 4.0 - 1e-6 && p[0] <= 5.0 + 1e-6)
+                && ps.iter().any(|p| p[0] < 5.0 - 1e-6);
+            if over_ramp {
+                assert!(
+                    ps.iter().all(|p| p[1] <= 2.5 + 0.01),
+                    "smooth {smooth}: water over the ramp stands no higher than the pool: {ps:?}"
+                );
+            }
+        }
+        let slope_wet = (0..m.opaque.positions.len() / 3)
+            .filter(|&v| {
+                let x = f64::from(m.opaque.positions[3 * v]);
+                let ny = m.opaque.normals[3 * v + 1];
+                ny > 0.3 && ny < 0.99 && (4.0..=5.0).contains(&x)
+            })
+            .all(|v| m.opaque.wet.get(v).copied().unwrap_or(0.0) > 0.5);
+        assert!(slope_wet, "smooth {smooth}: the ramp's slope wet");
+    }
+}
+
+// face-a-only: the mesher works face-locally.
+#[test]
 fn no_water_hangs_over_a_wet_ramp() {
     //! Owner, 2026-12-15: "slopes still aren't handled well, they sort of overhang in some cases,
     //! not aligning to the slope." Thin water (one or two eighths) on a ramp between terraces of

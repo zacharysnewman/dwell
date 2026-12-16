@@ -49,7 +49,8 @@ drawn in eighths of a ½ m cell, so a 1 cm film shows as a 6 cm block.
   glint, and the rain's rings (`wet_ground`). Every upward face of the ground is wet, a ramp's slope included, so it
   lies on every slope and nothing hangs past it. Deeper water draws as before, its walls standing on the wet ground
   beside it, its shore foam kept; a ramp floods only from water whose floor is below half a step into its cell (the
-  low side's), not from thin water running over it or the terrace above (`water.rs` `flood_near`). Thin water over
+  low side's) and that is deeper than thin water (`THIN_STEPS`, two eighths; `water.rs` `flood_near`; 0.79.28), and a
+  flooded ramp under thin water is wet ground too, its open part holding water only to the pool beside it. Thin water over
   anything else (leaves, a glass ramp) is still drawn as the 1 cm film (`FILM_FILL`, marked `SHORE_FILM`: no foam).
   Not yet: land reflected in the wet ground (the water's screen-space reflection runs in the water pass).
 - **Wet ground per column** (replacing the 32 m `WeatherGround` tint near the player) from each column's soil water.
