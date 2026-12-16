@@ -993,6 +993,7 @@ fn terrain_fs(i: TerrainOut, @builtin(front_facing) front: bool) -> SceneOut {
 const WET_DARKEN: f32 = 0.5;
 const WET_F0: f32 = 0.02;
 const WET_ROUGH: f32 = 0.06;
+const WET_GLOSS: f32 = 0.12;
 fn wet_ground(n: vec3f, rel: vec3f, flood: vec2f) -> vec3f {
     let frag_y = frame.eye.x + rel.y;
     let up = face_at(frag_y);
@@ -1012,7 +1013,8 @@ fn wet_ground(n: vec3f, rel: vec3f, flood: vec2f) -> vec3f {
     let direct = shadow_light(rel, n, terrain_light(1.0, flood).direct);
     let glint = ggx_glint(rn, v, d.sun.xyz, WET_ROUGH, WET_F0) * select(d.sun_b.rgb, d.sun_a.rgb, on_a) * own(d.sun.xyz, up)
         + ggx_glint(rn, v, d.moon.xyz, WET_ROUGH, WET_F0) * select(d.moon_b.rgb, d.moon_a.rgb, on_a) * own(d.moon.xyz, up);
-    return fres * env + glint * direct;
+    // The film's extra gloss (as a water top marked a film had: 0.12 more of what it reflects).
+    return (fres + WET_GLOSS) * env + glint * direct;
 }
 
 // Cutout geometry (docs/TRANSPARENT_BLOCKS.md): the terrain vertex and a `plant` vec4 — how far
