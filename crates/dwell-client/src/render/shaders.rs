@@ -127,8 +127,9 @@ struct Frame {
     // n² soil water (mm), then n² snow (mm of water / 2).
         weather_ground: vec4f,
     weather_cells: array<vec4u, 37>,
-    // Raindrop ripples on water (GROUND_WATER.md; mod.rs `rain_uniform`): x their strength (0–1),
-    // y a ring's cell (m), z its life (s).
+    // The raindrops' rings (GROUND_WATER.md; mod.rs `rain_uniform`, dwell-look `weather::drops`):
+    // x the share of the cells' cycles with a drop (0: no rain), y a cell (m), z a cycle (s), w the
+    // cells across the 1024 m wrap.
     rain: vec4f,
     // The day/night cycle (dwell-look `DaySky`): the sun, moon and stars, the viewer's sky and each
     // face's lights.
@@ -136,34 +137,14 @@ struct Frame {
 };
 @group(0) @binding(0) var<uniform> frame: Frame;
 
-// The raindrops' rings on the water at `xz` (wrapped world m; GROUND_WATER.md): each cell of
-// `frame.rain.y` holds one drop's ring at a hashed place and phase, spreading over its life and
-// fading; the slope they add (x, z), times the rain's strength.
+// The raindrops' rings at `xz` (wrapped world m; GROUND_WATER.md): the rain's drops by their one
+// schedule (dwell-look `weather::drops`, `drop_rings`), so each ring spreads where a streak lands;
+// the slope they add (x, z). None without rain.
 fn rain_ripples(xz: vec2f) -> vec2f {
-    let k = frame.rain.x;
-    if (k <= 0.0) {
+    if (frame.rain.x <= 0.0) {
         return vec2f(0.0);
     }
-    let cell = frame.rain.y;
-    let base = floor(xz / cell);
-    var slope = vec2f(0.0);
-    for (var dz = -1; dz <= 1; dz++) {
-        for (var dx = -1; dx <= 1; dx++) {
-            let c = base + vec2f(f32(dx), f32(dz));
-            let h = fract(sin(vec3f(dot(c, vec2f(12.9898, 78.233)), dot(c, vec2f(39.346, 11.135)), dot(c, vec2f(73.156, 52.235)))) * 43758.5453);
-            let centre = (c + 0.2 + 0.6 * h.xy) * cell;
-            let age = fract(frame.fog.z / frame.rain.z + h.z);
-            let d = xz - centre;
-            let r = length(d);
-            let ring = age * 0.6 * cell;
-            let w = 0.05 * cell;
-            let f = exp(-((r - ring) * (r - ring)) / (w * w)) * (1.0 - age);
-            if (r > 1e-4) {
-                slope += d / r * f * sin((r - ring) / w * 3.0);
-            }
-        }
-    }
-    return slope * 0.7 * k;
+    return drop_rings(xz, frame.fog.z, frame.rain.x, frame.rain.y, frame.rain.z, frame.rain.w);
 }
 
 // A byte of the weather's ground (`frame.weather_cells`), by its index.
@@ -837,7 +818,8 @@ struct TerrainIn {
     @location(3) uv: vec2f,
     @location(4) tile: vec4f,
     // unorm8x4: x the baked ambient light (dwell-mesh sky.rs: corner occlusion × sky visibility),
-    // yz the flood light (dwell-mesh flood.rs: sky and block level as shares of 15).
+    // yz the flood light (dwell-mesh flood.rs: sky and block level as shares of 15), w 1 on wet
+    // ground (dwell-mesh `MeshArrays::wet`; `wet_ground`).
     @location(5) lit: vec4f,
     // The crack overlay (docs/BLOCK_DAMAGE.md §6.3; dwell-mesh `CrackLayer::pack`, unorm8x4): the
     // crack tile's s and t over [−½, 1½], its atlas slot + 1 (/255; 0: none) and strength.
@@ -856,6 +838,8 @@ struct TerrainOut {
     // The crack tile's s and t (0–1 on the tile), its atlas slot + 1 and strength (constant over
     // a face).
     @location(8) crack: vec4f,
+    // 1 on wet ground (`wet_ground`), else 0.
+    @location(9) wet: f32,
 };
 
 @vertex
@@ -871,6 +855,7 @@ fn terrain_vs(v: TerrainIn, @builtin(instance_index) k: u32) -> TerrainOut {
     o.tile = v.tile;
     o.light = v.lit.x;
     o.flood = v.lit.yz;
+    o.wet = v.lit.w;
     o.crack = vec4f(v.crack.xy * CRACK_UV_RANGE + CRACK_UV_MIN, v.crack.z * 255.0, v.crack.w);
     return o;
 }
@@ -982,8 +967,13 @@ fn terrain_fs(i: TerrainOut, @builtin(front_facing) front: bool) -> SceneOut {
         albedo = mix(crust, seam, plate.x) * vcol * draw.tint.rgb;
         crack = plate.x;
     }
+    // Wet ground (`wet_ground`): darker under its water, which shows the sky and the sun.
+    albedo *= mix(1.0, WET_DARKEN, i.wet);
     let lit = terrain_light(i.light, i.flood);
     var o = scene_out(albedo, normalize(n), i.rel, alpha, lit);
+    if (i.wet > 0.5) {
+        o.color = vec4f(o.color.rgb + wet_ground(normalize(n), i.rel, i.flood), o.color.a);
+    }
     // The heat brightens the glowing seams (or a still tile's bright cracks), not the crust.
     let heat = select(1.0, mix(0.15, 1.1 * molten_heat(i.rel.xz + frame.tan.zw, frame.fog.z), crack), molten);
     let shine = tile_glow(i.tile.xy) * heat * select(1.0, mix(1.0, look.w, crack), molten);
@@ -992,6 +982,37 @@ fn terrain_fs(i: TerrainOut, @builtin(front_facing) front: bool) -> SceneOut {
     o.color = vec4f(glowing, o.color.a);
     o.depth = self_lit_depth(frame_depth(o.depth, fade_inked(draw)), tile_glow(i.tile.xy) >= 1.0);
     return o;
+}
+
+// Wet ground (GROUND_WATER.md §4; owner 2026-12-15: the reflective shader on the ground itself,
+// one surface for thin water and the ground under it): the ground darker
+// (WET_DARKEN), and over it what its water sends back, as a water top's: the sky along the
+// reflected view (as bright as the sky light there) by Schlick's Fresnel, and the sun's and
+// moon's glint, the water's ripples and the rain's rings tilting the normal `n` (the face's: a
+// ramp's sheen lies along its slope).
+const WET_DARKEN: f32 = 0.5;
+const WET_F0: f32 = 0.02;
+const WET_ROUGH: f32 = 0.06;
+fn wet_ground(n: vec3f, rel: vec3f, flood: vec2f) -> vec3f {
+    let frag_y = frame.eye.x + rel.y;
+    let up = face_at(frag_y);
+    let slope = rain_ripples(frame.wrap.xy + rel.xz);
+    let rn = normalize(n - vec3f(slope.x, 0.0, slope.y) * up);
+    let v = normalize(-rel);
+    let ndv = max(dot(rn, v), 1e-3);
+    let fres = schlick(ndv, WET_F0);
+    // Reflections below the face's horizon fold back up (the ground would hide them).
+    let seen_up = face_up(up);
+    var r = reflect(-v, rn);
+    r = normalize(r - 2.0 * min(dot(r, seen_up), 0.0) * seen_up);
+    let sky_light = light_curve(flood.x, SKY_CURVE);
+    let env = sky_radiance(r) * sky_light;
+    let d = frame.day;
+    let on_a = up > 0.0;
+    let direct = shadow_light(rel, n, terrain_light(1.0, flood).direct);
+    let glint = ggx_glint(rn, v, d.sun.xyz, WET_ROUGH, WET_F0) * select(d.sun_b.rgb, d.sun_a.rgb, on_a) * own(d.sun.xyz, up)
+        + ggx_glint(rn, v, d.moon.xyz, WET_ROUGH, WET_F0) * select(d.moon_b.rgb, d.moon_a.rgb, on_a) * own(d.moon.xyz, up);
+    return fres * env + glint * direct;
 }
 
 // Cutout geometry (docs/TRANSPARENT_BLOCKS.md): the terrain vertex and a `plant` vec4 — how far
@@ -4127,7 +4148,7 @@ pub fn lava_wgsl() -> String {
 /// entry points.
 pub fn lighting_source() -> String {
     format!(
-        "{}{}const SEA_LEVEL: f32 = {:.1};\nconst AMBIENT_FLOOR: f32 = {:?};\nconst SSAO_BAKED: f32 = {:?};\n{}{}const ATLAS_CELLS: u32 = {}u;\nconst ATLAS_TILES: u32 = {}u;\nconst ATLAS_GUTTER: u32 = {}u;\n{}\n{}\n{}\n{FRAME}\n{}\n{}\n{FRAME_DEPTH}\n{}\n{}\n{COMMON}\n{}\n{}\n",
+        "{}{}const SEA_LEVEL: f32 = {:.1};\nconst AMBIENT_FLOOR: f32 = {:?};\nconst SSAO_BAKED: f32 = {:?};\n{}{}const ATLAS_CELLS: u32 = {}u;\nconst ATLAS_TILES: u32 = {}u;\nconst ATLAS_GUTTER: u32 = {}u;\n{}\n{}\n{}\n{FRAME}\n{}\n{}\n{FRAME_DEPTH}\n{}\n{}\n{COMMON}\n{}\n{}\n{}\n",
         dwell_world::FaceFrame::wgsl(),
         super::face_shading::WGSL,
         world::SEA_LEVEL_M,
@@ -4147,6 +4168,7 @@ pub fn lighting_source() -> String {
         super::point_shadows::wgsl(),
         super::lod_shadows::LOD_SHADOW_WGSL,
         super::shadows::SHADOW_WGSL,
+        dwell_look::weather::drops_wgsl(),
     )
 }
 

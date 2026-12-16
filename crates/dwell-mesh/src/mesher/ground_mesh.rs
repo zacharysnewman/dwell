@@ -115,6 +115,9 @@ pub(super) fn append(
     if !m.cracks.is_empty() {
         m.cracks.resize(m.positions.len() / 3, 0);
     }
+    if !m.wet.is_empty() {
+        m.wet.resize(m.positions.len() / 3, 0.0);
+    }
 }
 
 /// An item's look (`shared/inventory` `look`) as a mesh in metres, item-local (its base's middle at

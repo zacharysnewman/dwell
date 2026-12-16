@@ -6,6 +6,16 @@ pins it.
 
 ## Open
 
+### 263. Thin water flickers on the ground, overhangs ramps, and its rings miss the drops (owner, 2026-12-15)
+
+"1) There's z fighting between the ground and the thin rain water, I wonder if we should apply the reflective shader to
+the ground itself instead which would mean no z fighting by reducing the surfaces from 2 to 1? 2) Also, slopes still
+aren't handled well, they sort of overhang in some cases, not aligning to the slope. 3) Rain drop ripples don't seem to
+align with the rain drops hitting the ground?" (A photo in rain, 0.79.25.) Known: the film is a second surface 1 cm over
+the ground (`FILM_FILL`); the rings are the water shader's own (`rain_ripples`: one per 0.7 m cell, hashed), the
+splashes another hash (`weather::splashes`) and the falling streaks a third (`weather::fallers`), so no ring is tied to a
+drop. Owner should see: no flicker where thin water lies; thin water on ramps lying on the slope; rings where drops land.
+
 ### 262. Shore foam gone, and thin water on slopes drawn flat (owner, 2026-12-15)
 
 "I think we may have broken water edge foam with that change. And slopes with thin water is not rendered with a

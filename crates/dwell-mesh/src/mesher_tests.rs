@@ -4598,96 +4598,94 @@ fn an_eighth_deep_water_cell_is_drawn_as_a_thin_film() {
 
 // face-a-only: the mesher works face-locally (a face-B chunk is meshed face-local and mirrored).
 #[test]
-fn a_film_over_a_ramp_lies_on_its_slope_and_is_marked_a_film() {
-    //! Owner, 2026-12-15: "slopes with thin water is not rendered with a properly rotated thin
-    //! water render" and "we may have broken water edge foam": a film over a ramp was a flat
-    //! top at the ramp's top; a film's top is marked (SHORE_FILM) so the shader leaves only films
-    //! without foam, every other water's shore keeping it.
-    let eighth = dwell_blocks::parse_state("dwell:water[fill=1]").expect("an eighth of water");
+fn thin_water_is_drawn_as_wet_ground_not_a_second_surface() {
+    //! Owner, 2026-12-15: "There's z fighting between the ground and the thin rain water, I
+    //! wonder if we should apply the reflective shader to the ground itself instead" (answered:
+    //! the wet ground shader). Water an eighth deep on the ground, or up to two eighths on a ramp,
+    //! draws no water surface: the ground's upward faces under it are marked wet. Deeper water
+    //! draws as before and marks nothing.
+    let one = dwell_blocks::parse_state("dwell:water[fill=1]").expect("an eighth");
+    let two = dwell_blocks::parse_state("dwell:water[fill=2]").expect("two eighths");
     let ramp = require("dwell:stone_ramp[facing=east,flooded=false,half=bottom,shape=ramp]");
-    let mut cells = Vec::new();
-    for z in 2..6 {
-        cells.push((4, 2, z, ramp));
-        cells.push((4, 3, z, eighth));
-    }
-    let m = mesh(&cells, false).transparent;
-    assert!(!m.indices.is_empty(), "the film is drawn");
-    let film = dwell_look::waterflow::SHORE_FILM;
-    for t in m.indices.chunks(3) {
-        let n = normal_of(&m.positions, t[0], t[1], t[2]);
-        let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
-        assert!(
-            n[1] / len > 0.3 && n[1] / len < 0.99,
-            "every face tilted up with the slope: {n:?}"
-        );
-        for &i in t {
-            let [_, y, _] = vertex(&m.positions, i);
+    let wet_up = |m: &MeshArrays| -> (usize, usize) {
+        // (upward vertices wet, upward vertices dry) at the ground's top (cells 2..3)
+        let mut n = (0, 0);
+        for v in 0..m.positions.len() / 3 {
+            let up = m.normals[3 * v + 1] > 0.3;
+            let y = f64::from(m.positions[3 * v + 1]);
+            if !up || !(2.0..=3.0 + 1e-6).contains(&y) {
+                continue;
+            }
+            if m.wet.get(v).copied().unwrap_or(0.0) > 0.5 {
+                n.0 += 1;
+            } else {
+                n.1 += 1;
+            }
+        }
+        n
+    };
+    for smooth in [false, true] {
+        let flags = ChunkFlags {
+            smooth_water: smooth,
+            ..ChunkFlags::default()
+        };
+        let meshes = |cells: &[(i32, i32, i32, u16)]| {
+            in_cells(
+                super::mesh_chunk_flags(&voxels(cells), &[], false, [0; 3], &[], None, flags)
+                    .expect("meshes"),
+            )
+        };
+        for (ground, water, what) in [
+            (stone(), one, "an eighth on the flat"),
+            (ramp, one, "an eighth on a ramp"),
+            (ramp, two, "two eighths on a ramp"),
+        ] {
+            let mut cells = Vec::new();
+            for z in 2..6 {
+                cells.push((4, 2, z, ground));
+                cells.push((4, 3, z, water));
+            }
+            let m = meshes(&cells);
             assert!(
-                (2.0..=3.05).contains(&y),
-                "on the ramp (cells 2..3), not over its top: {y}"
+                m.transparent.indices.is_empty(),
+                "smooth {smooth}, {what}: no water surface over the ground"
+            );
+            let (wet, dry) = wet_up(&m.opaque);
+            assert!(
+                wet > 0 && dry == 0,
+                "smooth {smooth}, {what}: its top wet ({wet} wet, {dry} dry)"
+            );
+            assert_eq!(
+                m.opaque.wet.len(),
+                m.opaque.positions.len() / 3,
+                "every vertex"
+            );
+            for v in 0..m.opaque.wet.len() {
+                if m.opaque.normals[3 * v + 1] < 0.3 {
+                    assert_eq!(m.opaque.wet[v], 0.0, "{what}: sides and bottoms dry");
+                }
+            }
+        }
+        for (water, what) in [(two, "two eighths on the flat"), (water(), "a full cell")] {
+            let m = meshes(&[(4, 2, 4, stone()), (4, 3, 4, water)]);
+            assert!(
+                !m.transparent.indices.is_empty(),
+                "smooth {smooth}, {what}: drawn as water"
             );
             assert!(
-                crate::shore_of(m.fluids[i as usize]) & film != 0,
-                "marked a film"
+                m.opaque.wet.is_empty(),
+                "smooth {smooth}, {what}: no wet ground"
             );
         }
     }
-    // a flat film is marked too, and a deeper top is not
-    let flat = mesh(&[(4, 2, 4, stone()), (4, 3, 4, eighth)], false).transparent;
-    assert!(
-        flat.fluids
-            .iter()
-            .zip(flat.normals.chunks(3))
-            .filter(|(_, n)| n[1] > 0.5)
-            .all(|(&v, _)| crate::shore_of(v) & film != 0)
-    );
-    let deep = mesh(&[(4, 2, 4, stone()), (4, 3, 4, water())], false).transparent;
-    assert!(deep.fluids.iter().all(|&v| crate::shore_of(v) & film == 0));
-    // the same with the smooth surface (the game's: watertiers.json smoothMeshed)
-    let flags = ChunkFlags {
-        smooth_water: true,
-        ..ChunkFlags::default()
-    };
-    let smooth = |cells: &[(i32, i32, i32, u16)]| {
-        in_cells(
-            super::mesh_chunk_flags(&voxels(cells), &[], false, [0; 3], &[], None, flags)
-                .expect("meshes"),
-        )
-        .transparent
-    };
-    let m = smooth(&cells);
-    assert!(!m.indices.is_empty(), "the smooth film is drawn");
-    for t in m.indices.chunks(3) {
-        let n = normal_of(&m.positions, t[0], t[1], t[2]);
-        let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
-        assert!(
-            n[1] / len > 0.3 && n[1] / len < 0.99,
-            "smooth: tilted with the slope: {n:?}"
-        );
-        assert!(
-            t.iter()
-                .all(|&i| crate::shore_of(m.fluids[i as usize]) & film != 0)
-        );
-    }
-    let flat = smooth(&[(4, 2, 4, stone()), (4, 3, 4, eighth)]);
-    assert!(!flat.fluids.is_empty());
-    assert!(
-        flat.fluids.iter().all(|&v| crate::shore_of(v) & film != 0),
-        "smooth: a flat film marked"
-    );
-    let deep = smooth(&[(4, 2, 4, stone()), (4, 3, 4, water())]);
-    assert!(
-        deep.fluids.iter().all(|&v| crate::shore_of(v) & film == 0),
-        "smooth: deep water not"
-    );
 }
 
 // face-a-only: the mesher works face-locally.
 #[test]
-fn thin_water_on_a_ramp_meets_the_flat_water_round_it_without_a_gap() {
-    //! Owner, 2026-12-15: "Slopes with thin water gap against flats with thin water". A flowing
-    //! film is one or two eighths deep from column to column; the ramp's water must meet the
-    //! smooth surface's corners on the terrace above and the water below it, at any mix.
+fn no_water_hangs_over_a_wet_ramp() {
+    //! Owner, 2026-12-15: "slopes still aren't handled well, they sort of overhang in some cases,
+    //! not aligning to the slope." Thin water (one or two eighths) on a ramp between terraces of
+    //! thin water at any mix: the ramp is wet ground, and no water face lies over its column.
     let one = dwell_blocks::parse_state("dwell:water[fill=1]").expect("an eighth");
     let two = dwell_blocks::parse_state("dwell:water[fill=2]").expect("two eighths");
     let ramp = require("dwell:stone_ramp[facing=east,flooded=false,half=bottom,shape=ramp]");
@@ -4700,6 +4698,7 @@ fn thin_water_on_a_ramp_meets_the_flat_water_round_it_without_a_gap() {
         (one, two, two),
         (two, two, one),
         (one, one, two),
+        (two, two, two),
     ] {
         let mut cells = Vec::new();
         for z in 1..7 {
@@ -4719,32 +4718,32 @@ fn thin_water_on_a_ramp_meets_the_flat_water_round_it_without_a_gap() {
         let m = in_cells(
             super::mesh_chunk_flags(&voxels(&cells), &[], false, [0; 3], &[], None, flags)
                 .expect("meshes"),
-        )
-        .transparent;
-        // every upward face's vertex heights at each corner along the ramp's two edges
-        let mut at: std::collections::BTreeMap<(i32, i32), Vec<f64>> = Default::default();
-        for t in m.indices.chunks(3) {
-            let n = normal_of(&m.positions, t[0], t[1], t[2]);
-            let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
-            if n[1] / len < 0.3 {
-                continue;
-            }
-            for &i in t {
-                let [x, y, z] = vertex(&m.positions, i);
-                if (x == 4.0 || x == 5.0) && (2.0..=5.0).contains(&z) {
-                    at.entry((x as i32, z as i32)).or_default().push(y);
-                }
-            }
-        }
-        assert_eq!(at.len(), 8, "the tops reach both edges: {at:?}");
-        for ((x, z), ys) in &at {
-            let (lo, hi) = ys
+        );
+        for t in m.transparent.indices.chunks(3) {
+            let xs: Vec<f64> = t
                 .iter()
-                .fold((f64::MAX, f64::MIN), |(a, b), &y| (a.min(y), b.max(y)));
+                .map(|&i| vertex(&m.transparent.positions, i)[0])
+                .collect();
+            let inside = xs.iter().any(|&x| x > 4.0 + 1e-6 && x < 5.0 - 1e-6)
+                || (xs.iter().all(|&x| (4.0 - 1e-6..=5.0 + 1e-6).contains(&x))
+                    && xs.iter().any(|&x| x > 4.0 + 1e-6)
+                    && xs.iter().any(|&x| x < 5.0 - 1e-6));
             assert!(
-                hi - lo < 1e-3,
-                "{high}/{on_ramp}/{low}: the tops at ({x}, {z}) meet at one height: {ys:?}"
+                !inside,
+                "{high}/{on_ramp}/{low}: a water face over the ramp's column: {:?}",
+                t.iter()
+                    .map(|&i| vertex(&m.transparent.positions, i))
+                    .collect::<Vec<_>>()
             );
         }
+        let wet = (0..m.opaque.positions.len() / 3)
+            .filter(|&v| {
+                let x = f64::from(m.opaque.positions[3 * v]);
+                m.opaque.normals[3 * v + 1] > 0.3
+                    && m.opaque.normals[3 * v + 1] < 0.99
+                    && (4.0..=5.0).contains(&x)
+            })
+            .all(|v| m.opaque.wet.get(v).copied().unwrap_or(0.0) > 0.5);
+        assert!(wet, "{high}/{on_ramp}/{low}: the ramp's slope wet");
     }
 }

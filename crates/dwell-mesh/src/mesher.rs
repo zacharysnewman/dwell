@@ -86,6 +86,9 @@ pub struct MeshArrays {
     /// overlay (docs/BLOCK_DAMAGE.md §6.3) as four unorm bytes, little-endian: the crack tile's s
     /// and t (over [−½, 1½]), its atlas slot + 1 (0: no crack) and its strength.
     pub cracks: Vec<u32>,
+    /// The opaque mesh only, and empty when no face in it is wet: per vertex, 1 on ground lying
+    /// under thin water (the wet ground, GROUND_WATER.md §4: [`wet_ground`]), else 0.
+    pub wet: Vec<f32>,
     /// The transparent mesh's fluid id per vertex (`crate::NO_FLUID` for a see-through face that
     /// is no fluid's); empty in the opaque mesh.
     pub fluids: Vec<f32>,
@@ -124,6 +127,7 @@ impl MeshArrays {
             + self.flood.len()
             + self.fluids.len()
             + self.cracks.len()
+            + self.wet.len()
             + self.indices.len())
     }
 }
@@ -541,6 +545,18 @@ impl Builder {
         (self.m.positions.len() / 3) as u32
     }
 
+    /// Marks the vertices from `from` on that face up (their normal's y over 0.3) as wet ground
+    /// (`MeshArrays::wet`).
+    fn wet_from(&mut self, from: u32) {
+        let n = self.vertex_count() as usize;
+        self.m.wet.resize(n, 0.0);
+        for v in from as usize..n {
+            if self.m.normals[3 * v + 1] > 0.3 {
+                self.m.wet[v] = 1.0;
+            }
+        }
+    }
+
     /// Tags the vertices added since the last tag with `fluid` (the transparent mesh's `fluids`).
     fn tag_fluid(&mut self, fluid: Option<dwell_blocks::FluidId>) {
         self.tag_fluid_shore(fluid, 0);
@@ -756,6 +772,8 @@ const SURFACE_BIT: i32 = 1 << 30;
 /// Merge-mask flag: a face drawn on its own, merged with none (a fluid's top by a step,
 /// [`top_on_step`]).
 const ALONE_BIT: i32 = 1 << 29;
+/// Merge-mask flag: a top face of wet ground (`wet_ground`), merged with wet tops only.
+const WET_BIT: i32 = 1 << 28;
 
 /// A liquid top cell's solid neighbours in its own row (WATER_RENDERING.md §21): the bits of
 /// `dwell_look::waterflow::SHORE_W`…, face-local (the padded volume is). A top with any is drawn
@@ -2083,6 +2101,47 @@ fn thin_on_slope(k: &Kind) -> bool {
     k.liquid && k.fill > 0.0 && k.fill <= 0.25 + 1e-9
 }
 
+/// Thin water drawn as wet ground (GROUND_WATER.md §4; owner 2026-12-15: "apply the reflective
+/// shader to the ground itself instead", one surface, not a film over the ground that fought it):
+/// a cell of translucent water an eighth deep on a dry solid, or up to two eighths on a ramp
+/// (`slope_under`, `thin_on_slope`), is meshed as air, and the solid under it is marked wet, its
+/// upward faces drawn wet by the terrain shader. Returns `padded` with those cells emptied and the
+/// wet cells (by padded index), or none when the chunk has no such water.
+pub(crate) fn wet_ground(kinds: &Kinds, padded: &[u16]) -> Option<(Vec<u16>, Vec<bool>)> {
+    let mut out: Option<(Vec<u16>, Vec<bool>)> = None;
+    for y in 0..=N {
+        for z in -1..=N {
+            for x in -1..=N {
+                let at = padded_index(x, y, z);
+                let k = kinds.of(padded[at]);
+                if !k.liquid || k.flooded || k.style.render != RenderMode::Translucent {
+                    continue;
+                }
+                let below = kinds.of(padded[padded_index(x, y - 1, z)]);
+                let ground = below.style.render == RenderMode::Opaque
+                    && !below.liquid
+                    && !below.flooded
+                    && match below.shape {
+                        Shape::Full => !below.style.octagon,
+                        Shape::Shaped => below
+                            .def
+                            .is_some_and(|d| !below.style.octagon && !d.inverted),
+                        Shape::Empty => false,
+                    };
+                let ramp = below.shape == Shape::Shaped && below.def.is_some_and(|d| !d.full_top);
+                if !ground || !(is_film(&k) || (ramp && thin_on_slope(&k))) {
+                    continue;
+                }
+                let (dried, wet) =
+                    out.get_or_insert_with(|| (padded.to_vec(), vec![false; padded.len()]));
+                dried[at] = 0;
+                wet[padded_index(x, y - 1, z)] = true;
+            }
+        }
+    }
+    out
+}
+
 /// Thin water over a slope (`slope_under`, `thin_on_slope`): the shape's upward faces in the cell
 /// below, each point raised to `height(x, z, ground)` (the cell's x, z in 0..=1 and the ground's
 /// height there in 0..=1 of the cell below; the result relative to the water's cell), so the
@@ -3387,6 +3446,14 @@ fn mesh_cells(
     border: &HashSet<[i32; 3]>,
     outside: &[Outside],
 ) -> ChunkMeshes {
+    // Thin water is drawn as wet ground (`wet_ground`): meshed as air, the ground under it wet.
+    let wet_cells = wet_ground(kinds, padded);
+    let padded: &[u16] = wet_cells.as_ref().map_or(padded, |(p, _)| p);
+    let wet = |c: [i32; 3]| {
+        wet_cells
+            .as_ref()
+            .is_some_and(|(_, w)| w[padded_index(c[0], c[1], c[2])])
+    };
     // Damaged cubes with a damage look (a cell holding another state than the one hit is
     // undamaged) leave the merge on every face, by cell and face: each drawn as the pieces its
     // damage mask keeps (BLOCK_DAMAGE.md §15), with the crack overlay once staged (§6.3).
@@ -3725,8 +3792,9 @@ fn mesh_cells(
                     } else {
                         0
                     };
+                    let wet_top = if face == 2 && wet(cell) { WET_BIT } else { 0 };
                     mask[i as usize + n * j as usize] =
-                        (i32::from(m) + 1) | (rule << RULE_SHIFT) | surface_row | alone;
+                        (i32::from(m) + 1) | (rule << RULE_SHIFT) | surface_row | alone | wet_top;
                     light_mask[i as usize + n * j as usize] =
                         if k.style.render == RenderMode::Translucent {
                             flood_keys(&cells, face, [nx, ny, nz])
@@ -3756,7 +3824,7 @@ fn mesh_cells(
                     }
                     let lkey = light_mask[i + n * j];
                     let m = ((key & STATE_MASK) - 1) as StateId;
-                    let rule = ((key & !(SURFACE_BIT | ALONE_BIT)) >> RULE_SHIFT)
+                    let rule = ((key & !(SURFACE_BIT | ALONE_BIT | WET_BIT)) >> RULE_SHIFT)
                         .checked_sub(1)
                         .map(|r| r as usize);
                     let style = kinds.of(m).style;
@@ -3805,6 +3873,7 @@ fn mesh_cells(
                             vs.1 = vs.0 + top;
                         }
                     }
+                    let from = target.vertex_count();
                     target.quad(
                         axis,
                         sign,
@@ -3816,6 +3885,9 @@ fn mesh_cells(
                         lkey.map(key_light),
                         lkey.map(key_flood),
                     );
+                    if key & WET_BIT != 0 {
+                        target.wet_from(from);
+                    }
                     if see_through {
                         let mut shore = if face == 2 { shores[i + n * j] } else { 0 };
                         if face == 2 && (fill - FILM_FILL).abs() < 1e-9 {
@@ -3899,7 +3971,11 @@ fn mesh_cells(
                         .flatten()
                         .map(|&i| &damaged[i].2);
                     let opened = |n: [i32; 3]| damaged_here.contains(&n) || border.contains(&n);
+                    let from = opaque.vertex_count();
                     shaped_voxel(&mut opaque, &cells, &k, [cx, cy, cz], hit, &opened);
+                    if wet([cx, cy, cz]) {
+                        opaque.wet_from(from);
+                    }
                 }
                 if let Some(cut) = (!carved.is_empty())
                     .then(|| carved.get(&[cx, cy, cz]))
@@ -4000,6 +4076,10 @@ fn mesh_cells(
     // The crack overlay's stream, once any face has it, covers every opaque vertex (0: none).
     if !opaque.m.cracks.is_empty() {
         opaque.m.cracks.resize(opaque.m.positions.len() / 3, 0);
+    }
+    // So does the wet ground's (0: dry).
+    if !opaque.m.wet.is_empty() {
+        opaque.m.wet.resize(opaque.m.positions.len() / 3, 0.0);
     }
     // Ladders carry no sway or fade, and take the ink.
     let vertices = cutout.m.positions.len() / 3;

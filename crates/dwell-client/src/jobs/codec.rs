@@ -84,6 +84,7 @@ impl W {
         self.f32s(&m.light);
         self.f32s(&m.flood);
         self.u32s(&m.cracks);
+        self.f32s(&m.wet);
         self.u32s(&m.indices);
         self.u32(m.tree_logs);
         self.runs(&m.tree_log_runs);
@@ -217,6 +218,7 @@ impl R<'_> {
             light: self.f32s()?,
             flood: self.f32s()?,
             cracks: self.u32s()?,
+            wet: self.f32s()?,
             indices: self.u32s()?,
             tree_logs: self.u32()?,
             tree_log_runs: self.runs()?,

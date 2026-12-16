@@ -1,7 +1,7 @@
 # Ground water: rain soaking in, running off, and thin water drawn
 
 > Status: designed with the owner (2026-12-15); the thin film (0.79.21) and soaking and run-off (0.79.22) built;
-> raindrop splashes and ripples (0.79.23); snow next. Snow is its own simulation (§7), designed after this.
+> raindrop splashes and ripples (0.79.23); thin water drawn as wet ground and one drop schedule (0.79.26); snow next. Snow is its own simulation (§7), designed after this.
 
 ## 1. The owner's intent
 
@@ -41,15 +41,17 @@ drawn in eighths of a ½ m cell, so a 1 cm film shows as a 6 cm block.
 
 ## 4. Views
 
-- **The thin film (built, 0.79.21; fixed 0.79.24):** an eighth-deep water cell is drawn 1 cm up its cell (`mesher.rs`
-  `FILM_FILL`) and its top marked a film (`dwell_look::waterflow::SHORE_FILM`, packed with the shore bits, by the cell
-  tops and the smooth surface alike); a film takes no shore foam, the ground under it darker (half) and a little
-  glossier, its flow streaks beginning at 0.05 m/s and faint; every other water draws as before, its shore foam
-  included (0.79.21–23 chose by the depth under the pixel, which is shallow at every shore too, and lost the foam:
-  BUGS.md #262). Over a ramp (a dry, upright shaped block with an open top) water up to two eighths deep lies on the
-  ramp's upward faces (`film_on_slope`), not flat at its top, its corners where the smooth surface round it draws
-  them (at the ramp's top from its own level, at its foot from the water below); and a ramp floods only from water whose floor is below half a step into its
-  cell (the low side's), not from a film running over it or the terrace above (`water.rs` `flood_near`).
+- **Wet ground (0.79.26; owner, 2026-12-15: "apply the reflective shader to the ground itself instead", one surface,
+  not a film fighting the ground):** water an eighth deep on a dry solid, or up to two eighths on a ramp, is meshed as
+  air and the ground under it marked wet (`mesher.rs` `wet_ground`, the opaque mesh's `wet` stream, packed in the
+  terrain vertex's `lit.w`); the terrain shader draws the wet faces darker (half) with what a water top sends back:
+  the sky along the reflected view, as bright as the sky light there, by Schlick's Fresnel, the sun's and moon's
+  glint, and the rain's rings (`wet_ground`). Every upward face of the ground is wet, a ramp's slope included, so it
+  lies on every slope and nothing hangs past it. Deeper water draws as before, its walls standing on the wet ground
+  beside it, its shore foam kept; a ramp floods only from water whose floor is below half a step into its cell (the
+  low side's), not from thin water running over it or the terrace above (`water.rs` `flood_near`). Thin water over
+  anything else (leaves, a glass ramp) is still drawn as the 1 cm film (`FILM_FILL`, marked `SHORE_FILM`: no foam).
+  Not yet: land reflected in the wet ground (the water's screen-space reflection runs in the water pass).
 - **Wet ground per column** (replacing the 32 m `WeatherGround` tint near the player) from each column's soil water.
 
 ### As built (0.79.22)
@@ -65,12 +67,15 @@ browser after 4 minutes of rain had soaked all of it (no surface water within 12
 
 ### Raindrops (0.79.23)
 
-Splashes: `dwell_look::weather::splashes` (`weather.json` `splashesPerMmH`, `maxSplashes`, `splashRadiusM`,
-`splashLifeS`, `splashSizeM`) gives the spots round the eye; the game finds each spot's surface once a slot (ground or
-water); the renderer draws a small ring lying on it, spreading and fading (`flames.rs` `splash_quads`, the rain's kind,
-look 2). Ripples: the water shader's `rain_ripples` adds a ring per cell (`rippleCellM`, `rippleLifeS`) to the surface's
-slope, at the rain's strength (full at `rippleFullMmH`; the frame's `rain`). None in snow or on a CPU adapter. Dev:
-`__dwell.setRain(mmH)`, the bench's `rain {mmH}`.
+One schedule of drops (owner, 2026-12-15: "Rain drop ripples don't seem to align with the rain drops hitting the
+ground?"; `dwell_look::weather::drops`): the ground in cells `rippleCellM` wide (adjusted to divide the water shader's
+1024 m wrap), each with at most one drop a cycle of `rippleLifeS` at a hashed point, on the share of cycles
+(`drop_density`) that lands the streaks' rain (`dropsPerMmH`, `maxDrops` over the view box). `weather::rain_view` turns
+them into what is drawn: each drop about to land a streak falling straight onto its spot (the game finds the spot's
+surface once a drop, ground or water), each landed one a splash there within `splashRadiusM` (`splashLifeS`,
+`splashSizeM`; `flames.rs` `splash_quads`); the water shader and the wet ground add each drop's ring from the same
+cells and hash (`weather::drops_wgsl` `drop_rings`, on the render clock; the frame's `rain`). Snow falls by its own
+fallers. None in snow or on a CPU adapter. Dev: `__dwell.setRain(mmH)`, the bench's `rain {mmH}`.
 
 ## 5. Budgets
 
