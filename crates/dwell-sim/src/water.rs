@@ -155,6 +155,9 @@ impl Default for Settings {
 
 /// A cell's water is drawn in eighths.
 const STEP: f32 = CELL_H as f32 / 8.0;
+/// Thin water: up to this many eighths deep, drawn as wet ground (dwell-mesh `wet_ground`); it
+/// floods no ramp (`flood_near`).
+const THIN_STEPS: f32 = 2.0;
 /// Rows a column's floor is looked for at most, either way: past any water's depth (owner,
 /// 2026-12-02: at 96 rows, 48 m, a removed dam's columns under the playground's 63 m deep lake
 /// found no floor and stayed closed, the lake seeping out only where the valley's sides were
@@ -3528,11 +3531,15 @@ impl Water {
                 // Only water that can reach the open part: a column whose floor is below half a
                 // step into the cell (the low side's), not a film running over the ramp's top or
                 // the terrace above it (owner, 2026-12-15).
+                // And only water deeper than thin water (owner, 2026-12-16: ramps "still showing
+                // with sides and z fighting"): water up to `THIN_STEPS` eighths is drawn as wet
+                // ground, a ramp under it too; flooded, the ramp was drawn as a cell of water.
                 let near = near.get_or_insert_with(|| self.water_near(f, cx, cz));
                 let half = m_of_row(r) as f32 + STEP * 0.5;
+                let over = half + STEP * THIN_STEPS;
                 let want = near
                     .iter()
-                    .any(|&(floor, level)| floor < half && level >= half);
+                    .any(|&(floor, level)| floor < half && level >= over);
                 if want != wet {
                     let b = if want {
                         cells::HOLDS_WET
