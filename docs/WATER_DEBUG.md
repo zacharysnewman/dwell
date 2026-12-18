@@ -1,6 +1,6 @@
 # Debug water: the water and rain drawn straight from the simulation
 
-**Status:** built (0.80; designed 2026-12-18). Checked in the browser on the Living hillside and a filled pond. Work queue: the ground
+**Status:** built (designed 2026-12-18). Checked in the browser on the Living hillside and a filled pond. Work queue: the ground
 water item (WORK_QUEUE.md, "debug water").
 
 ## 1. The owner's intent

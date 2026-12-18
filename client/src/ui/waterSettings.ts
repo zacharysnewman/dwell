@@ -86,7 +86,7 @@ export interface WaterSettings {
    * Debug water (docs/WATER_DEBUG.md; owner, 2026-12-18: "Let's do toggle, but make debug the
    * default"): the water drawn straight from the simulation (boxes by depth, flow arrows, its
    * state) with the rain's numbers, the normal water hidden. An optional field of the record
-   * (0.80): a record without it takes the default (on).
+   * (after 0.79.28): a record without it takes the default (on).
    */
   debugView: boolean;
 }

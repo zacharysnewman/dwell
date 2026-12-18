@@ -46,6 +46,7 @@ const RENDER_LOOKS = [
   'underwater',
   'shafts',
   'waterfalls',
+  'waterdebug',
   'daynight',
   'bloom',
   'ssao',
