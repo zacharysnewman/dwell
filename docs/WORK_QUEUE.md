@@ -388,6 +388,11 @@ Starting with just springs as headwaters."
    with info in the skill description to use these as a reference." **Owner should see:** reference docs on each topic
    (how it works, the numbers, how it links to the others, sources) and a skill that names each topic in its
    description and points to its doc.
+   Debug water built (0.79.29): Settings → Water → Debug water, on by default; shots on the Living hillside showed no
+   standing near water under 60 mm/h, the rain soaking or owed by sleeping chunks (BUGS.md #265). The reference built:
+   `docs/reference/hydrology/` (18 pages: the water cycle, watersheds, rain, hail, snow and glaciers, soil, evaporation,
+   clouds, rivers, erosion, lakes, aquifers, springs, caves and underground lakes, mountains, the ocean, tides,
+   aqueducts) and the `hydrology` skill. Next: the watershed design, its questions one at a time.
 
 
 

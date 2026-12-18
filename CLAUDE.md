@@ -55,6 +55,9 @@ threads and entry points.
   version-locked worlds, the license, and the release procedure.
 - `docs/BIFACIAL_WORLD.md` — design for Phase 13: the disc's second face below the midplane, gravity
   toward the midplane, crossing between the faces.
+- `docs/reference/hydrology/` — real-world hydrology reference (owner, 2026-12-18): how water moves through a world
+  (watersheds, rivers, rain, snow, groundwater, springs, caves, the ocean, tides, …), numbers for tuning, what Dwell has
+  of each; the `hydrology` skill points to the page a question needs.
 - `docs/reference/` — external references kept for implementation (e.g. the Aether floating-island
   spec used by the cancelled Phase 12; removed in Phase 15).
 - `docs/DEV_TOOLS.md` — the dev telemetry and the bench: run the real game in Chrome on the GPU,
