@@ -3323,9 +3323,15 @@ fn read_body(r: &mut ByteReader, t: MessageType) -> Option<Message> {
                 run_off: r.f32(),
             };
             r.check(
-                [totals.here_mm_h, totals.window_s, totals.fallen, totals.soaked, totals.run_off]
-                    .iter()
-                    .all(|v| v.is_finite()),
+                [
+                    totals.here_mm_h,
+                    totals.window_s,
+                    totals.fallen,
+                    totals.soaked,
+                    totals.run_off,
+                ]
+                .iter()
+                .all(|v| v.is_finite()),
             );
             M::WaterDebug(Box::new(WaterDebug {
                 face_b,

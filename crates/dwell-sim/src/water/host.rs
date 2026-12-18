@@ -53,6 +53,9 @@ pub enum In {
     Players(Vec<[f64; 3]>),
     /// Asks for the weather's ground round players (`Out::Ground`): (session, face B, x0, z0, n).
     Ground(Vec<(u32, bool, i32, i32, u8)>),
+    /// Asks for debug water's view round players (`Out::Debug`; docs/WATER_DEBUG.md): (session,
+    /// face B, face-local x, z).
+    Debug(Vec<(u32, bool, f64, f64)>),
     /// The springs and sinks (`Water::set_sources`), replacing any before.
     Sources(Vec<super::Source>),
     /// A dev tool (`Water::far_fill`): the far cells within `r` cells of face `b`'s cell (`cx`,
@@ -109,6 +112,8 @@ pub enum Out {
     Restored(Option<usize>),
     /// The weather's ground round players, as asked (`In::Ground`): (session, the square).
     Ground(Vec<(u32, dwell_protocol::WeatherGround)>),
+    /// Debug water's view round players, as asked (`In::Debug`): (session, the view).
+    Debug(Vec<(u32, dwell_protocol::WaterDebug)>),
 }
 
 /// How the water's own side runs (`WaterCore`).
@@ -156,6 +161,7 @@ pub struct WaterCore {
     reports: Vec<([i32; 3], i32)>,
     /// The weather's ground asked for, answered after the next run.
     grounds: Vec<(u32, bool, i32, i32, u8)>,
+    debugs: Vec<(u32, bool, f64, f64)>,
     restored: Vec<Option<usize>>,
     players: Vec<[f64; 3]>,
 }
@@ -172,6 +178,7 @@ impl WaterCore {
             record: false,
             reports: Vec::new(),
             grounds: Vec::new(),
+            debugs: Vec::new(),
             restored: Vec::new(),
             players: Vec::new(),
         }
@@ -223,6 +230,7 @@ impl WaterCore {
                 In::Record => self.record = true,
                 In::Report { at, radius } => self.reports.push((at, radius)),
                 In::Ground(asks) => self.grounds.extend(asks),
+                In::Debug(asks) => self.debugs.extend(asks),
                 In::FarFill { b, cx, cz, r, rise } => {
                     self.water.far_fill(b, cx, cz, r, rise);
                 }
@@ -289,6 +297,14 @@ impl WaterCore {
                 })
                 .collect();
             out.push(Out::Ground(answers));
+        }
+        if !self.debugs.is_empty() {
+            let answers: Vec<_> = self
+                .debugs
+                .drain(..)
+                .map(|(s, b, x, z)| (s, self.water.debug_view(b, x, z)))
+                .collect();
+            out.push(Out::Debug(answers));
         }
         out
     }
@@ -778,6 +794,16 @@ pub fn encode_in(seq: u32, items: &[In]) -> Vec<u8> {
                     w.u8(n);
                 }
             }
+            In::Debug(asks) => {
+                w.u8(13);
+                w.u32(asks.len() as u32);
+                for &(s, b, x, z) in asks {
+                    w.u32(s);
+                    w.u8(u8::from(b));
+                    w.f64(x);
+                    w.f64(z);
+                }
+            }
             In::FarFill { b, cx, cz, r, rise } => {
                 w.u8(12);
                 w.u8(u8::from(*b));
@@ -885,6 +911,14 @@ pub fn decode_in(b: &[u8]) -> Option<(u32, Vec<In>)> {
                 r: r.i32()?,
                 rise: r.f64()? as f32,
             },
+            13 => {
+                let k = r.u32()? as usize;
+                let mut asks = Vec::with_capacity(k.min(1024));
+                for _ in 0..k {
+                    asks.push((r.u32()?, r.u8()? != 0, r.f64()?, r.f64()?));
+                }
+                In::Debug(asks)
+            }
             _ => return None,
         });
     }
@@ -973,6 +1007,14 @@ pub fn encode_out(seq: u32, outs: &[Out]) -> Vec<u8> {
                     w.u8(g.n);
                     w.bytes(&g.soil);
                     w.bytes(&g.snow);
+                }
+            }
+            Out::Debug(list) => {
+                w.u8(5);
+                w.u32(list.len() as u32);
+                for (s, v) in list {
+                    w.u32(*s);
+                    w.bytes(&dwell_protocol::Message::WaterDebug(Box::new(v.clone())).encode());
                 }
             }
         }
@@ -1073,6 +1115,20 @@ pub fn decode_out(b: &[u8]) -> Option<(u32, Vec<Out>)> {
                 }
                 Out::Ground(list)
             }
+            5 => {
+                let k = r.u32()? as usize;
+                let mut list = Vec::with_capacity(k.min(1024));
+                for _ in 0..k {
+                    let s = r.u32()?;
+                    let dwell_protocol::Message::WaterDebug(v) =
+                        dwell_protocol::Message::decode(&r.bytes()?)?
+                    else {
+                        return None;
+                    };
+                    list.push((s, *v));
+                }
+                Out::Debug(list)
+            }
             _ => return None,
         });
     }
@@ -1098,6 +1154,7 @@ mod tests {
             },
             In::Restore(vec![1, 2, 3]),
             In::Ground(vec![(7, true, -3, 40, 17), (9, false, 0, 0, 1)]),
+            In::Debug(vec![(7, true, -3.5, 40.25)]),
             In::FarFill {
                 b: true,
                 cx: -376,
@@ -1197,6 +1254,25 @@ mod tests {
                     n: 2,
                     soil: vec![0, 10, 200, 255],
                     snow: vec![1, 2, 3, 4],
+                },
+            )]),
+            Out::Debug(vec![(
+                7,
+                dwell_protocol::WaterDebug {
+                    face_b: true,
+                    x0: -3,
+                    z0: 40,
+                    boxes: vec![dwell_protocol::WaterDebugBox {
+                        dx: 1,
+                        dz: -2,
+                        size: 4,
+                        flags: dwell_protocol::WATER_DEBUG_HELD,
+                        floor: 600.5,
+                        depth: 0.5,
+                        flow: [0.25, 0.0],
+                        soil: 9,
+                    }],
+                    ..Default::default()
                 },
             )]),
         ];

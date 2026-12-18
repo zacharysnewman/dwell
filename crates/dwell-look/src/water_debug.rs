@@ -97,10 +97,8 @@ mod tests {
         assert_eq!(w.depth_color(1e6), r[r.len() - 1].1);
         assert_eq!(w.depth_color(r[1].0), r[1].1);
         let mid = w.depth_color((r[0].0 + r[1].0) / 2.0);
-        for i in 0..3 {
-            let lo = r[0].1[i].min(r[1].1[i]);
-            let hi = r[0].1[i].max(r[1].1[i]);
-            assert!(mid[i] >= lo - 1e-6 && mid[i] <= hi + 1e-6);
+        for ((m, a), b) in mid.iter().zip(r[0].1).zip(r[1].1) {
+            assert!(*m >= a.min(b) - 1e-6 && *m <= a.max(b) + 1e-6);
         }
     }
 }

@@ -829,6 +829,9 @@ struct Session {
     /// The capabilities its client said it has (`Capabilities`, ARCHITECTURE.md §8.3); empty for a
     /// client that never sent the message (an older build).
     capabilities: dwell_protocol::capabilities::Capabilities,
+    /// Its client turned debug water's view off (`WaterDebugOn(false)`; docs/WATER_DEBUG.md): on by
+    /// default for a client with the `water.debug` capability.
+    water_debug_off: bool,
     /// Theater mode's camera as a simulation viewpoint (docs/THEATER_MODE.md §7, `server/theater.rs`).
     viewpoint: theater::Viewpoint,
     /// While on another grid (MOON_WORLD.md §7.2): its slot and handle there (`handle` is `None`
@@ -929,6 +932,7 @@ impl Session {
             ecology_hello: false,
             steam_hello: false,
             capabilities: Default::default(),
+            water_debug_off: false,
             viewpoint: Default::default(),
             away: None,
             grid_streamed: HashSet::default(),
@@ -2175,6 +2179,11 @@ impl Server {
             }
             Message::SpringAdjust(i, up) => {
                 self.spring_adjust(id, i, up);
+            }
+            Message::WaterDebugOn(on) => {
+                if let Some(s) = self.sessions.get_mut(&id) {
+                    s.water_debug_off = !on;
+                }
             }
             Message::TheaterViewpoint(at) => self.theater_viewpoint(id, at),
             Message::BodyHold(body) => self.body_hold(id, body),
@@ -5776,6 +5785,29 @@ impl Server {
                 self.water_link.pending.push(WaterIn::Ground(asks));
             }
         }
+        // Debug water's view round each player whose client wants it (docs/WATER_DEBUG.md).
+        let every = ((dwell_look::water_debug::WATER_DEBUG.send_every_s * SIM_HZ as f32).round()
+            as u32)
+            .max(1);
+        if self.tick.is_multiple_of(every) {
+            let asks: Vec<(u32, bool, f64, f64)> = self
+                .sessions
+                .iter()
+                .filter(|(_, s)| {
+                    !s.water_debug_off
+                        && s.capabilities
+                            .has(dwell_protocol::capability_names::WATER_DEBUG)
+                })
+                .filter_map(|(&id, s)| {
+                    let p = self.players.position(&self.physics, s.handle?).to_array();
+                    let f = FaceFrame::at_height(p[1]);
+                    Some((id, f.is_b(), p[0], p[2]))
+                })
+                .collect();
+            if !asks.is_empty() {
+                self.water_link.pending.push(WaterIn::Debug(asks));
+            }
+        }
         // Near the bodies and the theater cameras' viewpoints (THEATER_MODE.md §7).
         let players = self.presence_points(&bodies);
         // The world's chunks as the water's copy should have them, then the run.
@@ -5840,6 +5872,14 @@ impl Server {
                     for (id, g) in list {
                         if self.sessions.contains_key(&id) {
                             self.send_reliable(id, &Message::WeatherGround(g), Channel::World);
+                        }
+                    }
+                }
+                WaterOut::Debug(list) => {
+                    for (id, v) in list {
+                        if self.sessions.get(&id).is_some_and(|s| !s.water_debug_off) {
+                            let m = Message::WaterDebug(Box::new(v));
+                            self.send_reliable(id, &m, Channel::World);
                         }
                     }
                 }
