@@ -2,6 +2,14 @@
   "$comment": "What changed in each build (docs/RELEASES.md §3): a few short lines per version, newest first, shown on the launcher's version page and in the main menu's Versions page. Every release needs its entry: a client test fails when client/package.json's version has none, and the release script refuses to publish without one. Earlier entries were drafted from the merged pull requests' titles (2026-10-28).",
   "versions": [
     {
+      "version": "0.79.29",
+      "changes": [
+        "Debug water (Settings → Water, on by default): the water drawn straight from the simulation as boxes by depth, with flow arrows, sleeping, held and owed water, and how full the soil is",
+        "Rain shows as bars by how hard it falls, with a readout of the rain here and what fell, soaked in and ran off in the last minute",
+        "Debug water and the rain numbers are sent by the server, so they work in multiplayer too"
+      ]
+    },
+    {
       "version": "0.79.28",
       "changes": [
         "Ramps under thin water no longer show water sides, flat tops or flicker: thin water leaves them as wet ground, and a ramp beside a pool holds water only up to the pool."
