@@ -1,6 +1,7 @@
 {"path": ".cargo/", "what": "Cargo config: the wasm32-wasip1 test runner and the web-sys unstable-API flag for the browser build", "docs": ["docs/ARCHITECTURE.md#31-toolchain--ci-built"]}
 {"path": ".claude/", "what": "Claude Code project settings and the project skills agents use"}
 {"path": ".claude/skills/bench/", "what": "Skill: run the game in Chrome on the GPU and read its telemetry (frame phases, jobs, ticks, screenshots)", "docs": ["docs/DEV_TOOLS.md"]}
+{"path": ".claude/skills/hydrology/", "what": "Skill: real-world hydrology reference (watersheds, rivers, rain, snow, groundwater, tides, …) for water and weather design", "docs": ["docs/reference/hydrology/README.md"]}
 {"path": ".claude/skills/instances/", "what": "Skill: list and stop game instances (vite, dwell-servers, automation Chrome) left running on the Mac"}
 {"path": ".claude/skills/record/", "what": "Skill: record showcase videos (cinematic camera moves, clean frame, 9:16 mp4)", "docs": ["docs/THEATER_MODE.md"]}
 {"path": ".config/", "what": "cargo-nextest settings (budget tests run alone on CI)"}
@@ -164,6 +165,7 @@
 {"path": "docs/proposals/SPRING_RIVERS.md", "what": "Rivers from springs only: no rain, no banks, head springs, no lakes, seas generated full; ready or dry start"}
 {"path": "docs/prototypes/", "what": "Saved design prototypes (Adaptive Block Lab, Shape Playground, …) with published links"}
 {"path": "docs/reference/", "what": "External references kept for implementation"}
+{"path": "docs/reference/hydrology/", "what": "Hydrology reference pages: how water moves through a world, numbers for tuning, what Dwell has of each"}
 {"path": "docs/templates/", "what": "Templates for new docs (the design doc template)"}
 {"path": "platforms/", "what": "Native shells wrapping the client build", "docs": ["docs/ARCHITECTURE.md#22-desktop--mobile-shells-in-progress"]}
 {"path": "platforms/capacitor/", "what": "Capacitor iOS/Android shell"}
