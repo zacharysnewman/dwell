@@ -4899,3 +4899,18 @@ body.theater-take > #theater-touch {
 .cpane-swatch { width: 36px; height: 36px; border-radius: 6px; border: 2px solid #0006; cursor: pointer; }
 .cpane-swatch.on { border-color: #fff; }
 .cpane-hint { margin: 0; opacity: 0.75; font-size: 12px; }
+
+/* Debug water's readout (docs/WATER_DEBUG.md, ui/waterDebug.ts). */
+.water-debug {
+  position: fixed;
+  left: 8px;
+  bottom: 96px;
+  z-index: 5;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(8, 20, 40, 0.72);
+  color: #d6f2ff;
+  font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre;
+  pointer-events: none;
+}

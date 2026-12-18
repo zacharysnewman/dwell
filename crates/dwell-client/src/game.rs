@@ -322,6 +322,8 @@ pub trait Scene: TerrainRenderer {
     fn set_storm_cover(&mut self, _cover: Option<f64>) {}
     /// The weather's ground round the eye (`WeatherGround`): wet ground and snow drawn.
     fn set_weather_ground(&mut self, _g: dwell_protocol::WeatherGround) {}
+    /// Debug water's latest view (docs/WATER_DEBUG.md), or none.
+    fn set_water_debug_boxes(&mut self, _v: Option<&dwell_protocol::WaterDebug>) {}
     /// Outlines the targeted block: its cell's minimum corner and the box in the cell (min, max
     /// corner; `dwell_world::edit::target_box`), or none.
     fn set_block_outline(&mut self, cell: Option<[f64; 3]>, bounds: ([f32; 3], [f32; 3]));
@@ -1141,6 +1143,10 @@ pub struct Game<S: Scene> {
     instant_breaks: bool,
     /// The scene springs' panels (`springs.rs`; owner 2026-12-03, creative only).
     springs: crate::springs::Springs,
+    /// Debug water (docs/WATER_DEBUG.md): on (the Water setting), told to the server when it
+    /// changes, and the last view the server sent.
+    water_debug_on: bool,
+    water_debug: Option<Box<dwell_protocol::WaterDebug>>,
     /// Defeated (the server's `DEAD`: kneeling where it fell; CHARACTERS.md §11.13), and where.
     dead: bool,
     death_feet: [f64; 3],
@@ -1483,6 +1489,8 @@ impl<S: Scene> Game<S> {
             instant_breaks: dwell_protocol::modes::default_mode()
                 .allows(dwell_protocol::modes::Ability::InstantBreaks),
             springs: Default::default(),
+            water_debug_on: true,
+            water_debug: None,
             dead: false,
             death_feet: [0.0; 3],
             defeated_ms: 0.0,
@@ -2703,6 +2711,12 @@ impl<S: Scene> Game<S> {
             Message::Looks(list) => self.looks.apply(list),
             Message::Springs(list) => self.springs.list = list,
             Message::WeatherGround(g) => self.scene.borrow_mut().set_weather_ground(g),
+            Message::WaterDebug(v) => {
+                if self.water_debug_on {
+                    self.scene.borrow_mut().set_water_debug_boxes(Some(&v));
+                    self.water_debug = Some(v);
+                }
+            }
             Message::Swordplay(dwell_protocol::SwordplayMessage::Guards(list)) => {
                 for g in list {
                     self.remote_guards.insert(g.who, (g.vertical, g.raised));
@@ -6073,6 +6087,44 @@ impl<S: Scene> Game<S> {
     /// The Waterfalls setting (docs/WATER_SURFACE_GRID.md §2e): the falls' sheets, foam and spray.
     pub fn set_falls_shown(&mut self, on: bool) {
         self.falls_shown = on;
+    }
+
+    /// Debug water on or off (docs/WATER_DEBUG.md): told to the server, which sends its view
+    /// only while on.
+    pub fn set_water_debug_view(&mut self, on: bool) {
+        if on != self.water_debug_on {
+            self.water_debug_on = on;
+            self.outbox
+                .borrow_mut()
+                .push(Send::Control(Message::WaterDebugOn(on)));
+        }
+        if !on {
+            self.water_debug = None;
+            self.scene.borrow_mut().set_water_debug_boxes(None);
+        }
+    }
+
+    /// Debug water's numbers for the readout (docs/WATER_DEBUG.md): the rain here (mm/h; snow),
+    /// and over the last window (s) on the loaded ground what fell, soaked and stood (m³); the
+    /// boxes and the water owed (m³) in the view. None without a view.
+    pub fn water_debug_readout(&self) -> Option<[f64; 9]> {
+        let v = self.water_debug.as_deref()?;
+        let t = v.totals;
+        let owed: f64 = v.owed.iter().map(|o| f64::from(o.owed)).sum();
+        Some([
+            f64::from(t.here_mm_h),
+            f64::from(u8::from(t.here_snow)),
+            f64::from(t.window_s),
+            f64::from(t.fallen),
+            f64::from(t.soaked),
+            f64::from(t.run_off),
+            v.boxes.len() as f64,
+            owed,
+            v.boxes
+                .iter()
+                .map(|b| f64::from(b.depth) * f64::from(b.size) * f64::from(b.size))
+                .sum(),
+        ])
     }
 
     /// The waterfalls near the eye now (as last found).

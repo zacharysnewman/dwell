@@ -1,3 +1,4 @@
+import { startWaterDebugReadout } from './ui/waterDebug';
 import { mapProgress } from './ui/mapProgress';
 import { buildInfo, channelOf, formatBuildInfo, recordedVersion } from './buildInfo';
 import { SCENES, SCENE_PREFIX, worldChoice } from './ui/worldChoices';
@@ -502,6 +503,8 @@ interface DwellDebug {
     flowRipples?: boolean;
     flowFoam?: boolean;
     waterfalls?: boolean;
+    /** Debug water (docs/WATER_DEBUG.md). */
+    debugView?: boolean;
     /** Light shafts and bloom tiers (`off`, `low`, `high`). */
     shafts?: 'off' | 'low' | 'high';
     bloom?: 'off' | 'low' | 'high';
@@ -1276,6 +1279,8 @@ async function start(): Promise<App | null> {
       s.water.waterfalls,
     );
     client.setExplosions(s.explosions.flash, s.explosions.smoke, s.explosions.shake);
+    // Debug water (docs/WATER_DEBUG.md): the water from the simulation, on by default.
+    client.setWaterDebugView(s.water.debugView);
     // ?waterdbg=caustics,foam,… turns pieces of the water's shading off (a dev tool, DEV_TOOLS.md).
     const waterDebug = new URLSearchParams(location.search).get('waterdbg');
     if (waterDebug) client.setWaterDebug(waterDebug);
@@ -1356,6 +1361,12 @@ async function start(): Promise<App | null> {
     };
   });
   app.settings = settings;
+  // Debug water's readout (docs/WATER_DEBUG.md): the rain's numbers while Debug water is on.
+  startWaterDebugReadout(
+    document,
+    () => client.waterDebugReadout(),
+    () => settings.current.water.debugView,
+  );
   // While the menu is open the touch controls step aside: they would take its taps.
   settings.onOpenChange = (open) => {
     // The menu's own controls (Back, the backdrop, ☰, Resume) open and close it: the panels follow.
@@ -1778,6 +1789,7 @@ async function start(): Promise<App | null> {
           v.waterfalls ?? s.water.waterfalls,
         );
       }
+      if (v.debugView !== undefined) client.setWaterDebugView(v.debugView);
       if (v.shafts !== undefined) client.setShafts(v.shafts);
       if (v.bloom !== undefined) client.setBloom(v.bloom);
       if (v.ssao !== undefined) client.setSsao(v.ssao, v.ssaoStrength ?? s.ssao.strength);

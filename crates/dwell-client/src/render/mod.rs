@@ -44,6 +44,7 @@ pub mod tree_fade;
 mod tree_once;
 pub mod upscale;
 pub mod water;
+pub mod water_debug;
 pub mod water_glide;
 pub mod water_tiles;
 pub mod waterfalls;
@@ -1153,6 +1154,21 @@ impl GpuMesh {
         )
     }
 
+    /// See-through triangles for the ghost pipeline (position and colour per vertex, three
+    /// floats each): debug water's mesh (docs/WATER_DEBUG.md).
+    fn tris(arena: &ArenaRef, positions: &[f32], colours: &[f32], idx: &[u32]) -> Self {
+        let bytes = 4 * (positions.len() + colours.len() + idx.len()) as u64;
+        let vertices = interleave(&[(positions, 3), (colours, 3)]);
+        Self::upload(
+            arena,
+            Kind::Ghost,
+            &vertices,
+            idx,
+            std::iter::once(0..idx.len() as u32).collect(),
+            bytes,
+        )
+    }
+
     /// A brush preview's ghost (BRUSHES.md §3): two triangles per face (position, colour), drawn
     /// by the ghost pipeline.
     fn ghost(arena: &ArenaRef, faces: &[GhostFace]) -> Self {
@@ -1704,6 +1720,8 @@ enum DrawMesh {
     Region(usize),
     /// The brush preview's ghost (true) or lines.
     Brush(bool),
+    /// Debug water's boxes (docs/WATER_DEBUG.md).
+    WaterDebug,
     /// A chunk's water surface on the shared grid (`heightfield.rs`; its face in the draw's quat).
     Heightfield,
 }
@@ -2006,6 +2024,10 @@ pub struct Renderer {
     phone: bool,
     /// The water's cost-isolation switches (`water::debug_mask`, `?waterdbg=`; 0 in play).
     water_debug: u32,
+    /// Debug water (docs/WATER_DEBUG.md): drawn instead of the normal water, and its mesh with
+    /// its origin (world m), built from the server's last view.
+    water_debug_view: bool,
+    water_debug_mesh: Option<(GpuMesh, [f64; 3])>,
     /// `?heightfield=0|1` (a dev tool, docs/DEV_TOOLS.md): forces the near water's GPU heightfield
     /// off or on whatever the tier says; `None` follows the tier (`watertiers.json` `heightfield`).
     heightfield_override: Option<bool>,
@@ -2927,6 +2949,8 @@ impl Renderer {
             water_quality: WaterQuality::default(),
             phone: false,
             water_debug: 0,
+            water_debug_view: false,
+            water_debug_mesh: None,
             heightfield_override: None,
             cards_override: None,
             plant_percent: 100,
@@ -3700,6 +3724,28 @@ impl Renderer {
 
     pub fn set_water_debug(&mut self, mask: u32) {
         self.water_debug = mask;
+    }
+    /// Debug water on (the normal water hidden, the debug boxes drawn) or off (docs/WATER_DEBUG.md).
+    pub fn set_water_debug_view(&mut self, on: bool) {
+        self.water_debug_view = on;
+        if !on {
+            self.water_debug_mesh = None;
+        }
+    }
+    /// Debug water's latest view from the server, or none.
+    pub fn set_water_debug_boxes(&mut self, v: Option<&dwell_protocol::WaterDebug>) {
+        self.water_debug_mesh = v.filter(|_| self.water_debug_view).and_then(|v| {
+            let f = if v.face_b { FaceFrame::B } else { FaceFrame::A };
+            let y = v.boxes.first().map_or(0.0, |b| f64::from(b.floor));
+            let origin = f.point([f64::from(v.x0), y, f64::from(v.z0)]);
+            let m = water_debug::debug_mesh(v, origin);
+            (!m.indices.is_empty()).then(|| {
+                (
+                    GpuMesh::tris(&self.arena, &m.positions, &m.colours, &m.indices),
+                    origin,
+                )
+            })
+        });
     }
     /// Forces the GPU heightfield on or off (`?heightfield=`), or back to the tier's (`None`).
     /// Chunks meshed from then on follow it; set it before the world streams in.
@@ -4601,6 +4647,10 @@ impl Renderer {
                 let m = self.debug.as_ref().expect("collected");
                 (m, vec![m.parts[0].clone()])
             }
+            DrawMesh::WaterDebug => {
+                let m = &self.water_debug_mesh.as_ref().expect("collected").0;
+                (m, vec![m.parts[0].clone()])
+            }
             DrawMesh::Heightfield => unreachable!("drawn from the grid, not the arena"),
         }
     }
@@ -5025,6 +5075,25 @@ impl Renderer {
                 }
             }
         }
+        // Debug water's boxes (docs/WATER_DEBUG.md): see-through, in both passes.
+        if let Some((_, origin)) = &self.water_debug_mesh {
+            let r = self.rel(*origin);
+            out.push(DrawItem {
+                kind: Kind::Ghost,
+                water: false,
+                no_depth: false,
+                offset: [r[0], r[1], r[2], 1.0],
+                clip: None,
+                fade: 0.0,
+                tint: [1.0, 1.0, 1.0, dwell_look::water_debug::WATER_DEBUG.alpha],
+                rotation: NO_ROTATION,
+                quat: IDENTITY_QUAT,
+                page: 0,
+                passes: 0b11,
+                key: 0,
+                mesh: DrawMesh::WaterDebug,
+            });
+        }
         // Debug lines: in the pass that draws from the near plane.
         let passes = u8::from(passes[0].0 < NEAR_PLANE * 2.0)
             | u8::from(passes[1].0 < NEAR_PLANE * 2.0) << 1;
@@ -5243,7 +5312,13 @@ impl Renderer {
             self.nearest_piece_m(),
         );
         let passes = [(far_near, FAR_PLANE), (NEAR_PLANE, NEAR_SPLIT)];
-        let draws = self.collect(passes, chunk_fade);
+        let mut draws = self.collect(passes, chunk_fade);
+        if self.water_debug_view {
+            // debug water draws the water instead (docs/WATER_DEBUG.md)
+            for list in &mut draws {
+                list.retain(|d| !d.water);
+            }
+        }
         let mut near_uniforms = None;
         for (i, (near, far)) in passes.iter().enumerate() {
             let u = self.frame_uniforms(&basis, *near, *far);
@@ -7674,6 +7749,9 @@ impl crate::game::Scene for Renderer {
     }
     fn set_debug_lines(&mut self, lines: Option<&[Line]>) {
         Renderer::set_debug_lines(self, lines);
+    }
+    fn set_water_debug_boxes(&mut self, v: Option<&dwell_protocol::WaterDebug>) {
+        Renderer::set_water_debug_boxes(self, v);
     }
     fn set_fov(&mut self, fov_y_deg: Option<f64>) {
         Renderer::set_fov(self, fov_y_deg);

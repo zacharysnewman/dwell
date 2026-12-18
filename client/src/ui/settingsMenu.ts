@@ -278,6 +278,7 @@ export function settingsJson(s: Settings): string {
       flowFoam: s.water.flowFoam,
       flowParticles: s.water.flowParticles,
       waterfalls: s.water.waterfalls,
+      debugView: s.water.debugView,
     },
     shadows: { quality: s.shadows.quality, torch: s.shadows.torch },
     motion: {
@@ -1053,6 +1054,13 @@ const WATER_FLOW_TOGGLES: ToggleSpec[] = [
     hint: 'Water falling over a drop shows as a sheet, with foam and spray where it lands',
     get: (s) => s.water.waterfalls,
     with: (s, v) => ({ ...s, water: { ...s.water, waterfalls: v } }),
+  },
+  {
+    label: 'Debug water',
+    pin: 'water.debugView',
+    hint: 'The water straight from the simulation: boxes by depth, flow arrows, asleep, held, owed and soil water, and the rain’s numbers',
+    get: (s) => s.water.debugView,
+    with: (s, v) => ({ ...s, water: { ...s.water, debugView: v } }),
   },
 ];
 

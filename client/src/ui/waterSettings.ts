@@ -82,6 +82,13 @@ export interface WaterSettings {
    * they land. An optional field of the record (0.49.31): a record without it takes the default.
    */
   waterfalls: boolean;
+  /**
+   * Debug water (docs/WATER_DEBUG.md; owner, 2026-12-18: "Let's do toggle, but make debug the
+   * default"): the water drawn straight from the simulation (boxes by depth, flow arrows, its
+   * state) with the rain's numbers, the normal water hidden. An optional field of the record
+   * (0.80): a record without it takes the default (on).
+   */
+  debugView: boolean;
 }
 
 /** The Settings buttons' labels, from the data. */
@@ -96,6 +103,7 @@ export function defaultWater(mobile: boolean): WaterSettings {
     flowFoam: true,
     flowParticles: true,
     waterfalls: true,
+    debugView: true,
   };
 }
 
@@ -108,7 +116,7 @@ function settingTier(v: unknown): WaterQuality | null {
 /** The stored record as settings; anything missing or unknown takes the default. */
 export function sanitizeWater(value: unknown, fallback: WaterSettings): WaterSettings {
   const stored = value as Partial<Record<keyof WaterSettings, unknown>> | null;
-  const flag = (k: 'flowRipples' | 'flowFoam' | 'flowParticles' | 'waterfalls') =>
+  const flag = (k: 'flowRipples' | 'flowFoam' | 'flowParticles' | 'waterfalls' | 'debugView') =>
     typeof stored?.[k] === 'boolean' ? stored[k] : fallback[k];
   return {
     quality: settingTier(stored?.quality) ?? fallback.quality,
@@ -116,6 +124,7 @@ export function sanitizeWater(value: unknown, fallback: WaterSettings): WaterSet
     flowFoam: flag('flowFoam'),
     flowParticles: flag('flowParticles'),
     waterfalls: flag('waterfalls'),
+    debugView: flag('debugView'),
   };
 }
 
@@ -149,5 +158,6 @@ export function waterRecord(stored: unknown, settings: WaterSettings): Record<st
     flowFoam: settings.flowFoam,
     flowParticles: settings.flowParticles,
     waterfalls: settings.waterfalls,
+    debugView: settings.debugView,
   };
 }

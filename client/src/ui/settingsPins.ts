@@ -91,7 +91,7 @@ export function settingFields(keys: StoreKeys): SettingField[] {
     ...rec(
       'water',
       WATER_KEY,
-      ['quality', 'flowRipples', 'flowFoam', 'flowParticles', 'waterfalls'],
+      ['quality', 'flowRipples', 'flowFoam', 'flowParticles', 'waterfalls', 'debugView'],
       ['water'],
     ),
     ...rec('shadows', SHADOWS_KEY, ['quality', 'torch'], ['shadows', 'torchShadows']),

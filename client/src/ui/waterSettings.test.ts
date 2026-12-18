@@ -19,6 +19,7 @@ describe('water settings', () => {
       flowFoam: true,
       flowParticles: true,
       waterfalls: true,
+      debugView: true,
     });
     expect(defaultWater(false)).toEqual({
       quality: 'medium',
@@ -26,6 +27,7 @@ describe('water settings', () => {
       flowFoam: true,
       flowParticles: true,
       waterfalls: true,
+      debugView: true,
     });
   });
 
@@ -115,6 +117,7 @@ describe('water settings', () => {
       flowFoam: true,
       flowParticles: false,
       waterfalls: true,
+      debugView: true,
     });
     // Not a boolean: the default.
     expect(sanitizeWater({ flowFoam: 'no' }, fallback).flowFoam).toBe(true);
@@ -126,6 +129,17 @@ describe('water settings', () => {
     expect(sanitizeWater({ waterfalls: false }, fallback).waterfalls).toBe(false);
     expect(sanitizeWater({ waterfalls: 'off' }, fallback).waterfalls).toBe(true);
     expect(waterRecord({}, { ...fallback, waterfalls: false }).waterfalls).toBe(false);
+  });
+
+  it('read the Debug water switch (docs/WATER_DEBUG.md) where stored, and default it on where not', () => {
+    const fallback = defaultWater(false);
+    expect(sanitizeWater({ quality: 'medium' }, fallback).debugView).toBe(true);
+    expect(sanitizeWater({ debugView: false }, fallback).debugView).toBe(false);
+    expect(sanitizeWater({ debugView: 1 }, fallback).debugView).toBe(true);
+    expect(waterRecord({ later: 3 }, { ...fallback, debugView: false })).toMatchObject({
+      later: 3,
+      debugView: false,
+    });
   });
 });
 
