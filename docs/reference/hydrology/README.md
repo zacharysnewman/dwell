@@ -1,7 +1,7 @@
 # Hydrology reference: how water moves through a world
 
 Source notes gathered for Dwell's water, weather and watershed design (owner, 2026-12-18; later estuaries, streams, reservoirs, groundwater, creeks, bays, channels, permaculture,
-greening the desert, water conservation, terraforming, ponds, dams and beaver dams: "go gather more detailed
+greening the desert, water conservation, terraforming, ponds, dams, beaver dams, buoyancy, weather systems, storms and snowflakes: "go gather more detailed
 relevant info on watersheds, rivers, erosion, lakes, mountains, snow, aquifers, springs, rain, hail, evaporation,
 underground lakes, aqueducts, the ocean, clouds, tides, etc. make source docs of valuable info about how these work
 and interact with each other"). **These are references, not design:** what the real world does, with numbers to tune
@@ -19,9 +19,13 @@ source listed on that page; check them before relying on them.
 | --- | --- | --- |
 | The water cycle | [water-cycle.md](water-cycle.md) | The whole loop and its budget: where rain goes |
 | Watersheds | [watersheds.md](watersheds.md) | Land that drains to one outlet; divides, nesting, stream order |
-| Clouds | [clouds.md](clouds.md) | Lift, cooling, condensation, orographic rain, rain shadows |
+| Buoyancy | [buoyancy.md](buoyancy.md) | What floats and why; stability; rising air and sinking water |
+| Weather systems | [weather-systems.md](weather-systems.md) | Highs, lows, air masses, fronts, the jet stream |
+| Clouds | [clouds.md](clouds.md) | Lift, cooling, condensation, the ten cloud types, orographic rain |
+| Storms | [storms.md](storms.md) | Thunderstorms, supercells, tornadoes, hurricanes, blizzards |
 | Rain | [rain.md](rain.md) | Rates, drops, storms, intensity classes |
 | Hail | [hail.md](hail.md) | Ice grown in thunderstorm updrafts |
+| Snowflakes | [snowflakes.md](snowflakes.md) | Snow crystals: the Nakaya diagram, plates, columns, dendrites |
 | Snow and glaciers | [snow-and-glaciers.md](snow-and-glaciers.md) | Snowpack, melt by degree-days, glaciers |
 | Evaporation | [evaporation.md](evaporation.md) | Water back to the air from soil, plants and open water |
 | Soil and infiltration | [soil-and-infiltration.md](soil-and-infiltration.md) | Rain soaking in, permeability, capacity, run-off |
@@ -40,7 +44,7 @@ source listed on that page; check them before relying on them.
 | Estuaries | [estuaries.md](estuaries.md) | Where rivers meet the sea: brackish water, salt wedges, mixing |
 | Bays | [bays.md](bays.md) | Bays, gulfs, sounds, inlets and coves |
 | The ocean | [ocean.md](ocean.md) | Sea level, salinity, currents, waves |
-| Tides | [tides.md](tides.md) | Moon and sun raising the sea |
+| Tides | [tides.md](tides.md) | Moon and sun raising the sea; tidal currents, bores, prediction |
 | Dams | [dams.md](dams.md) | Built dams: embankment, gravity, buttress, arch; spillways; how they fail |
 | Beaver dams | [beaver-dams.md](beaver-dams.md) | Leaky dams that raise water tables and make wetlands; beaver dam analogues |
 | Aqueducts and water works | [aqueducts.md](aqueducts.md) | People moving water by gravity: grades, channels, dams |
@@ -49,7 +53,7 @@ source listed on that page; check them before relying on them.
 | Greening the desert | [greening-the-desert.md](greening-the-desert.md) | Dryland restoration: zaï, half-moons, the Loess Plateau, the Great Green Wall |
 | Terraforming | [terraforming.md](terraforming.md) | Planets made habitable; landscapes reshaped: terraces, paddies |
 
-**All the links, by topic:** [SOURCES.md](SOURCES.md) (for NotebookLM).
+**All the links, by topic:** [SOURCES.md](SOURCES.md) (for NotebookLM; rebuilt by `make_sources.py`).
 
 ## How they connect
 
