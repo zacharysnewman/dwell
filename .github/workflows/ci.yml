@@ -99,6 +99,8 @@ jobs:
           node --test shared/look/lodmap.test.mjs
           node shared/look/outline.mjs
           node --test shared/look/outline.test.mjs
+          node shared/look/waterdebug.mjs
+          node --test shared/look/waterdebug.test.mjs
           node shared/look/pixelart.mjs
           node --test shared/look/pixelart.test.mjs
           node shared/look/ambient.mjs

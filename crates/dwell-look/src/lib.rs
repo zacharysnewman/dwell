@@ -41,6 +41,7 @@ pub mod water_tiers;
 #[path = "watertiers.gen.rs"]
 mod water_tiers_gen;
 pub mod waterfalls;
+pub mod water_debug;
 pub mod waterflow;
 pub mod weather;
 pub mod weather_field;

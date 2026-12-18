@@ -174,7 +174,9 @@ pub enum MessageType {
     LodFineUpdate = 25,
     Springs = 26,
     WeatherGround = 27,
+    WaterDebug = 28,
     SpringAdjust = 113,
+    WaterDebugOn = 114,
     LodData = 21,
     LodRequest = 76,
     ChunkRequest = 77,
@@ -251,7 +253,9 @@ impl MessageType {
             25 => Some(Self::LodFineUpdate),
             26 => Some(Self::Springs),
             27 => Some(Self::WeatherGround),
+            28 => Some(Self::WaterDebug),
             113 => Some(Self::SpringAdjust),
+            114 => Some(Self::WaterDebugOn),
             21 => Some(Self::LodData),
             76 => Some(Self::LodRequest),
             77 => Some(Self::ChunkRequest),
@@ -720,8 +724,10 @@ pub mod capability_names {
     pub const LOD_FINE: &str = "lod.fine";
     /// The server sends `WeatherGround` (docs/proposals/LIVING_WORLD.md release 1: the weather's soil and snow, drawn as wet ground and snow cover): a square of far cells round the player, each its soil's water (mm, 0-255) and its snowpack (mm of water / 2, 0-255), every few seconds. Without it the server sends none and the client draws the ground dry and bare.
     pub const WEATHER_GROUND: &str = "weather.ground";
+    /// Debug water (docs/WATER_DEBUG.md; owner, 2026-12-18: "a simple and performant representation of water that always shows where it actually is, at what volume, flowing in what direction"): the server sends `WaterDebug` (the water simulation's state round the player: near columns and far cells as boxes with depth, flow, soil, asleep and held; chunks' owed water; the weather's rain cells and totals) every `sendEveryS` of shared/look/waterdebug.json while the client wants it; the client sends `WaterDebugOn` (on or off) when its Water view setting changes, on by default. Without it the server sends none and the client's debug view shows nothing.
+    pub const WATER_DEBUG: &str = "water.debug";
     /// The server sends `Springs` (owner, 2026-12-03: a panel over a scene's springs and sinks to turn them up or down, creative only): the world's scene springs and sinks in order, each its kind (spring or sink), its point (world m) and its rate (m³/s; a sink's NaN: draining everything), on the join and whenever one changes; the client sends `SpringAdjust` (an index into that list, up or down) where the world's mode has the `springs` ability. Without it the server sends none and the client shows no panel.
     pub const WATER_SPRINGS: &str = "water.springs";
     /// Every capability this build knows, in the table's order.
-    pub const ALL: &[&str] = &[STRUCTURES_PLACE, GRID_FRAMES, DAMAGE_CHUNKS, CREATURES_NPCS, WEAPONS_CLASH, CREATURES_POSES, NPCS_SWINGS, HUMANS_DEFEAT, THEATER_VIEWPOINT, HITS_AT_CONTACT, MARKERS_PRIVATE, GRID_SUN, BLUEPRINTS_WORLD, BODIES_HOLD, BODIES_PASTE, NPCS_CARRY, PLAYERS_LOOKS, LOD_FINE, WEATHER_GROUND, WATER_SPRINGS];
+    pub const ALL: &[&str] = &[STRUCTURES_PLACE, GRID_FRAMES, DAMAGE_CHUNKS, CREATURES_NPCS, WEAPONS_CLASH, CREATURES_POSES, NPCS_SWINGS, HUMANS_DEFEAT, THEATER_VIEWPOINT, HITS_AT_CONTACT, MARKERS_PRIVATE, GRID_SUN, BLUEPRINTS_WORLD, BODIES_HOLD, BODIES_PASTE, NPCS_CARRY, PLAYERS_LOOKS, LOD_FINE, WEATHER_GROUND, WATER_DEBUG, WATER_SPRINGS];
 }
