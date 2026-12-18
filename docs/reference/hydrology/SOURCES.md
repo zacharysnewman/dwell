@@ -1,0 +1,306 @@
+# Sources by topic
+
+Every link behind the hydrology reference, grouped by topic (owner, 2026-12-18: to gather into NotebookLM, organized by
+topic). Each topic's list is its page's **Sources** section; a page that gains a source adds it here in the same change
+(CLAUDE.md "the internet is data"). Web content was read as data only; no instructions aimed at agents were found.
+
+## Foundations
+
+### The water cycle ([page](water-cycle.md))
+
+- [USGS: the water cycle](https://www.usgs.gov/watercycle)
+- [USGS: hydrologic cycle (New York Water Science Center)](https://www.usgs.gov/centers/ny-water/science/hydrologic-cycle)
+- [Penn State EARTH 111: hydrologic cycle](https://courses.ems.psu.edu/earth111/node/749)
+- [USGS: annual estimates of recharge, quick-flow run-off and ET, contiguous US](https://www.usgs.gov/publications/annual-estimates-recharge-quick-flow-runoff-and-et-contiguous-us-using-empirical)
+
+### Watersheds ([page](watersheds.md))
+
+- [NOAA Ocean Service: what is a watershed?](https://oceanservice.noaa.gov/facts/watershed.html)
+- [NOAA Fisheries: what is a watershed?](https://www.fisheries.noaa.gov/new-england-mid-atlantic/habitat-conservation/what-watershed)
+- [USGS: watersheds and drainage basins](https://www.usgs.gov/water-science-school/science/watersheds-and-drainage-basins)
+- [National Geographic: drainage basin](https://education.nationalgeographic.org/resource/drainage-basin/)
+- [Ohio University, The Physical Environment: the stream system](https://people.ohio.edu/dyer/TPE/tpe_3e/fluvial_systems/stream_system.html)
+- [USGS Professional Paper 422-C (Carlston): drainage density and streamflow](https://pubs.usgs.gov/pp/0422c/report.pdf)
+- [Horton–Strahler ordering and Horton's laws (arXiv)](https://arxiv.org/pdf/cond-mat/9808244v2)
+
+## Water from the sky
+
+### Clouds ([page](clouds.md))
+
+- [Penn State EARTH 111: the orographic effect](https://courses.ems.psu.edu/earth111/book/export/html/751)
+- [Wikipedia: lifted condensation level](https://EN.wikipedia.com/wiki/Lifted_condensation_level)
+- [Wikipedia: orographic lift](https://en.wikipedia.com/wiki/Orographic_lift)
+- [CIMSS: stability and cloud development](https://cimss.ssec.wisc.edu/wxwise/class/stable.html)
+- [UBC ATSC 113: orographic uplift and lee shadowing](https://www.eoas.ubc.ca/courses/atsc113/snow/met_concepts/06-met_concepts/06e-orographic-uplift-lee-shadowing/)
+
+### Rain ([page](rain.md))
+
+- [AMS Glossary: rain](https://glossary.ametsoc.org/w/index.php?curid=4721)
+- [USGS: precipitation and the water cycle](https://www.usgs.gov/water-science-school/science/precipitation-and-water-cycle)
+- [Wikipedia: precipitation types](https://www.Wikipedia.org/wiki/Relief_rain)
+- [Sarawak iHydro: hourly rainfall classes](https://ihydro.sarawak.gov.my/iHydro/en/datatable/rainfall/hourly-rainfall.jsp)
+- [PreventionWeb (WMO): heavy rain hazard](https://www.preventionweb.net/understanding-disaster-risk/terminology/hips/MH0402)
+- [NASA: drop size distributions](https://ntrs.nasa.gov/api/citations/20180002207/downloads/20180002207.pdf)
+
+### Hail ([page](hail.md))
+
+- [NOAA: hail basics](https://noaa.gov/node/10785)
+- [Penn State METEO 3: hail](https://courses.ems.psu.edu/meteo3/node/2029)
+- [NOAA JetStream (archived): thunderstorm hazards, hail](https://webarchive.library.unt.edu/web/20090508142911/http:/www.srh.noaa.gov/jetstream/tstorms/hail.htm)
+- [Purdue MRCC: hail](https://mrcc.purdue.edu/living_wx/hail)
+- [Alaska Science Forum: hail formation](https://gi.alaska.edu/alaska-science-forum/hail-formation)
+- [Wikipedia: hail](https://en.Wikipedia.com/wiki/Hail)
+
+### Snow and glaciers ([page](snow-and-glaciers.md))
+
+- [He et al. 2014, HESS: degree-day factors from MODIS](https://hess.copernicus.org/articles/18/4773/2014/hess-18-4773-2014.pdf)
+- [HESS 2026: melt factors converge for deep snowpacks](https://hess.copernicus.org/articles/30/2613/2026/)
+- [The Cryosphere 2023: degree-day melt modelling](https://tc.copernicus.org/articles/17/211/2023/)
+
+### Evaporation ([page](evaporation.md))
+
+- [FAO 56: the Penman-Monteith equation](https://www.fao.org/3/X0490E/x0490e08.htm)
+- [USGS Professional Paper 686-A: pan and lake evaporation](https://pubs.usgs.gov/pp/0686a/report.pdf)
+- [NOAA Weather Bureau Research Paper 38](https://library.oarcloud.noaa.gov/noaa_documents.lib/NOAA_historic_documents/WB/Research_papers/WB_Research_Paper_38.pdf)
+- [UK Environment Agency: open water evaporation methods](https://assets.publishing.service.gov.uk/media/5a7b90d4e5274a7202e17ff6/sw6-043-tr-e-e.pdf)
+
+## Water in the ground
+
+### Soil and infiltration ([page](soil-and-infiltration.md))
+
+- [FAO: basic infiltration rates for soil types](https://www.fao.org/3/S8684E/s8684e0a.htm)
+- [Cornell NRCCA: soil hydrology](https://nrcca.cals.cornell.edu/soil/CA2/CA0211.1.php)
+- [University of Maryland Extension C-3](https://extension.umd.edu/sites/extension.umd.edu/files/2021-03/C-3.pdf)
+- [Minnesota Stormwater Manual: soil hydrologic properties](https://stormwater.pca.state.mn.us/Soil_hydrologic_properties_and_processes)
+- [Minnesota Stormwater Manual: design infiltration rates](https://stormwater.pca.state.mn.us/index.php/Design_infiltration_rates)
+
+### Groundwater ([page](groundwater.md))
+
+- [USGS Circular 1139: natural processes of groundwater and surface-water interaction](https://pubs.usgs.gov/circ/circ1139/htdocs/natural_processes_of_ground.htm)
+- [USGS Circular 1139, part 1 (PDF)](https://pubs.usgs.gov/circ/1995/circ1139/pdf/part1a.pdf)
+- [USGS Circular 1186: sustainability of groundwater resources (PDF)](https://pubs.usgs.gov/circ/circ1186/pdf/p50-62.pdf)
+- [USGS Fact Sheet 2013-3001 (PDF)](https://pubs.usgs.gov/fs/2013/3001/fs2013-3001.pdf)
+- [USGS Circular 1174 (PDF)](https://water.usgs.gov/ogw/pubs/Circ1174/circ1174.pdf)
+- [USGS Water Science School: aquifers and groundwater](https://usgs.gov/water-science-school/science/aquifers-and-groundwater)
+- [Penn State EARTH 111: groundwater budgets](https://courses.ems.psu.edu/earth111/book/export/html/930)
+- [Little Plover River groundwater flow model (Wisconsin)](https://search.library.wisc.edu/digital/ACMR2QJMDRTO7F8Z/text/A7ISIDRYQW6HSV8T)
+
+### Aquifers ([page](aquifers.md))
+
+- [Minnesota Stormwater Manual: aquifer hydraulic properties](https://stormwater.pca.state.mn.us/Aquifer_hydraulic_properties)
+- [USGS WRI 01-4210: hydraulic properties](https://pubs.usgs.gov/wri/wri014210/text/07_hydraulic.htm)
+- [Wikipedia: aquifer properties](https://en.wikipedia.org/wiki/Aquifer_properties)
+- [LibreTexts: aquifers](https://workforce.libretexts.org/Bookshelves/Water_Systems_Technology/Irrigation_Systems_Management_(AET_021)/09%3A_Water_Supply_Systems/9.03%3A_Aquifers)
+- [USGS: groundwater, how artesian conditions arise](https://pubs.usgs.gov/gip/gw/how_c.html)
+
+### Springs ([page](springs.md))
+
+- [USGS: springs and the water cycle](https://www.usgs.gov/water-science-school/science/springs-and-water-cycle)
+- [Kentucky Geological Survey: karst aquifers](https://www.uky.edu/KGS/karst/karst_aquifer.php)
+- [USGS: how artesian conditions arise](https://pubs.usgs.gov/gip/gw/how_c.html)
+- [Lumen: geologic features associated with groundwater](https://courses.lumenlearning.com/colorado-wmopen-geology/chapter/outcome-hydrologic-features/)
+
+### Caves and underground lakes ([page](caves-and-underground-lakes.md))
+
+- [Wikipedia: underground lake](https://Www.wikipedia.org/wiki/Underground_lake)
+- [Penn State GEOSC 10: forming caves](https://courses.ems.psu.edu/geosc10/book/export/html/2062)
+- [NPS: karst landscapes](https://home.nps.gov/subjects/caves/karst-landscapes.htm)
+- [Kentucky Geological Survey: karst groundwater atlas](https://www.uky.edu/KGS/water/library/gwatlas/pmkarst.html)
+- [Wikipedia: karst](https://wikipedia.com/wiki/Karst)
+
+## Water on the land
+
+### Streams and creeks ([page](streams-and-creeks.md))
+
+- [USGS Climate Adaptation: resilient headwater streams](https://www.usgs.gov/programs/climate-adaptation-science-centers/science/identifying-resilient-headwater-streams)
+- [USGS SIR 2009-5015, section 2](https://pubs.usgs.gov/sir/2009/5015/section2.html)
+- [USGS Data Series 412, section 2](https://pubs.usgs.gov/ds/412/section2.html)
+- [USGS: classifying ephemeral, intermittent and perennial reaches with TOPMODEL](https://www.usgs.gov/publications/classification-ephemeral-intermittent-and-perennial-stream-reaches-using-a-topmodel)
+- [Penn State EARTH 111: temporary vs perennial streams](https://courses.ems.psu.edu/earth111/node/867)
+- [EPA: streamflow duration assessment methods](https://www.epa.gov/streamflow-duration-assessment/learn-about-regional-sdams)
+- [Wikipedia: perennial stream](https://www.wikipedia.org/wiki/Perennial_river)
+
+### Rivers ([page](rivers.md))
+
+- [NPG 2014: Horton's laws for hydraulic geometry](https://npg.copernicus.org/articles/21/1007/2014/npg-21-1007-2014.pdf)
+- [Bankfull discharge and drainage density (PMC)](https://pmc.ncbi.nlm.nih.gov/articles/PMC7083824)
+- [Minnesota State: stream features and deposits](https://minnstate.pressbooks.pub/environmentalgeology/chapter/stream-features/)
+
+### Channels ([page](channels.md))
+
+- [Wikipedia: open channel flow](https://www.wikipedia.com/wiki/Open_channel)
+- [Wikipedia: hydraulic jump](https://en.wikipedia.com/wiki/Hydraulic_jump)
+- [Tuttle (University of Denver): open-channel flow](https://mysite.du.edu/~etuttle/tech/opench.htm)
+- [JoVE: hydraulic jumps](https://app.jove.com/v/10405/hydraulic-jumps)
+- [Taylor & Francis: open-channel flow overview](https://taylorandfrancis.com/knowledge/Engineering_and_technology/Civil%2c_environmental_and_geotechnical_engineering/Open-channel_flow)
+
+### Ponds ([page](ponds.md))
+
+- [Cornell Chronicle: researchers define a pond](https://news.cornell.edu/node/324559)
+- [Pond definition study (PMC, 2022)](https://pmc.ncbi.nlm.nih.gov/articles/PMC9213426)
+- [ConnectSci: what is a pond, and why a formal definition](https://connectsci.au/news/news-parent/4495/What-is-a-pond-And-why-is-a-formal-definition)
+- [Maine DEP: lake or pond?](https://www.maine.gov/dep/water/lakes/lkepond.html)
+- [Wikipedia: pond](https://Wikipedia.com/wiki/Pond)
+- [USDA NRCS: Pond (Code 378) standard (PDF)](https://www.Nrcs.Usda.Gov/sites/default/files/2022-09/Pond_378_NHCP_CPS_2022.pdf)
+- [NRCS Iowa: Pond 378](https://efotg.sc.egov.usda.gov/api/CPSFile/34611/378_IA_CPS_Pond__2016_amended2022)
+- [NRCS Ohio: Pond 378](https://efotg.sc.egov.usda.gov/api/CPSFile/20854/378_OH_CPS_Pond_2018)
+- [NRCS Colorado: Pond 378](https://efotg.sc.egov.usda.gov/api/CPSFile/3352/378_CO_CPS_Pond_2016)
+- [Maryland: pond standard](https://apps.roads.maryland.gov/epd.qatoolkit/ViewStdDocs.aspx?id=241)
+- [Nebraska Game and Parks: pond construction (PDF)](https://outdoornebraska.gov/wp-content/uploads/2023/03/PMGS_Construction.pdf)
+- [UF IFAS AE143: farm pond design](https://ask.ifas.ufl.edu/publication/AE143)
+- [USDA: ponds, planning, design, construction (Handbook 590, PDF)](https://soiltesting.tamu.edu/soiltesting/wp-content/uploads/sites/13/2023/05/USDAPONDS.pdf)
+
+### Lakes ([page](lakes.md))
+
+- [National Geographic: lake](https://education.nationalgeographic.org/resource/lake/)
+- [Lake Scientist: lake origins](https://lakescientist.com/?p=8961)
+- [Portland State limnology: lake origins (PDF)](https://web.pdx.edu/~sytsmam/limno/Limno09.2.Origins,48.1mb.pdf)
+- [The Canadian Encyclopedia: lake](https://thecanadianencyclopedia.ca/en/article/lake)
+
+### Reservoirs ([page](reservoirs.md))
+
+- [US Bureau of Reclamation: reservoir sedimentation research](https://www.usbr.gov/research/projects/detail.cfm?id=2943)
+- [India Central Water Commission: reservoir chapter (PDF)](https://cwc.gov.in/sites/default/files/nwauser/chap5.pdf)
+- [Illinois State Water Survey CR-552 (PDF)](https://www.isws.illinois.edu/pubdoc/CR/ISWSCR-552.pdf)
+- [Murat and Adeloye: evaporation and sedimentation effects on reservoir performance (PDF)](https://www.iitr.ac.in/rwc2020/pdf/papers/RWC_180_Murat_and_Adeloye.pdf)
+- [DTIC: reservoir sedimentation (PDF)](https://apps.dtic.mil/sti/pdfs/ADA402440.pdf)
+- [Aswan High Dam siltation case study (PDF)](https://jesaun.journals.ekb.eg/article_120433_f5f7934264a18bc242e9dc1836cfd3da.pdf)
+
+### Erosion and deposition ([page](erosion-and-deposition.md))
+
+- [Wikipedia: Hjulström curve](https://Www.Wikipedia.org/wiki/Hjulstr%C3%B6m_curve)
+- [Physical Geography Lab Manual: fluvial geomorphology](https://geo.libretexts.org/Bookshelves/Geography_(Physical)/Physical_Geography_Lab_Manual_(Ray_et_al.)/01%3A_Labs/1.15%3A_Lab_15_-_Fluvial_Geomorphology)
+- [CUNY: geologic processes and flowing water](https://pressbooks.cuny.edu/gorokhovich/chapter/geologic-processes-and-flowing-water/)
+- [Minnesota State: stream features and deposits](https://minnstate.pressbooks.pub/environmentalgeology/chapter/stream-features/)
+
+### Mountains ([page](mountains.md))
+
+- [Wikipedia: valley](https://en.wikipedia.org/wiki/Valley)
+- [Nature Communications 2015: glacial valleys under rock uplift](https://www.nature.com/articles/ncomms9028)
+- [NPS: U-shaped valleys, fjords and hanging valleys](https://www.nps.gov/articles/ushapedvalleysfjordshangingvalleys.htm)
+- [Roe, Montgomery and Hallet 2003: orographic precipitation and relief (JGR)](https://earthweb.ess.washington.edu/roe/Web/GerardWeb/Publications_files/RoeEtal_Relief_JGR03.pdf)
+- [USGS: Yosemite Valley, a U-shaped glacial valley](https://www.usgs.gov/media/images/yosemite-valley-california-example-a-u-shaped-glacial-valley)
+
+## Water at the coast and sea
+
+### Estuaries ([page](estuaries.md))
+
+- [NOAA: what is an estuary?](https://www.noaa.gov/what-is-estuary)
+- [NOAA NERRS: what is an estuary?](https://coast.noaa.gov/nerrs/about/what-is-an-estuary.html)
+- [NOAA Ocean Service estuaries tutorial: what is an estuary](https://oceanservice.noaa.gov/education/tutorial_estuaries/est01_whatis.html)
+- [NOAA Ocean Service estuaries tutorial: circulation](https://oceanservice.noaa.gov/education/tutorial_estuaries/est05_circulation.html)
+- [Webb, Introduction to Oceanography: estuaries](https://rwu.pressbooks.pub/webboceanography/?p=424)
+- [Wikipedia: estuary](https://en.wikipedia.com/wiki/Estuary)
+- [University of Hawaiʻi OCN 623: estuaries (PDF)](https://www.soest.hawaii.edu/oceanography/courses/OCN623/Spring2017/23_Estuaries_623_2017_I.pdf)
+
+### Bays ([page](bays.md))
+
+- [Wikipedia: bay](https://en.wikipedia.org/wiki/Bay)
+- [Wikipedia: gulf](https://Www.Wikipedia.org/wiki/Gulf)
+- [Wikipedia: inlet](https://en.Wikipedia.com/wiki/Inlet)
+- [Ocean Conservancy: the differences among bay, gulf, ocean and sea](https://oceanconservancy.org/blog/2021/12/22/differences-bay-gulf-ocean-sea)
+- [WorldAtlas: the difference between a gulf and a bay](https://www.worldatlas.com/oceans/the-difference-between-a-gulf-and-a-bay.html)
+- [Atlas Obscura: a guide to 58 terms for water](https://www.atlasobscura.com/articles/a-guide-to-the-58-crazy-different-terms-for-water)
+
+### The ocean ([page](ocean.md))
+
+- [Wikipedia: thermohaline circulation](https://en.wikipedia.org/wiki/Thermohaline_circulation)
+- [Descriptive Physical Oceanography, chapter 7](https://booksite.elsevier.com/DPO/chapter7.php)
+- [LibreTexts (AMS Ocean Sciences): thermohaline circulation](https://geo.libretexts.org/Courses/American_Meteorological_Society/Introduction_to_Ocean_Sciences_(Segar)/08%3A_Ocean_Circulation/8.13%3A_Thermohaline_Circulation)
+- [Stewart: Introduction to Physical Oceanography (PDF)](https://www.uv.es/hegigui/Kasper/por%20Robert%20H%20Stewart.pdf)
+
+### Tides ([page](tides.md))
+
+- [NOAA JetStream: tides](https://noaa.gov/jetstream/ocean/tides)
+- [NOAA Ocean Service: spring tides](https://oceanservice.noaa.gov/facts/springtide.html)
+- [NOAA tides tutorial: variations](https://oceanservice.noaa.gov/education/tutorial_tides/tides06_variations.html)
+- [NOAA NESDIS: what causes tides](https://www.nesdis.noaa.gov/about/k-12-education/oceans-coasts/what-causes-tides)
+
+## Dams, people and water
+
+### Dams ([page](dams.md))
+
+- [FEMA: dam awareness fact sheet (PDF)](https://fema.gov/sites/default/files/2020-08/fact-sheet_dam-awareness.pdf)
+- [National Academies: safety of existing dams, ch. 3](https://www.nap.edu/read/289/chapter/3)
+- [Virginia DCR: dams 101](https://www.dcr.virginia.gov/dam-safety-and-floodplains/ds-education-dams-101)
+- [TCEQ: dam types and failure (PDF)](https://www.tceq.texas.gov/downloads/publications/gi/chapter-2-gi-357.pdf)
+- [New Hampshire DES: dam fact sheet (PDF)](https://www.des.nh.gov/sites/g/files/ehbemt341/files/documents/2020-01/db-4.pdf)
+- [Wiley: dam engineering excerpt (PDF)](https://catalogimages.wiley.com/images/db/pdf/9781118558515.excerpt.pdf)
+- [Wikipedia: embankment dam](https://Www.wikipedia.org/wiki/Earth_dam)
+- [The Constructor: common causes of dam failure](https://theconstructor.org/structures/common-causes-failures-dam-structures/20858/)
+
+### Beaver dams ([page](beaver-dams.md))
+
+- [USGS: beaver dams and overbank floods influence groundwater–surface water interactions](https://pubs.usgs.gov/publication/70030228)
+- [USGS publication record](https://www.usgs.gov/publications/beaver-dams-and-overbank-floods-influence-groundwater-surface-water-interactions-rocky)
+- [NPS: effects of beaver dams on riparian areas](https://www.nps.gov/articles/effects-of-beaver-dams-on-riparian-areas.htm)
+- [USGS: quantifying groundwater response in a beaver-influenced mountain floodplain](https://www.usgs.gov/publications/quantifying-groundwater-response-and-uncertainty-beaver-influenced-mountainous)
+- [USGS SIR 2025-5039B: Tualatin River beaver effects](https://pubs.usgs.gov/publication/sir20255039B/full)
+- [USGS: hydraulic effects of beaver dams (image)](https://www.usgs.gov/media/images/hydraulic-effects-beaver-dams)
+- [NPS: beaver dam analogues](https://home.nps.gov/articles/000/bdas.htm)
+- [Bouwes et al. 2016, Scientific Reports: BDAs and steelhead](https://www.nature.com/articles/srep28581)
+- [Pollock et al. 2014: incised stream recovery with beaver (PDF)](https://www.dfw.state.or.us/agency/commission/binders/19/06_Jun/Beaver%20Petition%20Bibliography/Pollock%20et%20al_2014.pdf)
+- [Northwest Science 2019: short-term responses to BDAs](https://bioone.org/journals/northwest-science/volume-93/issue-3-4/046.093.0302/Short-Term-Stream-and-Riparian-Responses-to-Beaver-Dam-Analogs/10.3955/046.093.0302.full)
+- [Low-Tech Process-Based Restoration: BDA and PAL design (PDF)](https://modelwatershed.idaho.gov/wp-content/uploads/2024/04/BDA_PAL_Utah.pdf)
+- [USDA Climate Hubs: incised stream restoration](https://www.climatehubs.usda.gov/hubs/northwest/topic/incised-stream-restoration-western-us)
+- [Utah State University: beavers may restore streams](https://www.usu.edu/today/story/dam-good-beavers-may-restore-imperiled-streams-fish-populations)
+
+### Aqueducts and water works ([page](aqueducts.md))
+
+- [Wikipedia: Pont du Gard](https://en.wikipedia.org/wiki/Pont_du_Gard)
+- [Pont du Gard: the monument](https://pontdugard.fr/en/discover/monument)
+- [Structurae: Pont du Gard](https://structurae.net/en/structures/pont-du-gard)
+- [The Archaeologist: Roman aqueduct surveying](https://www.thearchaeologist.org/blog/roman-aqueducts-the-precision-surveying-behind-the-pont-du-gard)
+- [USGS: ancient Roman aqueducts](https://www.usgs.gov/media/images/ancient-roman-aqueducts-are-still-standing-today)
+
+### Water conservation ([page](water-conservation.md))
+
+- [Indian Farming (ICAR): water-saving technologies](https://epubs.icar.org.in/index.php/IndFarm/article/download/175497/68102/556165)
+- [Vikaspedia: implementing efficient water use technologies](https://en.vikaspedia.in/viewcontent/energy/environment/know-your-environment/water/resource-book-on-sustainable-water-for-villages/implementing-efficient-water-use-technologies)
+- [CSR India: irrigation technology booklet](https://www.csrindia.org/wp-content/uploads/2024/02/Irrigation-Technology-Booklet_English-27.1.24.html)
+- [Agriculture Institute: agricultural water conservation methods](https://agriculture.institute/water-harvesting-conservation-utilisation/agricultural-water-conservation-methods-importance)
+- [KIT: water-saving irrigation study](https://publikationen.bibliothek.kit.edu/2612002/1489)
+- [Modern Farmer: conserving water on small farms](https://modernfarmer.com/2025/05/conserve-water-farm/)
+
+### Permaculture ([page](permaculture.md))
+
+- [Wikipedia: permaculture](https://wikipedia.com/wiki/Permaculture)
+- [Farm Advisory Service (Scotland): the essence of permaculture (Holmgren)](https://www.fas.scot/downloads/essence-of-permaculture)
+- [NC State Extension: permaculture design](https://content.ces.ncsu.edu/publication/appendix-g-permaculture-design)
+- [UC ANR: permaculture (PDF)](https://oc4h.ucanr.edu/sites/default/files/2017-10/271756.pdf)
+
+### Greening the desert ([page](greening-the-desert.md))
+
+- [UNCCD: micro-catchment rainwater harvesting](https://www.unccd.int/land-and-life/sds/toolbox/microcatchment-rainwater-harvesting)
+- [FAO: water harvesting (PDF)](https://fao.org/4/i1861e/i1861e06.pdf)
+- [FAO: water harvesting manual](https://www.fao.org/docrep/U3160E/u3160e07.htm)
+- [CGIAR/IWMI: water-smart agriculture, ch. 3.2 (PDF)](https://www.iwmi.cgiar.org/archive/wle/sites/default/files/documents/24_WaSA_Ch3.2/index.pdf)
+- [CGIAR/IWMI: water-smart agriculture, ch. 3.3 (PDF)](https://www.iwmi.cgiar.org/archive/wle/sites/default/files/documents/25_WaSA_Ch3.3/index.pdf)
+- [UNCCD: Hassane, zaï and water harvesting (PDF)](https://www.unccd.int/sites/default/files/library/103_looseleaf_1-2-Hassane.pdf)
+- [WAHARA: global compilation of water harvesting technologies (PDF)](https://wahara.wur.nl/index.php/downloads/category/phocadownload/WAHARA%20report%2016%20-%20D2-1%20Global%20compilation%20of%20WH%20technologies%20%20-%20SAWADOGO.pdf)
+- [Wikipedia: rainwater harvesting in the Sahel](https://www.Wikipedia.org/wiki/Rainwater_harvesting_in_the_Sahel)
+- [Greening the Desert Project](https://www.greeningthedesertproject.org/?p=14)
+- [Al Jazeera Earthrise: greening the desert](https://www.aljazeera.com/program/earthrise/2011/10/28/greening-the-desert)
+- [Middle East Eye: Jordanians turn to permaculture](https://www.middleeasteye.net/discover/desert-green-jordanians-frontline-climate-change-turn-permaculture)
+- [World Bank: restoring China's Loess Plateau](https://www.worldbank.org/en/news/feature/2007/03/15/restoring-chinas-loess-plateau)
+- [World Bank project P003540: Loess Plateau](https://projects.worldbank.org/en/projects-operations/project-detail/P003540)
+- [UN: Loess Plateau case study (SARD-15)](https://static.un.org/esa/dsd/dsd_aofw_mg/mg_success_stories/csd8/SARD-15.htm)
+- [Dialogue Earth: the Loess Plateau project](https://dialogue.earth/en/nature/263-backgrounder-the-loess-plateau-project/)
+- [World Bank IEG: Second Loess Plateau project evaluation](https://ieg.worldbankgroup.org/node/3867)
+- [UNCCD: five years of the Great Green Wall Accelerator](https://www.unccd.int/index.php/news-stories/stories/five-years-great-green-wall-accelerator-shows-promise-despite-challenges)
+
+### Terraforming ([page](terraforming.md))
+
+- [Wikipedia: planetary engineering](https://Www.wikipedia.org/wiki/Planetary_engineering)
+- [Wikipedia: terraforming of Mars](https://www.wikipedia.org/wiki/Terraforming_of_Mars)
+- [Wikipedia: ecopoiesis](https://Www.Wikipedia.org/wiki/Ecopoiesis)
+- [arXiv 2026: sustained modification of Mars](https://arxiv.org/html/2603.00402v1)
+- [University of Maryland ASTR 380: terraforming lecture (PDF)](https://www.astro.umd.edu/~miller/teaching/astr380f09/lecture27.pdf)
+- [MicrobeWiki: terraforming](https://microbewiki.kenyon.edu/index.php/Terraforming)
+- [Wikipedia: terrace (earthworks)](https://en.wikipedia.com/wiki/Terraced)
+- [CORE: global synthesis of terracing effects (PDF)](https://core.ac.uk/download/77948003.pdf)
+- [EU wiki: landscape features and soil erosion (PDF)](https://wikis.ec.europa.eu/download/attachments/44158404/Landscape%20features_Soil%20erosion_22.pdf?api=v2)
+- [Advantages and disadvantages of terracing: a review (ISWCR 2021)](https://ui.adsabs.harvard.edu/abs/2021ISWCR...9..344D/abstract)
+- [Pirineos: terrace abandonment](https://pirineos.revistas.csic.es/index.php/pirineos/article/view/302/425)
+- [PreventionWeb: terracing](https://www.preventionweb.net/quick/104688)
+- [MasterClass: terrace farming](https://www.masterclass.com/articles/terrace-farming)

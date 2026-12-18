@@ -579,6 +579,26 @@ count them, so the volume balances). They aren't saved in the water's record: th
 (docs/THEATER_MODE.md §6.3). The grid still holds one water surface per column, so a source can't feed water running
 under other water (BUGS.md #248).
 
+## 2h. Lossless LOD handover (owner requirement, 2026-12-18; not supported yet)
+
+Owner, 2026-12-18: "it deterministically can simulate at high LOD and go back to low LOD in a consistent, lossless
+way, so if you build a canal system for your farm, it doesn't suddenly flood when you walk away from it since the
+canals are thinner than the LOD supports. And vice versa on that new requirement from high to low LOD and from low to
+high LOD."
+
+- **The requirement:** water handed from the near grid (1 m columns) to the far water (32 m cells) and back keeps where
+  it is, how much there is and where it flows: a 1 m canal stays a canal at low LOD and comes back as the same canal,
+  deterministically, both ways, with no flood, drain or spread from the handover itself.
+- **Why it fails today:** a far cell is one ground level and one depth over 32 × 32 m, so a canal's water handed to it
+  becomes a film over the whole cell (or, where the cell's ground is above the canal, water standing on nothing), and
+  handed back it is poured onto the cell's low columns to a level (`far_pour`), not into the canal it came from; flows
+  through features narrower than a cell (channels, gates, dams) aren't representable in the far law.
+- **Not designed yet:** the design is to be asked one question at a time. Candidates to discuss: keeping a sleeping
+  chunk's columns exactly as they were while unloaded (frozen near state, no hand-over at all) with only its edges'
+  net flows carried by the far water; or a far cell that keeps a summary of its near structure (channels as links with
+  capacities). Tests to come: a canal loaded, unloaded and reloaded keeps every column's depth (to the bit) on both
+  faces; the far water's flow through it matches the near's.
+
 ## 3. Generation
 
 - **Kept:** the world map (ADR 0049): uplift, stream-power erosion (the valleys), fill-and-spill lakes,
