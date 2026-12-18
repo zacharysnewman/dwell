@@ -2377,6 +2377,16 @@ impl Client {
             g.set_water_debug_view(on);
         }
     }
+    /// Debug water's last view flattened (`__dwell.waterDebugView`): x0, z0, then per box dx, dz,
+    /// size, flags, floor, depth, flow x, z, soil; empty without a view.
+    #[wasm_bindgen(js_name = waterDebugBoxes)]
+    pub fn water_debug_boxes(&self) -> Vec<f64> {
+        self.inner
+            .borrow()
+            .game
+            .as_ref()
+            .map_or_else(Vec::new, |g| g.water_debug_boxes())
+    }
     /// Debug water's numbers for the readout (`Game::water_debug_readout`): the rain here (mm/h),
     /// snow (1), the window (s), fallen, soaked, stood (m³), boxes, owed (m³), the boxes' water
     /// (m³); empty without a view.

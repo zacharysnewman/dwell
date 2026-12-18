@@ -1,6 +1,6 @@
 # Debug water: the water and rain drawn straight from the simulation
 
-**Status:** in progress (designed 2026-12-18; the view, the feed and the toggle being built). Work queue: the ground
+**Status:** built (0.80; designed 2026-12-18). Checked in the browser on the Living hillside and a filled pond. Work queue: the ground
 water item (WORK_QUEUE.md, "debug water").
 
 ## 1. The owner's intent
@@ -42,10 +42,14 @@ held, owed, soil, rain, snow), the arrow's scale and the rain bars' scale. Its `
   flow in m/s, soil water, and whether it is asleep or held), each near chunk's owed water, the far cells within
   `farM` (depth over the cell's ground, flow), and the rain: each weather cell's rate and whether it is snow, and the
   loaded ground's totals over the last minute (fallen, soaked, run off). Sent every `sendEveryS`.
-- **The view (`dwell-client` `render/water_debug.rs`):** the feed turned into the brush ghost's see-through triangles
+- **The view (`dwell-client` `render/water_debug.rs`, colours from the data):** the feed turned into the brush ghost's see-through triangles
   (boxes, arrows, owed bars, soil tiles, rain bars), depth-tested against the scene; rebuilt when a feed arrives. With
   Water view on Debug the normal water (chunk and LOD fluids) is not drawn.
 - **The readout:** the rain numbers in a small panel on the HUD (`client/src/ui/waterDebug.ts`).
+- **Dev:** `__dwell.waterDebugView()` returns the last view (origin and boxes); the bench's `eval` step prints it.
+- **Not hidden:** the terrain's wet look (thin water blocks drawn as wet ground) still shows; the far water's cells
+  stand on the far grid's own (coarse) ground, so near hills they float or sink: that is where the far water is.
+- **Drawn:** both sides of each face (the ghost pipeline culls back faces; face B's mirror flips windings).
 - The view never writes anything the simulation reads (CLAUDE.md "simulations are pure data, drawn by views").
 
 ## 4. Flow

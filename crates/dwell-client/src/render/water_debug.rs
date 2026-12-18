@@ -24,7 +24,7 @@ struct Build<'a> {
 }
 
 impl Build<'_> {
-    /// A quad of four face-local corners in one colour (both sides drawn: the ghost doesn't cull).
+    /// A quad of four face-local corners in one colour, both sides drawn.
     fn quad(&mut self, corners: [[f64; 3]; 4], colour: [f32; 3]) {
         let base = (self.m.positions.len() / 3) as u32;
         for c in corners {
@@ -34,9 +34,21 @@ impl Build<'_> {
                 .extend([0, 1, 2].map(|i| (w[i] - self.origin[i]) as f32));
             self.m.colours.extend(colour);
         }
-        self.m
-            .indices
-            .extend([base, base + 1, base + 2, base, base + 2, base + 3]);
+        // both windings: the ghost pipeline culls back faces, and face B's mirror flips them
+        self.m.indices.extend([
+            base,
+            base + 1,
+            base + 2,
+            base,
+            base + 2,
+            base + 3,
+            base,
+            base + 2,
+            base + 1,
+            base,
+            base + 3,
+            base + 2,
+        ]);
     }
 
     /// A box from (x0, y0, z0) to (x1, y1, z1), face-local: its top and four sides.
@@ -219,7 +231,7 @@ mod tests {
             let m = debug_mesh(&v, origin);
             assert_eq!(
                 m.indices.len(),
-                5 * 6,
+                5 * 12,
                 "a top and four sides, no arrow when still"
             );
             // the top's four corners lie at the surface, crossed into the world by the face
@@ -260,7 +272,7 @@ mod tests {
             ..Default::default()
         };
         let m = debug_mesh(&v, [0.0; 3]);
-        assert_eq!(m.indices.len(), 7 * 6, "the box and a two-quad arrow");
+        assert_eq!(m.indices.len(), 7 * 12, "the box and a two-quad arrow");
         let arrow: Vec<&[f32]> = m.positions.chunks(3).skip(20).collect();
         let xs: Vec<f32> = arrow.iter().map(|p| p[0]).collect();
         let zs: Vec<f32> = arrow.iter().map(|p| p[2]).collect();

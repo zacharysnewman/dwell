@@ -6104,6 +6104,29 @@ impl<S: Scene> Game<S> {
         }
     }
 
+    /// Debug water's last view flattened (x0, z0, then per box dx, dz, size, flags, floor, depth,
+    /// flow x, z, soil), empty without one: a dev tool (`__dwell.waterDebugView`).
+    pub fn water_debug_boxes(&self) -> Vec<f64> {
+        let Some(v) = self.water_debug.as_deref() else {
+            return Vec::new();
+        };
+        let mut out = vec![f64::from(v.x0), f64::from(v.z0)];
+        for b in &v.boxes {
+            out.extend([
+                f64::from(b.dx),
+                f64::from(b.dz),
+                f64::from(b.size),
+                f64::from(b.flags),
+                f64::from(b.floor),
+                f64::from(b.depth),
+                f64::from(b.flow[0]),
+                f64::from(b.flow[1]),
+                f64::from(b.soil),
+            ]);
+        }
+        out
+    }
+
     /// Debug water's numbers for the readout (docs/WATER_DEBUG.md): the rain here (mm/h; snow),
     /// and over the last window (s) on the loaded ground what fell, soaked and stood (m³); the
     /// boxes and the water owed (m³) in the view. None without a view.

@@ -7,18 +7,51 @@
   "farM": 1024,
   "maxEntries": 8000,
   "minDepthM": 0.0001,
-  "minBoxM": 0.03,
+  "minBoxM": 0.05,
   "alpha": 0.55,
   "depthRamp": [
-    { "depthM": 0, "color": "#d6f2ff" },
-    { "depthM": 0.0625, "color": "#6cc4f5" },
-    { "depthM": 0.5, "color": "#2a7fe0" },
-    { "depthM": 4, "color": "#0c2d8a" }
+    {
+      "depthM": 0,
+      "color": "#00e5ff"
+    },
+    {
+      "depthM": 0.0625,
+      "color": "#2196f3"
+    },
+    {
+      "depthM": 0.5,
+      "color": "#1a3fd0"
+    },
+    {
+      "depthM": 4,
+      "color": "#0b1a6b"
+    }
   ],
   "heldColor": "#2fc4a0",
   "asleepShade": 0.4,
-  "arrow": { "color": "#ffffff", "fullSpeedMs": 1, "maxLength": 0.9, "minLength": 0.2, "stillMs": 0.005 },
-  "owed": { "color": "#ff8a1f", "mPerM3": 0.5, "widthM": 0.8 },
-  "soil": { "dry": "#8a5a2b", "full": "#2f9e44", "liftM": 0.01 },
-  "rain": { "color": "#4da3ff", "snowColor": "#ffffff", "mPerMmH": 0.5, "widthM": 2, "aboveM": 6, "radiusCells": 8 }
+  "arrow": {
+    "color": "#ffffff",
+    "fullSpeedMs": 1,
+    "maxLength": 0.9,
+    "minLength": 0.2,
+    "stillMs": 0.005
+  },
+  "owed": {
+    "color": "#ff8a1f",
+    "mPerM3": 0.5,
+    "widthM": 0.8
+  },
+  "soil": {
+    "dry": "#ffd54f",
+    "full": "#00c853",
+    "liftM": 0.01
+  },
+  "rain": {
+    "color": "#4da3ff",
+    "snowColor": "#ffffff",
+    "mPerMmH": 0.5,
+    "widthM": 2,
+    "aboveM": 6,
+    "radiusCells": 8
+  }
 }

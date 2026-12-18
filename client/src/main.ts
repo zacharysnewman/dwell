@@ -428,6 +428,12 @@ interface DwellDebug {
   serverHistory(): ServerStats[];
   /** The local server's water around a cell (JSON, `Water::report`); null outside a local world. */
   waterReport(x: number, y: number, z: number, radius?: number): Promise<string | null>;
+  /** Debug water's last view (docs/WATER_DEBUG.md): its origin and boxes, or null without one. */
+  waterDebugView(): {
+    x0: number;
+    z0: number;
+    boxes: { dx: number; dz: number; size: number; flags: number; floor: number; depth: number; flow: [number, number]; soil: number }[];
+  } | null;
   /**
    * The local server's lava (docs/DEV_TOOLS.md, VOLCANOES.md §6.3): with no op its fields as JSON
    * (face, centre, molten columns, vents); `rate` [k] every vent's rate × k (fill a lake fast);
@@ -1902,6 +1908,25 @@ async function start(): Promise<App | null> {
     sounds: () => [...sfx.recent],
     serverStats: () => app.loopback?.serverStats ?? null,
     serverHistory: () => app.loopback?.serverHistory ?? [],
+    waterDebugView: () => {
+      const v = Array.from(client.waterDebugBoxes());
+      if (v.length < 2) return null;
+      const at = (k: number) => v[k] ?? 0;
+      const boxes = [];
+      for (let i = 2; i + 9 <= v.length; i += 9) {
+        boxes.push({
+          dx: at(i),
+          dz: at(i + 1),
+          size: at(i + 2),
+          flags: at(i + 3),
+          floor: at(i + 4),
+          depth: at(i + 5),
+          flow: [at(i + 6), at(i + 7)] as [number, number],
+          soil: at(i + 8),
+        });
+      }
+      return { x0: at(0), z0: at(1), boxes };
+    },
     waterReport: (x, y, z, radius) =>
       app.loopback?.waterReport([x, y, z], radius ?? WATER_REPORT_RADIUS) ?? Promise.resolve(null),
     lava: (op, args) => app.loopback?.lavaDev(op ?? 'report', args ?? []) ?? Promise.resolve(null),

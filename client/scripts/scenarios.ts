@@ -236,6 +236,8 @@ export type Step =
    * chunks, 1 loaded but not, 2 not loaded): offsets in metres from the player's feet.
    */
   | { do: 'probe'; at: Vec3[] }
+  /** Evaluates `js` in the page (`d` is `__dwell`) and prints its result (a one-off question). */
+  | { do: 'eval'; js: string }
   | { do: 'carry'; speed: number; yaw: number; s: number; lift?: number }
   /** Forgets the telemetry so far: the next `record` measures from here. */
   | { do: 'mark' }
@@ -529,6 +531,7 @@ const STEP_FIELDS: Record<Step['do'], readonly string[]> = {
   burst: ['name', 'frames', 'clock', 'maxFlicker', 'drift', 'maxHueFlips'],
   'clip-strip': ['name', 'vertical', 'frames', 'views', 'at'],
   repeat: ['times', 'steps'],
+  eval: ['js'],
 };
 
 /** Steps that name an output or change the run's state, so can't run more than once in a row. */
@@ -756,6 +759,11 @@ export function parseStep(where: string, v: unknown): Step {
         ...(o.radius === undefined ? {} : { radius: num(at('radius'), o.radius, 0, 64) }),
       };
     }
+    case 'eval':
+      if (typeof o.js !== 'string' || o.js.length === 0) {
+        throw new ViewError(`${at('js')}: expected the code to run`);
+      }
+      return { do: d, js: o.js };
     case 'probe': {
       if (!Array.isArray(o.at) || o.at.length > 2) {
         throw new ViewError(`${at('at')}: expected a list of at most 2 points`);

@@ -1,0 +1,7 @@
+{
+  "changes": [
+    "Debug water (Settings → Water, on by default): the water drawn straight from the simulation as boxes by depth, with flow arrows, sleeping, held and owed water, and how full the soil is",
+    "Rain shows as bars by how hard it falls, with a readout of the rain here and what fell, soaked in and ran off in the last minute",
+    "Debug water and the rain numbers are sent by the server, so they work in multiplayer too"
+  ]
+}
