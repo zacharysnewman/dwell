@@ -6,6 +6,20 @@ pins it.
 
 ## Open
 
+### 265. Rain piles up on a dirt cliffside instead of running off (owner, 2026-12-16)
+
+"What part of this or other parts of the current implementation lead to water slowly piling up on dirt on a cliffside
+instead of running off downhill?" Found natively (a dirt slope, soil full, 60 mm/h): rain on a sleeping water chunk is
+not put on its columns but owed to the chunk (`water.rs` `rain_on`: "rain never wakes still water"). (1) With every
+chunk asleep the owed rain is never paid: the wake check runs only inside a substep, and none runs while nothing is
+awake (20 min of rain: 5 m³ owed per chunk, no water on the ground). (2) Once a chunk wakes, what it owes comes in
+"in proportion to its columns' depth", so a whole chunk's rain (256 m²) is poured into the few columns already wet: a
+ledge's puddle or a cliff's foot (in the repro one wet column turned into a 36–72 mm wave). (3) A steady sheet under
+rain holds its level, so its chunk sleeps again (its flow zeroed), the rain is owed again, and the next wake pours it
+into the deepest columns again: a ratchet feeding the ledges. Awake, the same slope carries a steady 0.1–1.6 mm sheet.
+Also (separate, same item): falling rain fills the soil at any rate, ignoring permeability, and only awake columns dry.
+Owner should see: rain on a dirt cliffside running down it, no water building up on its ledges.
+
 ### 264. The menu's Resume and Quit cut off on short windows (owner, 2026-12-15)
 
 "The menu options for quitting gets cut off on the bottom of the menu screen for shorter heights, like this Mac when the dock is up, the max view won't show those buttons." Cause: the game menu's sheet is a grid whose middle row (`1fr`) can't shrink below its content, so on a short
