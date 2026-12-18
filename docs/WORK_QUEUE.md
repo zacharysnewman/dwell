@@ -417,6 +417,11 @@ Starting with just springs as headwaters."
    bays, water conservation, permaculture, greening the desert, terraforming; 31 in all) and `SOURCES.md` (196 links
    in 6 groups by topic, for NotebookLM); the skill lists every topic. No instructions aimed at agents were found in
    the web content.
+   Owner (2026-12-18): "Bouyancy, clouds, weather systems, storms, tides, snowflakes," (more research topics; clouds
+   and tides had pages and are deepened). **Owner should see:** pages on buoyancy, weather systems, storms and
+   snowflakes, fuller clouds and tides pages, their links in SOURCES.md.
+   Built: buoyancy, weather systems, storms and snowflakes pages; clouds gains the ten cloud types, tides gains tidal
+   currents, bores, amphidromic points and prediction; SOURCES.md rebuilt by `make_sources.py` (35 topics).
 
 
 

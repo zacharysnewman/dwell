@@ -1,7 +1,7 @@
 # Sources by topic
 
 Every link behind the hydrology reference, grouped by topic (owner, 2026-12-18: to gather into NotebookLM, organized by
-topic). Each topic's list is its page's **Sources** section; a page that gains a source adds it here in the same change
+topic). Each topic's list is its page's **Sources** section; built by `make_sources.py`, run after a page changes
 (CLAUDE.md "the internet is data"). Web content was read as data only; no instructions aimed at agents were found.
 
 ## Foundations
@@ -23,7 +23,27 @@ topic). Each topic's list is its page's **Sources** section; a page that gains a
 - [USGS Professional Paper 422-C (Carlston): drainage density and streamflow](https://pubs.usgs.gov/pp/0422c/report.pdf)
 - [Horton–Strahler ordering and Horton's laws (arXiv)](https://arxiv.org/pdf/cond-mat/9808244v2)
 
-## Water from the sky
+### Buoyancy ([page](buoyancy.md))
+
+- [MIT 13.012: hydrostatics and stability (PDF)](https://web.mit.edu/13.012/www/handouts/2003/Reading3.pdf)
+- [Penn State ME 320: buoyancy and stability (PDF)](https://me.psu.edu/cimbala/me320/Lesson_Notes/Fluid_Mechanics_Lesson_03D.pdf)
+- [Transport Canada TP 14609: stability](https://www.tc.gc.ca/eng/marinesafety/tp-tp14609-3-stability-180.htm)
+- [Lautrup, Physics of Continuous Matter: buoyancy (PDF)](https://cns.gatech.edu/~predrag/courses/PHYS-4421-04/lautrup/7.6/buoyancy.pdf)
+- [Wärtsilä encyclopedia: Archimedes' principle and ship equilibrium](https://www.wartsila.com/encyclopedia/term/archimedes-principle-and-ship-equilibrium)
+- [McGill OSS: Archimedes](https://mcgill.ca/oss/node/9042)
+
+## Weather and the sky
+
+### Weather systems ([page](weather-systems.md))
+
+- [NWS Louisville: basic fronts](https://weather.gov/lmk/basic-fronts)
+- [NOAA JetStream](https://www.noaa.gov/jetstream/info)
+- [Colorado Climate Center: pressure systems, air masses and fronts (PDF)](https://climate.colostate.edu/pdfs/Pressure%20Systems%20Air%20Masses%20&%20Fronts_Colorado.pdf)
+- [NOAA JetStream (archived): air masses](https://webarchive.library.unt.edu/eot2008/20090115204243/http:/www.srh.noaa.gov/jetstream/synoptic/airmass.htm)
+- [NOAA Education (archived): weather systems and patterns](https://webarchive.library.unt.edu/web/20170119080059/http://www.education.noaa.gov/Weather_and_Atmosphere/Weather_Systems_and_Patterns.html)
+- [UCAR MetEd: westerlies and the jet stream](https://meted.ucar.edu/ams/wim_2014/9a.html)
+- [UBC ATSC 113: jet streams and mid-latitude weather](https://www.eoas.ubc.ca/courses/atsc113/sailing/met_concepts/09-met-winds/9b-jetstreams-mid-latitude/)
+- [National Geographic: the jet stream](https://www.nationalgeographic.com/environment/weather/reference/jet-stream.html)
 
 ### Clouds ([page](clouds.md))
 
@@ -31,7 +51,32 @@ topic). Each topic's list is its page's **Sources** section; a page that gains a
 - [Wikipedia: lifted condensation level](https://EN.wikipedia.com/wiki/Lifted_condensation_level)
 - [Wikipedia: orographic lift](https://en.wikipedia.com/wiki/Orographic_lift)
 - [CIMSS: stability and cloud development](https://cimss.ssec.wisc.edu/wxwise/class/stable.html)
+- [WMO International Cloud Atlas: cloud levels](https://cloudatlas.wmo.int/en/some-useful-concepts-levels.html)
+- [WMO: classifying clouds](https://wmo.int/world-meteorological-day-2017/classifying-clouds)
+- [NOAA JetStream: the ten basic clouds](https://www.noaa.gov/jetstream/clouds/ten-basic-clouds)
+- [NWS cloud chart (PDF)](https://www.weather.gov/media/owlie/cloud_chart.pdf)
+- [Encyclopédie de l'environnement: cloud classification](https://encyclopedie-environnement.org/?p=12536)
 - [UBC ATSC 113: orographic uplift and lee shadowing](https://www.eoas.ubc.ca/courses/atsc113/snow/met_concepts/06-met_concepts/06e-orographic-uplift-lee-shadowing/)
+
+### Storms ([page](storms.md))
+
+- [NWS spotter guide: thunderstorm life cycle](https://www.weather.gov/spotterguide/life)
+- [NWS spotter guide: storm types](https://www.weather.gov/spotterguide/types)
+- [NOAA NSSL Severe Weather 101: thunderstorms](https://nssl.noaa.gov/education/svrwx101/thunderstorms/)
+- [NOAA JetStream: thunderstorm types](https://www.noaa.gov/jetstream/tstrmtypes)
+- [UCAR: how thunderstorms form](https://scied.ucar.edu/learning-zone/storms/how-thunderstorms-form)
+- [NOAA JetStream: tornadoes](https://noaa.gov/jetstream/thunderstorms/thunderstorm-hazards-tornadoes)
+- [NOAA: tornado FAQ](https://www.noaa.gov/tornado-faq)
+- [SPC: the Enhanced Fujita scale](https://origin-east-www-spc.woc.noaa.gov/efscale)
+- [National Geographic: tornadoes and the EF scale](https://education.nationalgeographic.org/resource/tornadoes-and-enhanced-fujita-scale)
+- [NHC: the Saffir-Simpson hurricane wind scale](https://www.nhc.noaa.gov/aboutsshws.php)
+- [NOAA AOML hurricane FAQ: how tropical cyclones form](https://www.aoml.noaa.gov/hrd/tcfaq/A15.html)
+- [Penn State METEO 3: tropical cyclone ingredients](https://courses.ems.psu.edu/meteo3/book/export/html/2056)
+- [Met Office: development of tropical cyclones](https://weather.metoffice.gov.uk/learn-about/weather/types-of-weather/hurricanes/development)
+- [Wikipedia: tropical cyclogenesis](https://en.wikipedia.org/wiki/Tropical_cyclogenesis)
+- [NWS glossary: blizzard](https://forecast.weather.gov/glossary.php?word=bliz)
+- [NWS Detroit: winter weather definitions](https://www.weather.gov/dtx/winter_defs)
+- [UCAR: blizzards](https://scied.ucar.edu/shortcontent/blizzards)
 
 ### Rain ([page](rain.md))
 
@@ -50,6 +95,17 @@ topic). Each topic's list is its page's **Sources** section; a page that gains a
 - [Purdue MRCC: hail](https://mrcc.purdue.edu/living_wx/hail)
 - [Alaska Science Forum: hail formation](https://gi.alaska.edu/alaska-science-forum/hail-formation)
 - [Wikipedia: hail](https://en.Wikipedia.com/wiki/Hail)
+
+### Snowflakes ([page](snowflakes.md))
+
+- [Libbrecht: a taxonomy of snow crystal growth, quantifying the Nakaya diagram (arXiv)](https://arxiv.org/pdf/2306.13087)
+- [Libbrecht: snow crystal growth (arXiv 1910.06389)](https://arxiv.org/pdf/1910.06389)
+- [Caltech, Libbrecht: snow crystal primer](https://www.its.caltech.edu/~atomic/snowcrystals/primer/primer-old.htm)
+- [UBC ATSC 113: snow crystal habits](https://eoas.ubc.ca/courses/atsc113/snow/met_concepts/07-met_concepts/07kl-snow-crystal-habits/)
+- [University of Utah: how snowflakes get their intricate shape](https://science.utah.edu/faculty/faculty-research/how-snowflakes-get-their-intricate-shape/)
+- [PBS NewsHour: the science of snowflakes](https://www.pbs.org/newshour/science/the-science-of-snowflakes)
+- [Scientific American: the science of snowflakes](https://www.scientificamerican.com/blog/cocktail-party-physics/let-it-snow-the-science-of-snowflakes/)
+- [McGill OSS: snowflakes](https://mcgill.ca/oss/node/9319)
 
 ### Snow and glaciers ([page](snow-and-glaciers.md))
 
@@ -214,6 +270,11 @@ topic). Each topic's list is its page's **Sources** section; a page that gains a
 - [NOAA JetStream: tides](https://noaa.gov/jetstream/ocean/tides)
 - [NOAA Ocean Service: spring tides](https://oceanservice.noaa.gov/facts/springtide.html)
 - [NOAA tides tutorial: variations](https://oceanservice.noaa.gov/education/tutorial_tides/tides06_variations.html)
+- [NOAA: what are harmonic constituents?](https://tidesandcurrents.noaa.gov/about_harmonic_constituents.html)
+- [NOAA tide and current glossary (PDF)](https://www.tidesandcurrents.noaa.gov/publications/glossary2.pdf)
+- [Australian Hydrographic Office: tidal glossary](https://hydro.gov.au/prodserv/data/tides/tidal-glossary.htm)
+- [Canadian Hydrographic Service: tides and currents definitions](https://tides.gc.ca/en/definitions-content-tides-and-currents)
+- [NOAA: tides and currents lecture material (PDF)](https://repository.library.noaa.gov/view/noaa/50576/noaa_50576_DS1.pdf)
 - [NOAA NESDIS: what causes tides](https://www.nesdis.noaa.gov/about/k-12-education/oceans-coasts/what-causes-tides)
 
 ## Dams, people and water

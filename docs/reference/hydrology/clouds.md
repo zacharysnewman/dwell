@@ -13,6 +13,16 @@ What lifts air: surface heating (convection), fronts (one air mass over another)
 descends, warming at the dry rate after losing its water, so it arrives warmer and drier: the **rain shadow** (and
 föhn/chinook winds). Dry air may give little cloud or rain even when lifted.
 
+**Cloud types** (WMO International Cloud Atlas): ten genera by level and form; the Latin roots tell the character
+(stratus layered, cumulus heaped, cirrus wispy, nimbus rain-bearing); genera divide into species and varieties.
+
+- **High** (base above ~5000 m): cirrus, cirrocumulus, cirrostratus (ice crystals; haloes).
+- **Middle** (base ~2000–7000 m): altocumulus, altostratus, and nimbostratus (the thick grey rain layer, usually
+  spreading into the other levels).
+- **Low** (base under ~2000 m): stratus (fog-like layer, drizzle), stratocumulus, cumulus (fair-weather heaps) and
+  cumulonimbus (the thunderstorm cloud), the last two with low bases but tops reaching middle and high levels.
+- Levels shift with latitude: high clouds ~3–8 km in polar regions, 5–13 km temperate, 6–18 km tropical.
+
 ## Numbers
 
 - Dry adiabatic lapse rate ~9.8 °C per km (~1 °C per 100 m); moist rate ~5–6.5 °C per km depending on temperature and
@@ -24,7 +34,8 @@ föhn/chinook winds). Dry air may give little cloud or rain even when lifted.
 
 ## Connects to
 
-Fed by [evaporation](evaporation.md) (ocean, lakes, land); lifted by [mountains](mountains.md) and heating; drop
+Made by [weather systems](weather-systems.md) and [buoyancy](buoyancy.md); grow [snowflakes](snowflakes.md) and
+[storms](storms.md). Fed by [evaporation](evaporation.md) (ocean, lakes, land); lifted by [mountains](mountains.md) and heating; drop
 [rain](rain.md), [snow](snow-and-glaciers.md) and [hail](hail.md); shade the ground (less evaporation).
 
 ## In Dwell now
@@ -46,4 +57,9 @@ evaporated: closing that loop is the expensive step.
 - [Wikipedia: lifted condensation level](https://EN.wikipedia.com/wiki/Lifted_condensation_level)
 - [Wikipedia: orographic lift](https://en.wikipedia.com/wiki/Orographic_lift)
 - [CIMSS: stability and cloud development](https://cimss.ssec.wisc.edu/wxwise/class/stable.html)
+- [WMO International Cloud Atlas: cloud levels](https://cloudatlas.wmo.int/en/some-useful-concepts-levels.html)
+- [WMO: classifying clouds](https://wmo.int/world-meteorological-day-2017/classifying-clouds)
+- [NOAA JetStream: the ten basic clouds](https://www.noaa.gov/jetstream/clouds/ten-basic-clouds)
+- [NWS cloud chart (PDF)](https://www.weather.gov/media/owlie/cloud_chart.pdf)
+- [Encyclopédie de l'environnement: cloud classification](https://encyclopedie-environnement.org/?p=12536)
 - [UBC ATSC 113: orographic uplift and lee shadowing](https://www.eoas.ubc.ca/courses/atsc113/snow/met_concepts/06-met_concepts/06e-orographic-uplift-lee-shadowing/)
