@@ -89,6 +89,8 @@ threads and entry points.
 - `docs/WATER_FLOW.md` — design for Phase 52 (ADR 0053), replaced in 0.48.2 by Phase 53's grid: water flow as basins with one level joined by
   outlets (weir law, block leaks), rivers as chains of pools fed by the world map's runoff; damming,
   draining, diverting; currents on bodies and swimmers; near players, fast-forwarded elsewhere.
+- `docs/WATER_DEBUG.md` — debug water (owner, 2026-12-18): the water drawn straight from the simulation (boxes by depth, flow
+  arrows, asleep, held, owed, soil) and the rain's rates and totals; a toggle, Debug the default.
 - `docs/GROUND_WATER.md` — ground water (designed 2026-12-15): rain soaking into each ground column by its block's
   permeability and capacity, the excess running off as a thin clear sheet; snow as its own simulation, next.
 - `docs/WATER_FLOWS_OVERVIEW.md` — water from rain to running rivers: the map's hydrology (rain, runoff, headwaters,

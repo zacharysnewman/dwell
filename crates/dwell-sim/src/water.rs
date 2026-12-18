@@ -37,6 +37,7 @@ use dwell_world::{
 };
 
 pub mod cells;
+pub mod debug;
 pub mod host;
 mod law;
 
@@ -716,6 +717,8 @@ pub struct Water {
     far_owed: HashMap<(bool, i32, i32), (f64, f64)>,
     /// m³ of standing water the soil soaked up (GROUND_WATER.md; counts for tests).
     pub soaked: f64,
+    /// What rain did on the loaded columns, for debug water (`debug.rs`).
+    pub rain_log: debug::RainLog,
     /// m³ the far water poured into the near and took from it (counts for tests).
     pub far_in: f64,
     pub far_out: f64,
@@ -1574,6 +1577,9 @@ impl Water {
             let into = a.min(room.max(0.0));
             k.soil[l] += into;
             let rest = a - into;
+            self.rain_log.fallen += f64::from(a);
+            self.rain_log.into_soil += f64::from(into);
+            self.rain_log.stood += f64::from(rest.max(0.0));
             if rest <= 0.0 {
                 continue;
             }
@@ -1942,6 +1948,7 @@ impl Water {
         let writes = self.draw();
         self.cost.draw_ms += host::elapsed_ms(t0);
         self.cost.writes += writes.len() as u64;
+        self.rain_log.sample(self.t, self.soaked);
         Step {
             ran: if left <= 1e-9 { dt } else { dt - left },
             writes,

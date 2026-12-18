@@ -1,0 +1,57 @@
+{
+  "$comment": "Debug water (docs/WATER_DEBUG.md; owner 2026-12-18: \"a simple and performant representation of water that always shows where it actually is, at what volume, flowing in what direction\"): the water and the rain drawn straight from the simulation, Settings → Graphics → Water view (Debug the default). sendEveryS: how often the server sends each asking player the view (s). fineM, midM, coarseM: within fineM of the player each near water column is its own 1 m box, within midM 4 × 4 m boxes, within coarseM 16 × 16 m boxes (a merged box's depth is its columns' water over its area, its flow their flow weighted by depth); farM: the far water's 32 m cells drawn out to here. maxEntries: the most boxes in one view (the farthest dropped first). minDepthM: water shallower is dry here. minBoxM: a box is drawn at least this tall (a 1 mm sheet still shows; its colour gives the depth). alpha: the boxes' opacity. depthRamp: a box's colour by its depth (m), stops in rising depth, colours #rrggbb, blended between. heldColor: water the simulation holds at the level it was found at (a generated river or lake, not stepped) instead of the ramp. asleepShade: a sleeping chunk's boxes' colour times this. arrow: on each box's top along its flow, white; fullSpeedMs the speed drawn at maxLength (a share of the box's side), minLength the shortest drawn, none under stillMs. owed: a bar over the centre of each near chunk owing water (rain or flow it has not put on its columns), mPerM3 metres of bar per m³ owed, widthM its side. soil: a flat tile on each near column's ground with soil, from dry (empty) to full (holding its capacity), liftM over the ground. rain: over each 32 m weather cell within radiusCells cells a bar from aboveM over the ground, mPerMmH metres per mm/h, widthM its side, color for rain, snowColor for snow. Run `node shared/look/waterdebug.mjs` after editing; CI fails if crates/dwell-look/src/waterdebug.gen.rs is stale.",
+  "sendEveryS": 0.5,
+  "fineM": 24,
+  "midM": 64,
+  "coarseM": 192,
+  "farM": 1024,
+  "maxEntries": 8000,
+  "minDepthM": 0.0001,
+  "minBoxM": 0.05,
+  "alpha": 0.55,
+  "depthRamp": [
+    {
+      "depthM": 0,
+      "color": "#00e5ff"
+    },
+    {
+      "depthM": 0.0625,
+      "color": "#2196f3"
+    },
+    {
+      "depthM": 0.5,
+      "color": "#1a3fd0"
+    },
+    {
+      "depthM": 4,
+      "color": "#0b1a6b"
+    }
+  ],
+  "heldColor": "#2fc4a0",
+  "asleepShade": 0.4,
+  "arrow": {
+    "color": "#ffffff",
+    "fullSpeedMs": 1,
+    "maxLength": 0.9,
+    "minLength": 0.2,
+    "stillMs": 0.005
+  },
+  "owed": {
+    "color": "#ff8a1f",
+    "mPerM3": 0.5,
+    "widthM": 0.8
+  },
+  "soil": {
+    "dry": "#ffd54f",
+    "full": "#00c853",
+    "liftM": 0.01
+  },
+  "rain": {
+    "color": "#4da3ff",
+    "snowColor": "#ffffff",
+    "mPerMmH": 0.5,
+    "widthM": 2,
+    "aboveM": 6,
+    "radiusCells": 8
+  }
+}

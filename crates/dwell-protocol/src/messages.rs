@@ -283,6 +283,85 @@ pub struct WeatherGround {
 /// The most cells a side `WeatherGround` carries.
 pub const WEATHER_GROUND_MAX_N: u8 = 64;
 
+/// Debug water's view round a player (`WaterDebug`, the `water.debug` capability; docs/WATER_DEBUG.md):
+/// the water simulation's own state, drawn as boxes. Columns are face-local, offset from (`x0`, `z0`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct WaterDebug {
+    pub face_b: bool,
+    pub x0: i32,
+    pub z0: i32,
+    /// Near columns (alone or merged) and far cells, 1..`WATER_DEBUG_MAX_BOXES`.
+    pub boxes: Vec<WaterDebugBox>,
+    /// Near chunks owing water they have not put on their columns.
+    pub owed: Vec<WaterDebugOwed>,
+    /// The weather's cells round the player.
+    pub rain: Vec<WaterDebugRain>,
+    /// The rain at the player and on the loaded ground.
+    pub totals: WaterDebugTotals,
+}
+
+/// A box of water: its min corner (`dx`, `dz` m from the view's origin), `size` m a side, its floor
+/// (face-local m), depth (m, its water over its area), flow (m/s along x and z), soil (0 none,
+/// 1–255 empty to full) and `WATER_DEBUG_*` flags.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct WaterDebugBox {
+    pub dx: i16,
+    pub dz: i16,
+    pub size: u8,
+    pub flags: u8,
+    pub floor: f32,
+    pub depth: f32,
+    pub flow: [f32; 2],
+    pub soil: u8,
+}
+
+/// A box's water sleeps (its chunk or tile is not stepped).
+pub const WATER_DEBUG_ASLEEP: u8 = 1;
+/// A box's water is held at the level it was found at (generated, not stepped).
+pub const WATER_DEBUG_HELD: u8 = 2;
+/// A far water cell (32 m), not near columns.
+pub const WATER_DEBUG_FAR: u8 = 4;
+
+/// A near chunk's owed water: its min corner (`dx`, `dz`), its side (m), where to draw it (`level`,
+/// face-local m) and the water owed (m³; negative: owed out).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct WaterDebugOwed {
+    pub dx: i16,
+    pub dz: i16,
+    pub size: u8,
+    pub level: f32,
+    pub owed: f32,
+}
+
+/// A weather cell: its index (`cx`, `cz`, `cell` m a side, face-local), its ground (m), its rate
+/// (mm an hour) and whether it falls as snow.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct WaterDebugRain {
+    pub cx: i32,
+    pub cz: i32,
+    pub cell: u8,
+    pub ground: f32,
+    pub mm_h: f32,
+    pub snow: bool,
+}
+
+/// The rain at the player (mm an hour, snow) and on the loaded ground over the last `window_s`
+/// seconds: fallen, soaked into the soil and left standing to run off (m³).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct WaterDebugTotals {
+    pub here_mm_h: f32,
+    pub here_snow: bool,
+    pub window_s: f32,
+    pub fallen: f32,
+    pub soaked: f32,
+    pub run_off: f32,
+}
+
+/// The most boxes, owed chunks and rain cells one `WaterDebug` carries.
+pub const WATER_DEBUG_MAX_BOXES: usize = 60_000;
+pub const WATER_DEBUG_MAX_OWED: usize = 4096;
+pub const WATER_DEBUG_MAX_RAIN: usize = 4225;
+
 /// One of a world's scene springs and sinks (`Springs`, the `water.springs` capability).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct SpringEntry {
@@ -596,6 +675,16 @@ pub enum Message {
     /// weather's soil and snow round its player. u8 face B, i32 x0, i32 z0, u8 n (1..=64), then
     /// n² soil bytes and n² snow bytes.
     WeatherGround(WeatherGround),
+    /// S→C unreliable-in-spirit but sent reliable, world channel, only to a client with the
+    /// `water.debug` capability that asked (`WaterDebugOn`): debug water's view round its player
+    /// (docs/WATER_DEBUG.md). u8 face B, i32 x0, z0; u16 boxes, each i16 dx, dz, u8 size, flags,
+    /// f32 floor, f16 depth, u, v, u8 soil; u16 owed, each i16 dx, dz, u8 size, f32 level, owed;
+    /// u16 rain, each i32 cx, cz, u8 cell, f32 ground, mm/h, u8 snow; then the totals: f32 here,
+    /// u8 snow, f32 window, fallen, soaked, run off.
+    WaterDebug(Box<WaterDebug>),
+    /// C→S reliable, control channel, only to a server with the `water.debug` capability: send
+    /// debug water's view (true; the default once the capability is agreed) or stop (false). u8.
+    WaterDebugOn(bool),
     /// C→S reliable, control channel, only to a server with the `water.springs` capability: turn
     /// spring or sink `u16` (its index in the last `Springs`) up (true) or down; the server doubles
     /// or halves its rate (`FLOW.spring_*`) where the world's mode has the `springs` ability.
@@ -1107,6 +1196,8 @@ impl Message {
             M::Springs(_) => MessageType::Springs,
             M::WeatherGround(_) => MessageType::WeatherGround,
             M::SpringAdjust(..) => MessageType::SpringAdjust,
+            M::WaterDebug(_) => MessageType::WaterDebug,
+            M::WaterDebugOn(_) => MessageType::WaterDebugOn,
             M::LodRequest(_) => MessageType::LodRequest,
             M::LodData(_) => MessageType::LodData,
             M::ChunkRequest(_) => MessageType::ChunkRequest,
@@ -1728,6 +1819,51 @@ fn write_body(w: &mut ByteWriter, m: &Message) {
             w.u16(*i);
             w.u8(u8::from(*up));
         }
+        M::WaterDebug(d) => {
+            w.u8(u8::from(d.face_b));
+            w.i32(d.x0);
+            w.i32(d.z0);
+            let n = d.boxes.len().min(WATER_DEBUG_MAX_BOXES);
+            w.u16(n as u16);
+            for b in &d.boxes[..n] {
+                w.i16(b.dx);
+                w.i16(b.dz);
+                w.u8(b.size);
+                w.u8(b.flags);
+                w.f32(b.floor);
+                w.f16(b.depth);
+                w.f16(b.flow[0]);
+                w.f16(b.flow[1]);
+                w.u8(b.soil);
+            }
+            let n = d.owed.len().min(WATER_DEBUG_MAX_OWED);
+            w.u16(n as u16);
+            for o in &d.owed[..n] {
+                w.i16(o.dx);
+                w.i16(o.dz);
+                w.u8(o.size);
+                w.f32(o.level);
+                w.f32(o.owed);
+            }
+            let n = d.rain.len().min(WATER_DEBUG_MAX_RAIN);
+            w.u16(n as u16);
+            for c in &d.rain[..n] {
+                w.i32(c.cx);
+                w.i32(c.cz);
+                w.u8(c.cell);
+                w.f32(c.ground);
+                w.f32(c.mm_h);
+                w.u8(u8::from(c.snow));
+            }
+            let t = &d.totals;
+            w.f32(t.here_mm_h);
+            w.u8(u8::from(t.here_snow));
+            w.f32(t.window_s);
+            w.f32(t.fallen);
+            w.f32(t.soaked);
+            w.f32(t.run_off);
+        }
+        M::WaterDebugOn(on) => w.u8(u8::from(*on)),
         M::LodFineUpdate(e) => {
             let count = e.len().min(limits::MAX_LOD_INDEX_ENTRIES);
             w.u16(count as u16);
@@ -3097,6 +3233,121 @@ fn read_body(r: &mut ByteReader, t: MessageType) -> Option<Message> {
                 snow,
             })
         }
+        T::WaterDebug => {
+            let flag = |r: &mut ByteReader| match r.u8() {
+                0 => Some(false),
+                1 => Some(true),
+                _ => None,
+            };
+            let face_b = flag(r)?;
+            let (x0, z0) = (r.i32(), r.i32());
+            let n = usize::from(r.u16());
+            r.check(n <= WATER_DEBUG_MAX_BOXES);
+            if !r.ok() {
+                return None;
+            }
+            let mut boxes = Vec::with_capacity(n.min(4096));
+            for _ in 0..n {
+                let b = WaterDebugBox {
+                    dx: r.i16(),
+                    dz: r.i16(),
+                    size: r.u8(),
+                    flags: r.u8(),
+                    floor: r.f32(),
+                    depth: r.f16(),
+                    flow: [r.f16(), r.f16()],
+                    soil: r.u8(),
+                };
+                r.check(
+                    b.size > 0
+                        && b.floor.is_finite()
+                        && b.depth.is_finite()
+                        && b.depth >= 0.0
+                        && b.flow.iter().all(|v| v.is_finite()),
+                );
+                if !r.ok() {
+                    return None;
+                }
+                boxes.push(b);
+            }
+            let n = usize::from(r.u16());
+            r.check(n <= WATER_DEBUG_MAX_OWED);
+            if !r.ok() {
+                return None;
+            }
+            let mut owed = Vec::with_capacity(n.min(1024));
+            for _ in 0..n {
+                let o = WaterDebugOwed {
+                    dx: r.i16(),
+                    dz: r.i16(),
+                    size: r.u8(),
+                    level: r.f32(),
+                    owed: r.f32(),
+                };
+                r.check(o.size > 0 && o.level.is_finite() && o.owed.is_finite());
+                if !r.ok() {
+                    return None;
+                }
+                owed.push(o);
+            }
+            let n = usize::from(r.u16());
+            r.check(n <= WATER_DEBUG_MAX_RAIN);
+            if !r.ok() {
+                return None;
+            }
+            let mut rain = Vec::with_capacity(n.min(1024));
+            for _ in 0..n {
+                let (cx, cz, cell, ground, mm_h) = (r.i32(), r.i32(), r.u8(), r.f32(), r.f32());
+                let snow = flag(r)?;
+                r.check(cell > 0 && ground.is_finite() && mm_h.is_finite() && mm_h >= 0.0);
+                if !r.ok() {
+                    return None;
+                }
+                rain.push(WaterDebugRain {
+                    cx,
+                    cz,
+                    cell,
+                    ground,
+                    mm_h,
+                    snow,
+                });
+            }
+            let here_mm_h = r.f32();
+            let here_snow = flag(r)?;
+            let totals = WaterDebugTotals {
+                here_mm_h,
+                here_snow,
+                window_s: r.f32(),
+                fallen: r.f32(),
+                soaked: r.f32(),
+                run_off: r.f32(),
+            };
+            r.check(
+                [
+                    totals.here_mm_h,
+                    totals.window_s,
+                    totals.fallen,
+                    totals.soaked,
+                    totals.run_off,
+                ]
+                .iter()
+                .all(|v| v.is_finite()),
+            );
+            M::WaterDebug(Box::new(WaterDebug {
+                face_b,
+                x0,
+                z0,
+                boxes,
+                owed,
+                rain,
+                totals,
+            }))
+        }
+        T::WaterDebugOn => match r.u8() {
+            0 => M::WaterDebugOn(false),
+            1 => M::WaterDebugOn(true),
+            _ => return None,
+        },
         T::SpringAdjust => {
             let i = r.u16();
             M::SpringAdjust(
@@ -3418,6 +3669,84 @@ mod swordplay_tests {
             let m = Message::Chop(ChopAction::Guard { raised });
             assert_eq!(Message::decode(&m.encode()), Some(m));
         }
+    }
+}
+
+#[cfg(test)]
+mod water_debug_tests {
+    use super::*;
+
+    fn view() -> WaterDebug {
+        WaterDebug {
+            face_b: true,
+            x0: -1200,
+            z0: 344,
+            boxes: vec![
+                WaterDebugBox {
+                    dx: -3,
+                    dz: 7,
+                    size: 1,
+                    flags: WATER_DEBUG_ASLEEP,
+                    floor: 612.5,
+                    depth: 0.0625,
+                    flow: [0.5, -0.25],
+                    soil: 200,
+                },
+                WaterDebugBox {
+                    dx: 64,
+                    dz: -96,
+                    size: 32,
+                    flags: WATER_DEBUG_FAR,
+                    floor: 590.0,
+                    depth: 2.0,
+                    flow: [0.0, 1.5],
+                    soil: 0,
+                },
+            ],
+            owed: vec![WaterDebugOwed {
+                dx: -16,
+                dz: 0,
+                size: 16,
+                level: 611.0,
+                owed: 5.12,
+            }],
+            rain: vec![WaterDebugRain {
+                cx: -38,
+                cz: 10,
+                cell: 32,
+                ground: 600.0,
+                mm_h: 60.0,
+                snow: false,
+            }],
+            totals: WaterDebugTotals {
+                here_mm_h: 42.0,
+                here_snow: false,
+                window_s: 60.0,
+                fallen: 12.5,
+                soaked: 4.0,
+                run_off: 8.5,
+            },
+        }
+    }
+
+    #[test]
+    fn water_debug_round_trips_and_rejects_bad_ones() {
+        let m = Message::WaterDebug(Box::new(view()));
+        let b = m.encode();
+        assert_eq!(b[0], MessageType::WaterDebug as u8);
+        assert_eq!(Message::decode(&b), Some(m.clone()));
+        assert_eq!(Message::decode(&b[..b.len() - 1]), None, "short");
+        // a box of no size is malformed
+        let mut bad = b.clone();
+        bad[1 + 1 + 4 + 4 + 2 + 4] = 0;
+        assert_eq!(Message::decode(&bad), None);
+        // a face flag past 1
+        let mut bad = b.clone();
+        bad[1] = 2;
+        assert_eq!(Message::decode(&bad), None);
+        let on = Message::WaterDebugOn(false);
+        assert_eq!(Message::decode(&on.encode()), Some(on));
+        assert_eq!(Message::decode(&[MessageType::WaterDebugOn as u8, 2]), None);
     }
 }
 

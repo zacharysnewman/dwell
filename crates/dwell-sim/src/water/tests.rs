@@ -2778,3 +2778,93 @@ dwell_world::both_faces!(
         );
     }
 );
+
+/// Debug water's boxes' volume (each box's depth over its area) and the free water's, within the view.
+fn debug_volume(v: &dwell_protocol::WaterDebug) -> f64 {
+    v.boxes
+        .iter()
+        .filter(|b| b.flags & dwell_protocol::WATER_DEBUG_FAR == 0)
+        .map(|b| f64::from(b.depth) * f64::from(b.size) * f64::from(b.size))
+        .sum()
+}
+
+dwell_world::both_faces!(
+    fn debug_water_shows_every_columns_water_alone_near_and_merged_further(f: FaceFrame) {
+        // docs/WATER_DEBUG.md (owner, 2026-12-18: "always shows where it actually is, at what
+        // volume ... in a given column or at lower LODs multiple columns")
+        let mut s = Scene::new(f);
+        s.basin(0, 7, 0, 7, 3);
+        s.run(2);
+        let free = s.water.free_volume() + s.water.held().1;
+        assert!(free > 1.0, "a basin of water: {free} m³");
+        for (at, sizes) in [
+            ((4.0, 4.0), [1u8].as_slice()),
+            ((-40.0, 4.0), &[4]),
+            ((-150.0, 4.0), &[16]),
+        ] {
+            let v = s.water.debug_view(f.is_b(), at.0, at.1);
+            let got = debug_volume(&v);
+            assert!(
+                (got - free).abs() < 1e-3 * free,
+                "from {at:?}: the boxes hold {got} m³ of {free}"
+            );
+            assert!(
+                v.boxes.iter().all(|b| sizes.contains(&b.size)),
+                "from {at:?}: sizes {:?}",
+                v.boxes
+                    .iter()
+                    .map(|b| b.size)
+                    .collect::<std::collections::BTreeSet<_>>()
+            );
+            // each box stands on the basin's floor (face-local)
+            let floor = m_of_row(BASE) as f32;
+            for b in &v.boxes {
+                assert!(
+                    (b.floor - floor).abs() < 0.01,
+                    "floor {} vs {floor}",
+                    b.floor
+                );
+            }
+        }
+        assert!(
+            s.water.debug_view(f.is_b(), 400.0, 4.0).boxes.is_empty(),
+            "none past coarseM"
+        );
+    }
+);
+
+dwell_world::both_faces!(
+    fn debug_water_shows_rain_a_sleeping_chunk_owes_and_what_fell(f: FaceFrame) {
+        // BUGS.md #265's repro: rain on a sleeping chunk is owed, not on its columns; debug water
+        // shows it, and the rain's totals count what fell, soaked and stood.
+        let mut s = far_scene(f);
+        s.fill([0, -1, 0], [31, -1, 31], require("dwell:dirt"));
+        s.run(1);
+        let ground = m_of_row(BASE) as f32;
+        let b = f.is_b();
+        // 10 mm on the dirt (its soil holds 40 mm: all soaks in), then the soil filled and 10 mm more
+        s.water.rain_on(b, 0, 0, 0.010 * 1024.0, ground);
+        s.run(2);
+        for k in s.water.chunks.iter_mut() {
+            k.soil.fill(0.04);
+        }
+        s.water.rain_on(b, 0, 0, 0.010 * 1024.0, ground);
+        s.run(2);
+        let v = s.water.debug_view(b, 16.0, 16.0);
+        let owed: f32 = v.owed.iter().map(|o| o.owed).sum();
+        let stood = debug_volume(&v) as f32 + owed;
+        assert!(
+            (stood - 10.24).abs() < 0.1,
+            "the second 10 mm stands or is owed: boxes and owed {stood} m³ ({owed} owed)"
+        );
+        let t = v.totals;
+        assert!((t.fallen - 20.48).abs() < 0.05, "fell {}", t.fallen);
+        assert!((t.soaked - 10.24).abs() < 0.05, "soaked {}", t.soaked);
+        assert!((t.run_off - 10.24).abs() < 0.05, "stood {}", t.run_off);
+        // the dirt's soil shows full
+        assert!(
+            v.boxes.iter().any(|b| b.soil == 255),
+            "a full soil column shows"
+        );
+    }
+);

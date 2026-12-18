@@ -2365,6 +2365,40 @@ impl Client {
     pub fn set_phone(&self, phone: bool) {
         self.inner.borrow().renderer.borrow_mut().set_phone(phone);
     }
+    /// Debug water (docs/WATER_DEBUG.md; the Water setting, on by default): the water drawn
+    /// straight from the simulation instead of the normal water, the server asked for its view.
+    #[wasm_bindgen(js_name = setWaterDebugView)]
+    pub fn set_water_debug_view(&self, on: bool) {
+        let s = self.inner.borrow();
+        s.renderer.borrow_mut().set_water_debug_view(on);
+        drop(s);
+        let mut s = self.inner.borrow_mut();
+        if let Some(g) = &mut s.game {
+            g.set_water_debug_view(on);
+        }
+    }
+    /// Debug water's last view flattened (`__dwell.waterDebugView`): x0, z0, then per box dx, dz,
+    /// size, flags, floor, depth, flow x, z, soil; empty without a view.
+    #[wasm_bindgen(js_name = waterDebugBoxes)]
+    pub fn water_debug_boxes(&self) -> Vec<f64> {
+        self.inner
+            .borrow()
+            .game
+            .as_ref()
+            .map_or_else(Vec::new, |g| g.water_debug_boxes())
+    }
+    /// Debug water's numbers for the readout (`Game::water_debug_readout`): the rain here (mm/h),
+    /// snow (1), the window (s), fallen, soaked, stood (m³), boxes, owed (m³), the boxes' water
+    /// (m³); empty without a view.
+    #[wasm_bindgen(js_name = waterDebugReadout)]
+    pub fn water_debug_readout(&self) -> Vec<f64> {
+        self.inner
+            .borrow()
+            .game
+            .as_ref()
+            .and_then(|g| g.water_debug_readout())
+            .map_or_else(Vec::new, |r| r.to_vec())
+    }
     /// How moving water shows its flow (docs/WATER_SURFACE_GRID.md §2c, §2e, the Water settings):
     /// ripples carried by the current, foam streaks, drifting particles, waterfalls.
     #[wasm_bindgen(js_name = setWaterFlow)]

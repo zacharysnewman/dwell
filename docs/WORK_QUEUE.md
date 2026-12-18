@@ -352,6 +352,42 @@ Starting with just springs as headwaters."
    the menu's page scrolling above them.
    Owner (2026-12-16): "Take another look at ramps, they're still showing with sides and z fighting. Maybe a flat top in some cases too?" (BUGS.md #263, reopened.) **Owner should see:** ramps under thin water wet, with no water
    sides, flat tops or flicker.
+   Asked for the rain and soil numbers (answered: rain up to 60 mm/h; dirt soaks 20 mm/h and holds 40 mm; found that
+   falling rain skipped permeability, filling the soil at any rate, and that only awake columns dried), the owner
+   (2026-12-16): "Yes we'll want to make it obey permeability and yes fix the drying gap." **Owner should see:** rain
+   heavier than the ground soaks starting to run off from the first minute; soil drying everywhere loaded, not only
+   where water moves. Then: "What part of this or other parts of the current implementation lead to water slowly piling
+   up on dirt on a cliffside instead of running off downhill?" (BUGS.md #265.) **Owner should see:** rain on a dirt
+   cliffside running down it, no water building up on its ledges.
+   Asked "Does water run off downhill? Does single level water run off downhill? Is it different than two level
+   water?" (answered: yes, both, by a native test; the eighths are only how it is drawn; deeper water runs faster;
+   a sleeping chunk freezes either, BUGS.md #265.)
+   Owner (2026-12-18): "I'm realizing our visuals are not the problem our overall implementation is. Before we sort
+   visuals we should use a simple and performant representation of water that always shows where it actually is, at
+   what volume, flowing in what direction in a given column or at lower LODs multiple columns. So essentially debug
+   water." **Owner should see:** a debug view of the water drawn straight from the simulation's state: every wet
+   column where it is, its depth (volume) and its flow direction, and further away the same summed over groups of
+   columns; cheap enough to leave on.
+   Asked whether it replaces the water drawing or is a toggle: "Let's do toggle, but make debug the default".
+   Asked how a column is drawn: "Box + arrow" (a see-through box from the column's floor to its real surface, colored
+   by depth, an arrow on top along the flow, longer for faster).
+   Asked what of the simulation's state it shows: all four (asleep vs awake, held vs free, owed water, soil water)
+   "And the same thing applies to rain, in that we need a debug view for it too, so we can see how much water is
+   falling per second in rain." **Owner should see:** also a rain debug view: how much water falls where, per second.
+   Asked how it covers distance: "Near + far" (1 m boxes close by, merged into 4×4 then 16×16 m boxes further out,
+   summed volume and averaged flow, and the far water's 32 m cells as boxes with their arrows out to the view distance).
+   Asked how the rain debug view shows it: "Columns + readout" (over each 32 m weather cell a bar whose height and
+   color give its rate, snow white; a readout at the player: the rate here, what fell on the loaded ground in the last
+   minute, soaked vs running off).
+   Then: "we're going to work on designing a watershed system into the game:
+   https://oceanservice.noaa.gov/facts/watershed.html" **Owner should see:** a design doc for watersheds, built from
+   the questions asked one at a time.
+   And: "go gather more detailed relevant info on watersheds, rivers, erosion, lakes, mountains, snow, aquifers,
+   springs, rain, hail, evaporation, underground lakes, aqueducts, the ocean, clouds, tides, etc. make source docs of
+   valuable info about how these work and interact with each other. Also make a skill to reference any one of these
+   with info in the skill description to use these as a reference." **Owner should see:** reference docs on each topic
+   (how it works, the numbers, how it links to the others, sources) and a skill that names each topic in its
+   description and points to its doc.
 
 
 

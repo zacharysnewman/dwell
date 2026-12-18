@@ -80,6 +80,7 @@ const LOOKS: Record<string, Audit> = {
   shafts: { setting: 'shafts' },
   spyglass: { fixed: 'the zoom tool, drawn only while zoomed' },
   underwater: { fixed: 'drawn only with the eye in water; the water tier sets its cost' },
+  waterdebug: { setting: 'water.debugView' },
   waterfalls: { setting: 'water.waterfalls' },
   waterflow: { setting: 'water.flowRipples' },
   watertiers: { setting: 'water' },

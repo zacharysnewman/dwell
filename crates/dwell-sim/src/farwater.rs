@@ -86,6 +86,8 @@ pub struct Weather {
     pub run_off: f64,
     /// Run-off on covered cells, for the near water: (cell, m³).
     pub near: Vec<((i64, i64), f64)>,
+    /// Each land tile's rate at its last step (m/s of water; debug water, docs/WATER_DEBUG.md).
+    pub rates: HashMap<(i64, i64), f64>,
 }
 
 impl Weather {
@@ -101,6 +103,7 @@ impl Weather {
             evaporated: 0.0,
             run_off: 0.0,
             near: Vec::new(),
+            rates: HashMap::new(),
         }
     }
 
@@ -142,6 +145,21 @@ impl Weather {
     /// Land tiles made so far.
     pub fn tiles(&self) -> usize {
         self.tiles.len()
+    }
+
+    /// The rate (m/s of water) on cell (cx, cz) at its tile's last step, and its temperature (°C;
+    /// None for sea and walls), for debug water.
+    pub fn rate_at(&self, cx: i64, cz: i64) -> (f64, Option<f32>) {
+        let ((tx, x), (tz, z)) = (split(cx), split(cz));
+        let rate = self.rates.get(&(tx, tz)).copied().unwrap_or(0.0);
+        let celsius = match self.tiles.get(&(tx, tz)) {
+            Some(t) => {
+                let c = t.celsius[z * T + x];
+                (c != NO_LAND).then_some(f32::from(c))
+            }
+            None => (self.land_of)(cx, cz).map(|(_, c)| c),
+        };
+        (rate, celsius)
     }
 
     /// A cell's soil water, snow (m) and capacity, if its land tile is made.
@@ -282,6 +300,7 @@ impl FarGrid {
             let (x0, z0) = (tx * T as i64, tz * T as i64);
             let centre = |c: i64| (c + T as i64 / 2) as f64 * f64::from(self.params.cell) + half;
             let rate = (w.precip)(centre(x0), centre(z0), storm).max(0.0);
+            w.rates.insert((tx, tz), rate);
             if rate <= 0.0 && !w.tiles.contains_key(&(tx, tz)) {
                 continue; // never rained on: nothing held, nothing to dry
             }
@@ -484,6 +503,22 @@ impl FarGrid {
         let t = *self.index.get(&(tx, tz))?;
         let l = z * T + x;
         Some((self.tiles[t].ground[l], self.tiles[t].depth[l]))
+    }
+
+    /// Cell (cx, cz) for debug water (docs/WATER_DEBUG.md), where its tile is made: its ground and
+    /// depth (m), its flows (m²/s along x and z, through its east and south faces), whether loaded
+    /// world covers it and whether its tile sleeps.
+    pub fn debug_cell(&self, cx: i64, cz: i64) -> Option<(f32, f32, [f32; 2], bool, bool)> {
+        let ((tx, x), (tz, z)) = (split(cx), split(cz));
+        let t = &self.tiles[*self.index.get(&(tx, tz))?];
+        let l = z * T + x;
+        Some((
+            t.ground[l],
+            t.depth[l],
+            [t.qx[l], t.qz[l]],
+            t.cov[l],
+            t.asleep,
+        ))
     }
 
     /// Cell (cx, cz)'s depth (m; 0 where no tile is made).

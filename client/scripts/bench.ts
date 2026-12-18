@@ -866,6 +866,11 @@ async function step(run: Run, s: Step): Promise<void> {
       console.log(`  water report: ${r ?? 'none (not a local world)'}`);
       return;
     }
+    case 'eval': {
+      const r = await call<unknown>(page, s.js);
+      console.log(`  eval ${s.js}: ${JSON.stringify(r)}`);
+      return;
+    }
     case 'probe': {
       const feet = await call<[number, number, number]>(page, 'd.state().feet');
       const points = s.at.flatMap((p) => [feet[0] + p[0], feet[1] + p[1], feet[2] + p[2]]);
