@@ -1,4 +1,7 @@
-# Aquifers and groundwater
+# Aquifers
+
+The layers that hold groundwater; how the water itself moves, recharges and meets streams and wells is in
+[groundwater](groundwater.md).
 
 ## How it works
 

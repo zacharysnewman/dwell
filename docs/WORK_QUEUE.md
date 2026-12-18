@@ -409,6 +409,14 @@ Starting with just springs as headwaters."
    away from it since the canals are thinner than the LOD supports." "And vice versa on that new requirement from high
    to low LOD and from low to high LOD." Not supported yet; recorded in WATER_SURFACE_GRID.md §2h. **Owner should
    see:** a farm's canals walked away from and back to keep exactly their water, no flooding or draining, both ways.
+   Owner (2026-12-18): "Do research on permaculture, greening the desert, water conservation, and terraforming as
+   well." **Owner should see:** reference pages on each, with their sources in SOURCES.md.
+   Owner (2026-12-18): "Also creeks, ponds, dams (man-made), beaver dams." (Creeks: in the streams and creeks page.)
+   **Owner should see:** pages on ponds, dams and beaver dams, with their sources in SOURCES.md.
+   Built: 13 more pages (groundwater, streams and creeks, channels, ponds, reservoirs, dams, beaver dams, estuaries,
+   bays, water conservation, permaculture, greening the desert, terraforming; 31 in all) and `SOURCES.md` (196 links
+   in 6 groups by topic, for NotebookLM); the skill lists every topic. No instructions aimed at agents were found in
+   the web content.
 
 
 

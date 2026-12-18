@@ -1,6 +1,7 @@
 # Hydrology reference: how water moves through a world
 
-Source notes gathered for Dwell's water, weather and watershed design (owner, 2026-12-18: "go gather more detailed
+Source notes gathered for Dwell's water, weather and watershed design (owner, 2026-12-18; later estuaries, streams, reservoirs, groundwater, creeks, bays, channels, permaculture,
+greening the desert, water conservation, terraforming, ponds, dams and beaver dams: "go gather more detailed
 relevant info on watersheds, rivers, erosion, lakes, mountains, snow, aquifers, springs, rain, hail, evaporation,
 underground lakes, aqueducts, the ocean, clouds, tides, etc. make source docs of valuable info about how these work
 and interact with each other"). **These are references, not design:** what the real world does, with numbers to tune
@@ -18,22 +19,37 @@ source listed on that page; check them before relying on them.
 | --- | --- | --- |
 | The water cycle | [water-cycle.md](water-cycle.md) | The whole loop and its budget: where rain goes |
 | Watersheds | [watersheds.md](watersheds.md) | Land that drains to one outlet; divides, nesting, stream order |
+| Clouds | [clouds.md](clouds.md) | Lift, cooling, condensation, orographic rain, rain shadows |
 | Rain | [rain.md](rain.md) | Rates, drops, storms, intensity classes |
 | Hail | [hail.md](hail.md) | Ice grown in thunderstorm updrafts |
 | Snow and glaciers | [snow-and-glaciers.md](snow-and-glaciers.md) | Snowpack, melt by degree-days, glaciers |
-| Soil and infiltration | [soil-and-infiltration.md](soil-and-infiltration.md) | Rain soaking in, permeability, capacity, run-off |
 | Evaporation | [evaporation.md](evaporation.md) | Water back to the air from soil, plants and open water |
-| Clouds | [clouds.md](clouds.md) | Lift, cooling, condensation, orographic rain, rain shadows |
-| Rivers | [rivers.md](rivers.md) | Channels, discharge, gaining and losing streams, floods |
-| Erosion and deposition | [erosion-and-deposition.md](erosion-and-deposition.md) | Water carrying ground away and putting it down |
-| Lakes | [lakes.md](lakes.md) | How basins form, fill, spill, layer and fill in |
-| Aquifers and groundwater | [aquifers.md](aquifers.md) | Water in the rock: water table, confined aquifers, flow |
+| Soil and infiltration | [soil-and-infiltration.md](soil-and-infiltration.md) | Rain soaking in, permeability, capacity, run-off |
+| Groundwater | [groundwater.md](groundwater.md) | The water table, recharge, flow paths, wells and streams |
+| Aquifers | [aquifers.md](aquifers.md) | The layers that hold groundwater: confined, unconfined, conductivity |
 | Springs | [springs.md](springs.md) | Where groundwater comes out |
 | Caves and underground lakes | [caves-and-underground-lakes.md](caves-and-underground-lakes.md) | Karst: dissolved rock, sinks, underground rivers |
+| Streams and creeks | [streams-and-creeks.md](streams-and-creeks.md) | Small flowing water: perennial, intermittent, ephemeral, headwaters |
+| Rivers | [rivers.md](rivers.md) | Channels, discharge, gaining and losing reaches, floods |
+| Channels | [channels.md](channels.md) | Open-channel flow, canals and ditches, Froude, jumps, weirs |
+| Ponds | [ponds.md](ponds.md) | Small shallow standing water; farm pond design |
+| Lakes | [lakes.md](lakes.md) | How basins form, fill, spill, layer and fill in |
+| Reservoirs | [reservoirs.md](reservoirs.md) | Dammed storage: dead, active and flood storage, sediment, spillways |
+| Erosion and deposition | [erosion-and-deposition.md](erosion-and-deposition.md) | Water carrying ground away and putting it down |
 | Mountains | [mountains.md](mountains.md) | Uplift against erosion; valleys; mountains as rain makers |
+| Estuaries | [estuaries.md](estuaries.md) | Where rivers meet the sea: brackish water, salt wedges, mixing |
+| Bays | [bays.md](bays.md) | Bays, gulfs, sounds, inlets and coves |
 | The ocean | [ocean.md](ocean.md) | Sea level, salinity, currents, waves |
 | Tides | [tides.md](tides.md) | Moon and sun raising the sea |
+| Dams | [dams.md](dams.md) | Built dams: embankment, gravity, buttress, arch; spillways; how they fail |
+| Beaver dams | [beaver-dams.md](beaver-dams.md) | Leaky dams that raise water tables and make wetlands; beaver dam analogues |
 | Aqueducts and water works | [aqueducts.md](aqueducts.md) | People moving water by gravity: grades, channels, dams |
+| Water conservation | [water-conservation.md](water-conservation.md) | Using less and keeping more: drip, mulch, harvesting, storage |
+| Permaculture | [permaculture.md](permaculture.md) | Slow it, spread it, sink it: swales, keyline, zones |
+| Greening the desert | [greening-the-desert.md](greening-the-desert.md) | Dryland restoration: zaï, half-moons, the Loess Plateau, the Great Green Wall |
+| Terraforming | [terraforming.md](terraforming.md) | Planets made habitable; landscapes reshaped: terraces, paddies |
+
+**All the links, by topic:** [SOURCES.md](SOURCES.md) (for NotebookLM).
 
 ## How they connect
 
