@@ -444,6 +444,10 @@ Starting with just springs as headwaters."
    Proceed." Noted in WATERSHED.md §1 and the hydrology README: every part of today's water (the near grid, far
    water, held rivers, sleep and owed water, falls, ground water, weather, debug water) may be redesigned; designs
    don't have to keep it. Next: the rain-feeds-rivers spec.
+   Rain feeds rivers, Q1 (how rivers carry water), owner: "Before we proceed with rivers should we just work with
+   water as a thing first to get how it should behave nailed down with dump tests, flow tests, multilayer flow tests
+   (aquaduct over river), absorption into the ground, flowing etc first?" (Answered yes: a water behaviour suite
+   first, scenarios with expected results, run on today's water to see what holds; rivers wait for it.)
    Owner (2026-12-18): "Have you researched ice, water melting, and runoff yet?" (Partly: snowmelt and run-off were
    covered, ice wasn't.) **Owner should see:** pages on ice and on melt and run-off, their links in SOURCES.md.
    Built: `ice.md` (lake ice from the top down, freeze-up and break-up, Stefan growth, river frazil and ice jams,
