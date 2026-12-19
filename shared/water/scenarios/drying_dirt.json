@@ -1,0 +1,131 @@
+{
+  "$comment": "Soak and run-off, BUGS.md #265 (the drying gap): 0.1 m3 (6 mm) poured on a 4 x 4 m dirt floor soaks in within half an hour; then the soil dries by evaporation. Real evaporation is a few mm a day (hydrology evaporation.md: ~3-5 mm/day): after 4 water hours (200 play s) about 5.5 mm should remain. Within 25 %.",
+  "formatVersion": 1,
+  "name": "drying_dirt",
+  "description": "Water soaked into dirt dries slowly by evaporation, in every loaded column.",
+  "world": "flat",
+  "face": "a",
+  "origin": [
+    0,
+    0
+  ],
+  "axis": "+z",
+  "waterClock": "game",
+  "terrain": {
+    "kind": "level",
+    "landM": 576.0,
+    "surface": "dwell:dirt",
+    "under": "dwell:dirt",
+    "rock": "dwell:stone",
+    "clearM": 8
+  },
+  "boxes": [
+    {
+      "from": [
+        -1,
+        574.0,
+        -1
+      ],
+      "to": [
+        5,
+        576.0,
+        5
+      ],
+      "block": "dwell:dirt"
+    },
+    {
+      "from": [
+        -1,
+        576.0,
+        -1
+      ],
+      "to": [
+        5,
+        576.5,
+        0
+      ],
+      "block": "dwell:stone"
+    },
+    {
+      "from": [
+        -1,
+        576.0,
+        4
+      ],
+      "to": [
+        5,
+        576.5,
+        5
+      ],
+      "block": "dwell:stone"
+    },
+    {
+      "from": [
+        -1,
+        576.0,
+        0
+      ],
+      "to": [
+        0,
+        576.5,
+        4
+      ],
+      "block": "dwell:stone"
+    },
+    {
+      "from": [
+        4,
+        576.0,
+        0
+      ],
+      "to": [
+        5,
+        576.5,
+        4
+      ],
+      "block": "dwell:stone"
+    }
+  ],
+  "events": [
+    {
+      "atS": 0,
+      "do": "pour",
+      "at": [
+        2,
+        577.0,
+        2
+      ],
+      "radiusM": 1.5,
+      "forS": 72,
+      "volumeM3": 0.1
+    }
+  ],
+  "expect": {
+    "runS": 200,
+    "checks": [
+      {
+        "check": "conserved",
+        "tolM3": 0.001
+      },
+      {
+        "check": "soil",
+        "region": {
+          "from": [
+            0,
+            0
+          ],
+          "to": [
+            4,
+            4
+          ]
+        },
+        "atS": 200,
+        "mm": [
+          4.1,
+          6.9
+        ],
+        "label": "about 5.5 mm left after 4 h"
+      }
+    ]
+  }
+}

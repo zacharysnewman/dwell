@@ -1,0 +1,150 @@
+{
+  "$comment": "Soak and run-off (owner: \"Water should not soak into rock at all.\"): as soak_dirt on stone. The soil stays at 0 and all 60 mm stands (evaporation from open water aside).",
+  "formatVersion": 1,
+  "name": "soak_rock",
+  "description": "Water standing on rock never soaks in.",
+  "world": "flat",
+  "face": "a",
+  "origin": [
+    0,
+    0
+  ],
+  "axis": "+z",
+  "waterClock": "game",
+  "terrain": {
+    "kind": "level",
+    "landM": 576.0,
+    "surface": "dwell:stone",
+    "under": "dwell:stone",
+    "rock": "dwell:stone",
+    "clearM": 8
+  },
+  "boxes": [
+    {
+      "from": [
+        -1,
+        574.0,
+        -1
+      ],
+      "to": [
+        5,
+        576.0,
+        5
+      ],
+      "block": "dwell:stone"
+    },
+    {
+      "from": [
+        -1,
+        576.0,
+        -1
+      ],
+      "to": [
+        5,
+        576.5,
+        0
+      ],
+      "block": "dwell:stone"
+    },
+    {
+      "from": [
+        -1,
+        576.0,
+        4
+      ],
+      "to": [
+        5,
+        576.5,
+        5
+      ],
+      "block": "dwell:stone"
+    },
+    {
+      "from": [
+        -1,
+        576.0,
+        0
+      ],
+      "to": [
+        0,
+        576.5,
+        4
+      ],
+      "block": "dwell:stone"
+    },
+    {
+      "from": [
+        4,
+        576.0,
+        0
+      ],
+      "to": [
+        5,
+        576.5,
+        4
+      ],
+      "block": "dwell:stone"
+    }
+  ],
+  "events": [
+    {
+      "atS": 0,
+      "do": "pour",
+      "at": [
+        2,
+        577.0,
+        2
+      ],
+      "radiusM": 1.5,
+      "forS": 72.0,
+      "volumeM3": 0.96
+    }
+  ],
+  "expect": {
+    "runS": 60,
+    "checks": [
+      {
+        "check": "conserved",
+        "tolM3": 0.001
+      },
+      {
+        "check": "soil",
+        "region": {
+          "from": [
+            0,
+            0
+          ],
+          "to": [
+            4,
+            4
+          ]
+        },
+        "atS": 60,
+        "mm": [
+          0,
+          0
+        ],
+        "label": "no soil water in rock"
+      },
+      {
+        "check": "at",
+        "region": {
+          "from": [
+            0,
+            0
+          ],
+          "to": [
+            4,
+            4
+          ]
+        },
+        "atS": 60,
+        "depthM": [
+          0.055,
+          0.0605
+        ],
+        "label": "the 60 mm stands"
+      }
+    ]
+  }
+}

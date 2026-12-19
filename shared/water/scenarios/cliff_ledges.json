@@ -1,0 +1,161 @@
+{
+  "$comment": "Flow downhill, BUGS.md #265 (water piling up on a cliffside): a stone cliff 20 m high with ledges 1 m wide at 15, 10 and 5 m and an 8 m floor at its foot. 5 m3 poured on its 1 m wide top over 5 s should run off the edge; the ledges should end dry (no column over 5 mm) and the floor hold nearly all of it.",
+  "formatVersion": 1,
+  "name": "cliff_ledges",
+  "description": "Run-off over a cliff with three 1 m ledges reaches the floor; the ledges end dry (bug #265).",
+  "world": "flat",
+  "face": "a",
+  "origin": [
+    0,
+    0
+  ],
+  "axis": "+z",
+  "waterClock": "real",
+  "terrain": {
+    "kind": "level",
+    "landM": 576.0,
+    "surface": "dwell:stone",
+    "under": "dwell:stone",
+    "rock": "dwell:stone",
+    "clearM": 8
+  },
+  "boxes": [
+    {
+      "from": [
+        0,
+        556.0,
+        0
+      ],
+      "to": [
+        20,
+        578.0,
+        8
+      ],
+      "block": "dwell:air"
+    },
+    {
+      "from": [
+        0,
+        556.0,
+        0
+      ],
+      "to": [
+        4,
+        576.0,
+        8
+      ],
+      "block": "dwell:stone"
+    },
+    {
+      "from": [
+        4,
+        556.0,
+        0
+      ],
+      "to": [
+        5,
+        571.0,
+        8
+      ],
+      "block": "dwell:stone"
+    },
+    {
+      "from": [
+        5,
+        556.0,
+        0
+      ],
+      "to": [
+        6,
+        566.0,
+        8
+      ],
+      "block": "dwell:stone"
+    },
+    {
+      "from": [
+        6,
+        556.0,
+        0
+      ],
+      "to": [
+        7,
+        561.0,
+        8
+      ],
+      "block": "dwell:stone"
+    },
+    {
+      "from": [
+        7,
+        555.0,
+        0
+      ],
+      "to": [
+        20,
+        556.0,
+        8
+      ],
+      "block": "dwell:stone"
+    }
+  ],
+  "events": [
+    {
+      "atS": 0,
+      "do": "pour",
+      "at": [
+        3.5,
+        577.0,
+        4
+      ],
+      "radiusM": 0.5,
+      "forS": 5,
+      "volumeM3": 5
+    }
+  ],
+  "expect": {
+    "runS": 90,
+    "checks": [
+      {
+        "check": "conserved",
+        "tolM3": 0.001
+      },
+      {
+        "check": "dry",
+        "region": {
+          "from": [
+            4,
+            0
+          ],
+          "to": [
+            7,
+            8
+          ]
+        },
+        "atS": 90,
+        "minDepthM": 0.005,
+        "label": "ledges dry"
+      },
+      {
+        "check": "at",
+        "region": {
+          "from": [
+            7,
+            0
+          ],
+          "to": [
+            20,
+            8
+          ]
+        },
+        "atS": 90,
+        "waterM3": [
+          4.5,
+          5.01
+        ],
+        "minDepthM": 0.0001,
+        "label": "floor holds 90 %+"
+      }
+    ]
+  }
+}

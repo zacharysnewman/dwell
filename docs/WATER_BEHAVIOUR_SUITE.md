@@ -1,6 +1,7 @@
 # Water behaviour suite: how water should behave, as scenarios with expected results
 
-**Status:** planned (designed 2026-12-18). Part 0 of [WATERSHED.md](WATERSHED.md): comes before the rain work and
+**Status:** built (2026-12-18): the runner, the scene vocabulary and the 15 first-pass scenarios; the in-game live
+checks panel not yet. First run on today's water: 55 of 102 checks pass (BUGS.md #266). Part 0 of [WATERSHED.md](WATERSHED.md): comes before the rain work and
 everything after it. Work queue: the watershed item ("water behaviour suite").
 
 ## 1. The owner's intent
@@ -82,10 +83,18 @@ Every scenario also runs `handover` (Q4).
 
 ## 4. Engine
 
-- **The runner** (`dwell-sim`, a test harness beside `tests/scenes.rs`): builds each scenario natively, runs the water
-  on its real clock, evaluates its `expect` checks and prints pass or fail per check with the measured value. The output
-  is one table: scenario × check.
-- **Running it:** `cargo test -p dwell-sim --test water_behaviour` runs all; `-- <name>` runs one.
+- **The runner** (`dwell-sim` `tests/water_behaviour.rs`): **the water alone** (owner: "No need to run/test parts of
+  the game that aren't being tested"; "2 minutes max"): each scenario built into a small flat world of its own (only
+  the chunks it touches) and run on `Water` directly in 0.25 s water ticks, with no server, players, physics or
+  networking. Pours are springs switched on and off; the walk-away is the water told the scenario's chunks are
+  unloaded (`Water::away`) and then loaded again. The whole suite runs in ~4 s; a scenario over 120 s fails the run.
+  The output is one table, scenario × check, with what was measured, a totals line and each scenario's time, saved
+  to `target/water-behaviour/run-<time>.txt` and `latest.txt` (owner: "Record test runs and share here").
+- **In game:** the scene's `pour` event runs as a spring the server stops after `forS`, and `Server::set_water_away`
+  holds chunks away from the water as the runner does.
+- **Running it:** `cargo test -p dwell-sim --release --test water_behaviour -- --nocapture` runs all;
+  `DWELL_WATER_ONLY=dump,soak` runs the scenarios whose names hold one of those; `DWELL_WATER_STRICT=1` makes every check
+  binding (a failing check fails the run). Today's water fails many, so by default the run reports and passes.
 - **The viewer:** any scenario opens in game through the scene builder (`__dwell.scene('build', …)`, or a playground
   entry in New world). Debug water is on by default, and the checks run live in a small panel.
 - **Today's water first:** the first run records which checks fail. That list decides what gets reworked, and the

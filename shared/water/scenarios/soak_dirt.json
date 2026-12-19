@@ -1,0 +1,169 @@
+{
+  "$comment": "Soak and run-off: 0.96 m3 (60 mm) poured onto a 4 x 4 m dirt floor walled 0.5 m high; the game clock (72 water s a play s). Dirt soaks 20 mm/h to a 40 mm capacity (flow.json soils; hydrology soil-and-infiltration.md): after 25 play s (half an hour) 10 mm is in the soil, 50 mm still stands; after 150 play s (3 h) the soil is full at 40 mm and 20 mm stands. Within 25 %.",
+  "formatVersion": 1,
+  "name": "soak_dirt",
+  "description": "6 cm of water standing on dirt soaks in at 20 mm/h until its 40 mm capacity is full.",
+  "world": "flat",
+  "face": "a",
+  "origin": [
+    0,
+    0
+  ],
+  "axis": "+z",
+  "waterClock": "game",
+  "terrain": {
+    "kind": "level",
+    "landM": 576.0,
+    "surface": "dwell:dirt",
+    "under": "dwell:dirt",
+    "rock": "dwell:stone",
+    "clearM": 8
+  },
+  "boxes": [
+    {
+      "from": [
+        -1,
+        574.0,
+        -1
+      ],
+      "to": [
+        5,
+        576.0,
+        5
+      ],
+      "block": "dwell:dirt"
+    },
+    {
+      "from": [
+        -1,
+        576.0,
+        -1
+      ],
+      "to": [
+        5,
+        576.5,
+        0
+      ],
+      "block": "dwell:stone"
+    },
+    {
+      "from": [
+        -1,
+        576.0,
+        4
+      ],
+      "to": [
+        5,
+        576.5,
+        5
+      ],
+      "block": "dwell:stone"
+    },
+    {
+      "from": [
+        -1,
+        576.0,
+        0
+      ],
+      "to": [
+        0,
+        576.5,
+        4
+      ],
+      "block": "dwell:stone"
+    },
+    {
+      "from": [
+        4,
+        576.0,
+        0
+      ],
+      "to": [
+        5,
+        576.5,
+        4
+      ],
+      "block": "dwell:stone"
+    }
+  ],
+  "events": [
+    {
+      "atS": 0,
+      "do": "pour",
+      "at": [
+        2,
+        577.0,
+        2
+      ],
+      "radiusM": 1.5,
+      "forS": 72.0,
+      "volumeM3": 0.96
+    }
+  ],
+  "expect": {
+    "runS": 150,
+    "checks": [
+      {
+        "check": "conserved",
+        "tolM3": 0.001
+      },
+      {
+        "check": "soil",
+        "region": {
+          "from": [
+            0,
+            0
+          ],
+          "to": [
+            4,
+            4
+          ]
+        },
+        "atS": 25,
+        "mm": [
+          7.5,
+          12.5
+        ],
+        "label": "10 mm soaked at 0.5 h"
+      },
+      {
+        "check": "at",
+        "region": {
+          "from": [
+            0,
+            0
+          ],
+          "to": [
+            4,
+            4
+          ]
+        },
+        "atS": 25,
+        "depthM": [
+          0.045,
+          0.055
+        ],
+        "label": "50 mm standing at 0.5 h"
+      },
+      {
+        "check": "soil",
+        "region": {
+          "from": [
+            0,
+            0
+          ],
+          "to": [
+            4,
+            4
+          ]
+        },
+        "atS": 150,
+        "mm": [
+          36,
+          40.5
+        ],
+        "label": "40 mm full at 3 h"
+      }
+    ]
+  }
+}

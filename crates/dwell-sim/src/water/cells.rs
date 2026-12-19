@@ -410,9 +410,17 @@ pub struct Mirror {
 impl Mirror {
     /// The world's chunks against what the copy was told: loads, reloads and unloads.
     pub fn sync(&mut self, world: &VoxelWorld) -> Vec<Change> {
+        self.sync_except(world, &HashSet::default())
+    }
+
+    /// [`Mirror::sync`], chunks `away` counted as not loaded (the behaviour suite's walk-away).
+    pub fn sync_except(&mut self, world: &VoxelWorld, away: &HashSet<ChunkCoord>) -> Vec<Change> {
         let mut out = Vec::new();
         let mut present: HashSet<ChunkCoord> = HashSet::default();
         for (&c, chunk) in world.chunks() {
+            if away.contains(&c) {
+                continue;
+            }
             present.insert(c);
             let now = (chunk.stamp(), chunk.revision());
             match self.seen.insert(c, now) {

@@ -460,7 +460,14 @@ Starting with just springs as headwaters."
    downhill, rock stays dry) and timings fall within a range of the hydrology reference's real figures.
    Suite Q4 (LOD): "Near + handover": each scenario runs near, then the player walks away and back; the water must
    end the same with nothing lost. Spec written: `docs/WATER_BEHAVIOUR_SUITE.md` (scenarios as scenes plus an `expect`
-   block; the first pass's scenarios; the runner and viewer). Build on the owner's "go".
+   block; the first pass's scenarios; the runner and viewer). Owner: "Go" (2026-12-18): building.
+   Owner (2026-12-18): "Build better faster tools to create and run these as it makes sense. Any test that takes over
+   1 minute is not ideal. 2 minutes max. If you need to work with smaller worlds to do this for tests go ahead. Record
+   test runs and share here. You can teleport and back if that's more efficient too. No need to run/test parts of the
+   game that aren't being tested. Also if it's not already a thing you should be able to talk directly to the server
+   and review its logs in order to help with debugging." **Owner should see:** the suite runs each scenario in well
+   under a minute (2 max) on the water alone, each run's results saved and sent here; a way to send commands to a
+   running server and read its logs.
    Owner (2026-12-18): "Have you researched ice, water melting, and runoff yet?" (Partly: snowmelt and run-off were
    covered, ice wasn't.) **Owner should see:** pages on ice and on melt and run-off, their links in SOURCES.md.
    Built: `ice.md` (lake ice from the top down, freeze-up and break-up, Stefan growth, river frazil and ice jams,

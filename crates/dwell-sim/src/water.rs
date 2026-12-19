@@ -669,6 +669,24 @@ pub struct Source {
 /// A water chunk's key in `VoxelWorld::currents`: (face B, chunk x, chunk z).
 pub type CurrentsKey = (bool, i32, i32);
 
+/// What [`Water::region`] found.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct Region {
+    /// m³ standing (columns deeper than the threshold) and in the soil.
+    pub water: f64,
+    pub soil: f64,
+    /// Columns with a floor, and those wet.
+    pub columns: u32,
+    pub wet: u32,
+    /// The highest and lowest wet surface (m; ±∞ when none is wet).
+    pub hi: f64,
+    pub lo: f64,
+    /// The fastest wet column's speed (m/s).
+    pub speed: f64,
+    /// Any of its chunks awake.
+    pub awake: bool,
+}
+
 /// What one [`Water::step`] did.
 #[derive(Debug, Default)]
 pub struct Step {
@@ -717,6 +735,8 @@ pub struct Water {
     far_owed: HashMap<(bool, i32, i32), (f64, f64)>,
     /// m³ of standing water the soil soaked up (GROUND_WATER.md; counts for tests).
     pub soaked: f64,
+    /// m³ the soil lost to evaporation (counts for tests: the behaviour suite's balance).
+    pub evaporated: f64,
     /// What rain did on the loaded columns, for debug water (`debug.rs`).
     pub rain_log: debug::RainLog,
     /// m³ the far water poured into the near and took from it (counts for tests).
@@ -736,6 +756,9 @@ pub struct Water {
     loaded: Vec<ChunkCoord>,
     /// What [`Water::tick`] told the copy of a world it reads itself.
     mirror: Mirror,
+    /// Chunks [`Water::tick`] treats as unloaded though the world holds them (the behaviour
+    /// suite's walk-away, docs/WATER_BEHAVIOUR_SUITE.md).
+    pub away: HashSet<ChunkCoord>,
     /// Kicks given since the last step (`Water::wave`), applied at the next.
     waves: Vec<Wave>,
     /// The springs and sinks (`Water::set_sources`).
@@ -933,6 +956,60 @@ impl Water {
             .sum()
     }
 
+    /// The water in the loaded columns' soil (m³; tests: the behaviour suite's balance).
+    pub fn soil_volume(&self) -> f64 {
+        self.chunks
+            .iter()
+            .map(|k| k.soil.iter().map(|&s| f64::from(s)).sum::<f64>())
+            .sum()
+    }
+
+    /// Standing water (m³) and soil water (m³) in face `f`'s columns `x0..x1` × `z0..z1`, and the
+    /// highest and lowest surface of its wet columns (m): the behaviour suite's region checks.
+    pub fn region(
+        &self,
+        f: FaceFrame,
+        [x0, z0]: [i32; 2],
+        [x1, z1]: [i32; 2],
+        min_depth: f32,
+    ) -> Region {
+        let mut out = Region {
+            lo: f64::INFINITY,
+            hi: f64::NEG_INFINITY,
+            ..Region::default()
+        };
+        for z in z0..z1 {
+            for x in x0..x1 {
+                let Some((c, l)) = self.find(f, x, z) else {
+                    continue;
+                };
+                let k = &self.chunks[c];
+                out.soil += f64::from(k.soil[l]);
+                if k.w.floor[l].is_nan() {
+                    continue;
+                }
+                out.columns += 1;
+                out.awake |= k.awake;
+                let d = k.w.depth[l];
+                if d > min_depth {
+                    out.water += f64::from(d);
+                    out.wet += 1;
+                    let top = f64::from(k.w.floor[l]) + f64::from(d);
+                    out.lo = out.lo.min(top);
+                    out.hi = out.hi.max(top);
+                    let v = if k.held[l] {
+                        k.river[l].map(f64::from)
+                    } else {
+                        let dd = f64::from(d.max(1e-6));
+                        [f64::from(k.w.hu[l]) / dd, f64::from(k.w.hv[l]) / dd]
+                    };
+                    out.speed = out.speed.max(v[0].hypot(v[1]));
+                }
+            }
+        }
+        out
+    }
+
     /// Held columns, and the water they hold (diagnostics, tests).
     pub fn held(&self) -> (usize, f64) {
         let mut n = 0;
@@ -1092,7 +1169,7 @@ impl Water {
         dt: f64,
     ) -> Vec<([i32; 3], StateId)> {
         let mut mirror = std::mem::take(&mut self.mirror);
-        for ch in mirror.sync(world) {
+        for ch in mirror.sync_except(world, &self.away) {
             self.change(ch);
         }
         self.mirror = mirror;
@@ -1633,7 +1710,9 @@ impl Water {
                     continue;
                 };
                 let k = &mut self.chunks[c];
-                k.soil[l] = (k.soil[l] - dry).max(0.0);
+                let gone = dry.min(k.soil[l]);
+                k.soil[l] -= gone;
+                self.evaporated += f64::from(gone);
                 let d = k.w.depth[l];
                 if d > DRY {
                     let take = d.min(perm * dt as f32).min((cap - k.soil[l]).max(0.0));

@@ -97,6 +97,32 @@ pub struct Valley {
     /// The `channels` terrain's channels (owner, 2026-11-30: the aqueduct river): the land is
     /// level and each channel is carved into it along its path. Empty for the `valley`.
     pub channels: Vec<Channel>,
+    /// The `level` terrain (the water behaviour suite, docs/WATER_BEHAVIOUR_SUITE.md): level land at
+    /// `landM` over the scene's boxes' extent, shaped by its `boxes`.
+    pub level: bool,
+}
+
+/// A box of cells set to one block (the water behaviour suite's shapes: pits, steps, troughs,
+/// pipes): columns whose centre (u along the axis, v across it) lies in `[from, to)` and rows from
+/// `from[1]` to `to[1]` (face-local m), set to `block` (any block: air carves). With `ramp`, the
+/// box's top cell takes that ramp piece (`ramp`, `steep_lower` or `steep_upper`) of the block's
+/// ramps, descending toward `facing`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BoxFill {
+    pub from: [f64; 3],
+    pub to: [f64; 3],
+    pub block: String,
+    pub ramp: Option<(String, RampFacing)>,
+}
+
+/// Water poured at a point (`at`: along, face-local height to look down from, across; m) over
+/// columns within `radius_m`, `rate_m3s` for `for_s` water s (a spring that stops).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Pour {
+    pub at: [f64; 3],
+    pub radius_m: f64,
+    pub rate_m3s: f64,
+    pub for_s: f64,
 }
 
 /// A channel carved along a path: each point (u along the scene's axis, v across it, the floor's
@@ -217,6 +243,8 @@ pub enum Action {
     /// Explosives set into a structure and lit at once (owner, 2026-11-24: a dam "blown up with
     /// yellow dynamite"; a measurement's and a recording's).
     Blast(Blast),
+    /// Water poured for a while (the water behaviour suite's dumps and rain).
+    Pour(Pour),
 }
 
 /// A blast's charges: `explosive` (a name in `shared/explosives/explosives.json`) at each charge,
@@ -262,6 +290,10 @@ pub struct Scene {
     /// Other scenes (by name) built into the same world with it, each at its own origin (owner,
     /// 2026-11-30: the playground's four dams).
     pub also: Vec<String>,
+    /// The `level` terrain's boxes, applied in order over the terrain.
+    pub boxes: Vec<BoxFill>,
+    /// What the water behaviour suite checks (docs/WATER_BEHAVIOUR_SUITE.md §2), read by its runner.
+    pub expect: Option<Value>,
 }
 
 /// The validation's reader: every problem found, each with its path.
@@ -383,6 +415,8 @@ impl Scene {
             "also",
             "springs",
             "sinks",
+            "boxes",
+            "expect",
         ];
         let Some(m) = r.obj(Some(&v), "scene", &top) else {
             return Err(r.errs.join("\n"));
@@ -566,11 +600,58 @@ impl Scene {
             let Some(e) = r.obj(
                 Some(e),
                 &at,
-                &["atS", "do", "target", "explosive", "fuseS", "charges"],
+                &[
+                    "atS",
+                    "do",
+                    "target",
+                    "explosive",
+                    "fuseS",
+                    "charges",
+                    "at",
+                    "radiusM",
+                    "rateM3s",
+                    "volumeM3",
+                    "forS",
+                ],
             ) else {
                 continue;
             };
             let at_s = r.num(e, "atS", &at, 0.0, 86_400.0);
+            if e.get("do").and_then(Value::as_str) == Some("pour") {
+                let xyz = e
+                    .get("at")
+                    .and_then(Value::as_array)
+                    .filter(|a| a.len() == 3)
+                    .and_then(|a| a.iter().map(Value::as_f64).collect::<Option<Vec<f64>>>())
+                    .filter(|a| a.iter().all(|n| n.is_finite()));
+                let Some(xyz) = xyz else {
+                    r.errs.push(format!(
+                        "{at}.at: expected [along m, height m to look down from, across m]"
+                    ));
+                    continue;
+                };
+                let radius_m = r.num(e, "radiusM", &at, 0.5, 256.0);
+                let for_s = r.num(e, "forS", &at, 0.01, 86_400.0);
+                let rate_m3s = match (e.contains_key("rateM3s"), e.contains_key("volumeM3")) {
+                    (true, false) => r.num(e, "rateM3s", &at, 0.0, 10_000.0),
+                    (false, true) => r.num(e, "volumeM3", &at, 0.0, 1.0e7) / for_s,
+                    _ => {
+                        r.errs
+                            .push(format!("{at}: expected one of rateM3s or volumeM3"));
+                        0.0
+                    }
+                };
+                events.push(Event {
+                    at_s,
+                    action: Action::Pour(Pour {
+                        at: [xyz[0], xyz[1], xyz[2]],
+                        radius_m,
+                        rate_m3s,
+                        for_s,
+                    }),
+                });
+                continue;
+            }
             let target = r.text(e, "target", &at);
             match e.get("do").and_then(Value::as_str) {
                 Some("remove") => {
@@ -625,7 +706,7 @@ impl Scene {
                     });
                 }
                 other => r.errs.push(format!(
-                    "{at}.do: {other:?} is not an event a scene runs (remove, blast)"
+                    "{at}.do: {other:?} is not an event a scene runs (remove, blast, pour)"
                 )),
             }
         }
@@ -687,6 +768,66 @@ impl Scene {
                 });
             }
         }
+        let mut boxes = Vec::new();
+        for (i, b) in r.list(m, "boxes", "scene").iter().enumerate() {
+            let at = format!("scene.boxes[{i}]");
+            let Some(b) = r.obj(Some(b), &at, &["from", "to", "block", "ramp", "facing"]) else {
+                continue;
+            };
+            let p3 = |k: &str| {
+                b.get(k)
+                    .and_then(Value::as_array)
+                    .filter(|a| a.len() == 3)
+                    .and_then(|a| a.iter().map(Value::as_f64).collect::<Option<Vec<f64>>>())
+                    .filter(|a| a.iter().all(|n| n.abs() <= 4096.0))
+                    .map(|a| [a[0], a[1], a[2]])
+            };
+            let (Some(from), Some(to)) = (p3("from"), p3("to")) else {
+                r.errs.push(format!(
+                    "{at}: from and to are [along m, height m, across m]"
+                ));
+                continue;
+            };
+            if (0..3).any(|k| to[k] <= from[k]) {
+                r.errs
+                    .push(format!("{at}: to must exceed from on every axis"));
+            }
+            let block = r.text(b, "block", &at);
+            if !block.is_empty() && dwell_blocks::state(&block).is_none() {
+                r.errs.push(format!("{at}.block: no block \"{block}\""));
+            }
+            let ramp = match b.get("ramp").and_then(Value::as_str) {
+                None => None,
+                Some(piece) => {
+                    let facing = b
+                        .get("facing")
+                        .and_then(Value::as_str)
+                        .and_then(|f| RampFacing::ALL.into_iter().find(|d| d.name() == f));
+                    match facing {
+                        Some(d) if ramp_state_flooded(&block, piece, d, false, false).is_some() => {
+                            Some((piece.to_string(), d))
+                        }
+                        _ => {
+                            r.errs.push(format!(
+                                "{at}: no ramp {piece:?} of {block:?} facing {:?}",
+                                b.get("facing")
+                            ));
+                            None
+                        }
+                    }
+                }
+            };
+            boxes.push(BoxFill {
+                from,
+                to,
+                block,
+                ramp,
+            });
+        }
+        if valley.level && boxes.is_empty() {
+            r.errs
+                .push("scene: the level terrain needs boxes (its extent)".into());
+        }
         if !valley.channels.is_empty() && (!walls.is_empty() || !lakes.is_empty()) {
             r.errs.push(
                 "scene: the channels terrain takes springs and sinks, not structures or lakes"
@@ -713,6 +854,8 @@ impl Scene {
             }
         };
         Ok(Self {
+            boxes,
+            expect: m.get("expect").cloned(),
             also,
             spawn,
             new_world,
@@ -755,9 +898,21 @@ impl Scene {
         if kind == Some("channels") {
             return Self::parse_channels(r, t);
         }
+        if kind == Some("level") {
+            return Valley {
+                land_m: r.num(t, "landM", at, 2.0, 1000.0),
+                clear_m: r.num_or(t, "clearM", at, 0.0, 64.0, 4.0),
+                surface: r.block(t, "surface", at),
+                under: r.block(t, "under", at),
+                under_depth_m: r.num_or(t, "underDepthM", at, 0.0, 64.0, 1.5),
+                rock: r.block(t, "rock", at),
+                level: true,
+                ..Valley::default_for_errors()
+            };
+        }
         if kind != Some("valley") {
             r.errs.push(format!(
-                "{at}.kind: expected \"valley\" or \"channels\" (the terrains a scene builds)"
+                "{at}.kind: expected \"valley\", \"channels\" or \"level\" (the terrains a scene builds)"
             ));
         }
         let valley = Valley {
@@ -774,6 +929,7 @@ impl Scene {
             rock: r.block(t, "rock", at),
             bed: t.contains_key("bed").then(|| r.block(t, "bed", at)),
             channels: Vec::new(),
+            level: false,
         };
         if valley.land_m - valley.floor_m(valley.length_m) < 1.0 {
             r.errs.push(format!(
@@ -886,6 +1042,7 @@ impl Valley {
             rock: String::new(),
             bed: None,
             channels: Vec::new(),
+            level: false,
         }
     }
 
@@ -896,6 +1053,9 @@ impl Valley {
 
     /// The ground's height at (u, v), and whether it is the floor (no slope).
     fn ground_m(&self, u: f64, v: f64) -> (f64, bool) {
+        if self.level {
+            return (self.land_m, false);
+        }
         if !self.channels.is_empty() {
             let mut best = (self.land_m, false);
             for c in &self.channels {
@@ -992,6 +1152,19 @@ impl Scene {
     /// The world columns (x, z) the scene covers: its valley and a margin round it.
     pub fn columns(&self) -> ([i32; 2], [i32; 2]) {
         let v = &self.valley;
+        if v.level {
+            let (mut lo, mut hi) = ([i32::MAX; 2], [i32::MIN; 2]);
+            for b in &self.boxes {
+                for (u, w) in [(b.from[0], b.from[2]), (b.to[0], b.to[2])] {
+                    let (x, z) = self.axis.xz(self.origin, u, w);
+                    for (i, c) in [x, z].into_iter().enumerate() {
+                        lo[i] = lo[i].min(c.floor() as i32 - 2);
+                        hi[i] = hi[i].max(c.ceil() as i32 + 2);
+                    }
+                }
+            }
+            return (lo, hi);
+        }
         let reach = v.reach_m();
         let half = v.floor_width_m / 2.0 + reach;
         let corners = match v.channel_bounds() {
@@ -1203,6 +1376,54 @@ impl Scene {
             .collect()
     }
 
+    /// The state the scene's boxes give local row `r` of world column (x, z), the last box
+    /// covering it winning (None: the terrain's).
+    fn box_state(&self, x: i32, z: i32, r: i32) -> Option<StateId> {
+        let (u, v) = self
+            .axis
+            .uv(self.origin, f64::from(x) + 0.5, f64::from(z) + 0.5);
+        self.boxes.iter().rev().find_map(|b| {
+            let inside = u >= b.from[0] && u < b.to[0] && v >= b.from[2] && v < b.to[2];
+            let (lo, hi) = (rows(b.from[1]), rows(b.to[1]));
+            if !inside || r < lo || r >= hi {
+                return None;
+            }
+            if let Some((piece, facing)) = &b.ramp
+                && r == hi - 1
+            {
+                let d = self.facing_in_world(*facing);
+                return ramp_state_flooded(&b.block, piece, d, false, false);
+            }
+            dwell_blocks::state(&b.block)
+        })
+    }
+
+    /// A ramp facing given along the scene's axis (north = −u … as in a face-local world with
+    /// the axis +z) turned into the world's.
+    fn facing_in_world(&self, d: RampFacing) -> RampFacing {
+        let turns = match self.axis {
+            Axis::PosZ => 0,
+            Axis::NegX => 1,
+            Axis::NegZ => 2,
+            Axis::PosX => 3,
+        };
+        let i = RampFacing::ALL.iter().position(|&x| x == d).unwrap_or(0);
+        RampFacing::ALL[(i + turns) % 4]
+    }
+
+    /// World x, z of (along, across) on the scene's axis.
+    pub fn axis_xz(&self, u: f64, v: f64) -> (f64, f64) {
+        self.axis.xz(self.origin, u, v)
+    }
+
+    /// The rows the boxes reach over and under (local rows), if any.
+    fn box_rows(&self) -> Option<(i32, i32)> {
+        // two rows of ground under the deepest box, so a pit has a floor however deep
+        let lo = self.boxes.iter().map(|b| rows(b.from[1])).min()? - 2;
+        let hi = self.boxes.iter().map(|b| rows(b.to[1])).max()?;
+        Some((lo, hi))
+    }
+
     pub fn cells(&self, mut read: impl FnMut([i32; 3]) -> StateId) -> Plan {
         let f = self.frame;
         let v = &self.valley;
@@ -1221,8 +1442,12 @@ impl Scene {
         for z in z0..z1 {
             for x in x0..x1 {
                 let c = self.column(x, z);
-                let lo = c.t - 2 - rows(v.under_depth_m);
+                let mut lo = c.t - 2 - rows(v.under_depth_m);
                 let mut hi = hi_rows;
+                if let Some((blo, bhi)) = self.box_rows() {
+                    lo = lo.min(blo);
+                    hi = hi.max(bhi);
+                }
                 if let Some((top, _, _)) = c.wall {
                     hi = hi.max(top);
                 }
@@ -1230,7 +1455,9 @@ impl Scene {
                     hi = hi.max(top);
                 }
                 for r in lo..hi {
-                    let want = self.state_at(&c, r);
+                    let want = self
+                        .box_state(x, z, r)
+                        .unwrap_or_else(|| self.state_at(&c, r));
                     let cell = f.cell([x, r, z]);
                     let want = f.state(want);
                     if let Some((top, _, i)) = c.wall

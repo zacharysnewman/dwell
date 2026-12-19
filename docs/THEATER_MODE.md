@@ -365,6 +365,11 @@ into the page's local world before a take and run on the take's clock:
 - **Measured** (the dam_break scene: a 320 m valley, its floor 14 m wide and 12 m deep, sides 1 in 1; a stone dam of
   ten 1 m blocks 100 m down, 4 m thick; the lake 9 m deep behind it): natively, 20 s after the dam goes the lake has
   fallen 3.5 m and the flood has run 116 m down the valley (`tests/scenes.rs`).
+- **The water behaviour suite's vocabulary** (docs/WATER_BEHAVIOUR_SUITE.md): the `level` terrain (level land at
+  `landM`, its extent its boxes'), `boxes` (`from`/`to` [along, height, across] m set to any `block`, air carving, the
+  last box winning; `ramp` and `facing` give its top cell a ramp piece), the `pour` event (`at` [along, height to look
+  down from, across], `radiusM`, `rateM3s` or `volumeM3`, `forS` water s: a spring the server stops after `forS`) and
+  `expect` (kept for the suite's runner).
 - **Not yet:** a river with a source (the grid has no springs to feed one: G1's map sources), terrain other than the
   valley, structures other than a wall, events other than removal and blasts.
 - **Playgrounds** (owner, 2026-11-30: "a test world playground selectable from the dropdown that has a dam with a lot of
