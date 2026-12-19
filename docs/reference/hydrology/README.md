@@ -1,7 +1,7 @@
 # Hydrology reference: how water moves through a world
 
 Source notes gathered for Dwell's water, weather and watershed design (owner, 2026-12-18; later estuaries, streams, reservoirs, groundwater, creeks, bays, channels, permaculture,
-greening the desert, water conservation, terraforming, ponds, dams, beaver dams, buoyancy, weather systems, storms and snowflakes: "go gather more detailed
+greening the desert, water conservation, terraforming, ponds, dams, beaver dams, buoyancy, weather systems, storms, snowflakes, ice, and melt and run-off: "go gather more detailed
 relevant info on watersheds, rivers, erosion, lakes, mountains, snow, aquifers, springs, rain, hail, evaporation,
 underground lakes, aqueducts, the ocean, clouds, tides, etc. make source docs of valuable info about how these work
 and interact with each other"). **These are references, not design:** what the real world does, with numbers to tune
@@ -27,6 +27,8 @@ source listed on that page; check them before relying on them.
 | Hail | [hail.md](hail.md) | Ice grown in thunderstorm updrafts |
 | Snowflakes | [snowflakes.md](snowflakes.md) | Snow crystals: the Nakaya diagram, plates, columns, dendrites |
 | Snow and glaciers | [snow-and-glaciers.md](snow-and-glaciers.md) | Snowpack, melt by degree-days, glaciers |
+| Ice | [ice.md](ice.md) | Lake and river ice, ice jams, latent heat, frozen ground, freezing rain |
+| Melt and run-off | [melt-and-runoff.md](melt-and-runoff.md) | Ripening, cold content, spring peaks, rain on snow |
 | Evaporation | [evaporation.md](evaporation.md) | Water back to the air from soil, plants and open water |
 | Soil and infiltration | [soil-and-infiltration.md](soil-and-infiltration.md) | Rain soaking in, permeability, capacity, run-off |
 | Groundwater | [groundwater.md](groundwater.md) | The water table, recharge, flow paths, wells and streams |
