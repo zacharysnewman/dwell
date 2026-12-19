@@ -422,6 +422,22 @@ Starting with just springs as headwaters."
    snowflakes, fuller clouds and tides pages, their links in SOURCES.md.
    Built: buoyancy, weather systems, storms and snowflakes pages; clouds gains the ten cloud types, tides gains tidal
    currents, bores, amphidromic points and prediction; SOURCES.md rebuilt by `make_sources.py` (35 topics).
+   Watershed design, Q1 (what it does): "Downstream effects, I'm not sure on the rest of these can you help me
+   understand the implications of the others before I decide." (The others: rain feeds rivers, basins as data, floods
+   and droughts; their implications explained before deciding.) Owner: "Way too much info, succinct but informative.
+   Just a few one sentence bullets" (re-explained in bullets).
+   Q1 answer: "Downstream effects" plus "Rain feeds rivers", "Basins as data" and "Floods and droughts" (all four).
+   Q2 (cold): "Melt + water ice": snow holds water until it warms through, frozen ground turns melt into run-off,
+   and ponds, lakes and rivers freeze over (walkable ice, rivers backing up behind their ice, break-up floods).
+   Q3 (data): all four (ground types, climate and seasons, water bodies' rules, player works); "These mostly represent
+   new systems so they'll need their own separate speccing when we're actually ready to begin implementing them."
+   Q4 (first): "Rain feeds rivers". Overview written: `docs/WATERSHED.md` (six parts in build order, each its own spec
+   later). Next: the rain-feeds-rivers spec, its questions one at a time.
+   Owner (2026-12-18): "Have you researched ice, water melting, and runoff yet?" (Partly: snowmelt and run-off were
+   covered, ice wasn't.) **Owner should see:** pages on ice and on melt and run-off, their links in SOURCES.md.
+   Built: `ice.md` (lake ice from the top down, freeze-up and break-up, Stefan growth, river frazil and ice jams,
+   latent heat, frozen ground and permafrost, freezing rain) and `melt-and-runoff.md` (ripening and cold content,
+   where melt goes, rain on snow, the spring peak); SOURCES.md 281 links, 37 topics.
 
 
 
