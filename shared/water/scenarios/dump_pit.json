@@ -1,0 +1,110 @@
+{
+  "$comment": "Water behaviour suite (docs/WATER_BEHAVIOUR_SUITE.md), dump and settle: a 4 x 4 x 2 m pit carved into stone land; 1 m3 poured into it over 2 s. It should settle level at 1/16 m = 6.25 cm, keep every drop and fall asleep (a minute is ample for a 4 m pit).",
+  "formatVersion": 1,
+  "name": "dump_pit",
+  "description": "1 m3 poured into a 4 x 4 m stone pit settles level at 6.25 cm and sleeps.",
+  "world": "flat",
+  "face": "a",
+  "origin": [
+    0,
+    0
+  ],
+  "axis": "+z",
+  "waterClock": "real",
+  "terrain": {
+    "kind": "level",
+    "landM": 576.0,
+    "surface": "dwell:stone",
+    "under": "dwell:stone",
+    "rock": "dwell:stone",
+    "clearM": 8
+  },
+  "boxes": [
+    {
+      "from": [
+        0,
+        574.0,
+        0
+      ],
+      "to": [
+        4,
+        576.0,
+        4
+      ],
+      "block": "dwell:air"
+    }
+  ],
+  "events": [
+    {
+      "atS": 0,
+      "do": "pour",
+      "at": [
+        2,
+        577.0,
+        2
+      ],
+      "radiusM": 1.5,
+      "forS": 2,
+      "volumeM3": 1
+    }
+  ],
+  "expect": {
+    "runS": 60,
+    "checks": [
+      {
+        "check": "conserved",
+        "tolM3": 0.001
+      },
+      {
+        "check": "level",
+        "region": {
+          "from": [
+            0,
+            0
+          ],
+          "to": [
+            4,
+            4
+          ]
+        },
+        "atS": 60,
+        "bandM": 0.005,
+        "label": "settled level"
+      },
+      {
+        "check": "at",
+        "region": {
+          "from": [
+            0,
+            0
+          ],
+          "to": [
+            4,
+            4
+          ]
+        },
+        "atS": 60,
+        "depthM": [
+          0.0615,
+          0.0635
+        ],
+        "label": "6.25 cm deep"
+      },
+      {
+        "check": "asleep",
+        "region": {
+          "from": [
+            0,
+            0
+          ],
+          "to": [
+            4,
+            4
+          ]
+        },
+        "byS": 60,
+        "label": "asleep within 60 s"
+      }
+    ]
+  }
+}

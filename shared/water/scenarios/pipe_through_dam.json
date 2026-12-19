@@ -1,0 +1,124 @@
+{
+  "$comment": "Multilayer flow: an 8 x 8 m reservoir 6 m deep and a pit beyond it, joined by a 1 x 1 m pipe through the rock at the reservoir's floor (rock over it to the land). 100 m3 poured in should drain through the pipe into the pit, leaving the reservoir nearly empty. Known: the grid holds one surface per column (BUGS.md #248), and a pipe is water under a floor.",
+  "formatVersion": 1,
+  "name": "pipe_through_dam",
+  "description": "A reservoir drains through a 1 m pipe under solid rock into a pit beyond.",
+  "world": "flat",
+  "face": "a",
+  "origin": [
+    0,
+    0
+  ],
+  "axis": "+z",
+  "waterClock": "real",
+  "terrain": {
+    "kind": "level",
+    "landM": 576.0,
+    "surface": "dwell:stone",
+    "under": "dwell:stone",
+    "rock": "dwell:stone",
+    "clearM": 8
+  },
+  "boxes": [
+    {
+      "from": [
+        0,
+        570.0,
+        0
+      ],
+      "to": [
+        8,
+        576.0,
+        8
+      ],
+      "block": "dwell:air"
+    },
+    {
+      "from": [
+        8,
+        570.0,
+        3
+      ],
+      "to": [
+        16,
+        571.0,
+        4
+      ],
+      "block": "dwell:air"
+    },
+    {
+      "from": [
+        16,
+        564.0,
+        0
+      ],
+      "to": [
+        24,
+        576.0,
+        8
+      ],
+      "block": "dwell:air"
+    }
+  ],
+  "events": [
+    {
+      "atS": 0,
+      "do": "pour",
+      "at": [
+        4,
+        577.0,
+        4
+      ],
+      "radiusM": 3,
+      "forS": 10,
+      "volumeM3": 100
+    }
+  ],
+  "expect": {
+    "runS": 90,
+    "checks": [
+      {
+        "check": "conserved",
+        "tolM3": 0.001
+      },
+      {
+        "check": "at",
+        "region": {
+          "from": [
+            16,
+            0
+          ],
+          "to": [
+            24,
+            8
+          ]
+        },
+        "atS": 90,
+        "waterM3": [
+          90,
+          100.01
+        ],
+        "label": "pit takes the reservoir's water"
+      },
+      {
+        "check": "at",
+        "region": {
+          "from": [
+            0,
+            0
+          ],
+          "to": [
+            8,
+            8
+          ]
+        },
+        "atS": 90,
+        "waterM3": [
+          0,
+          8
+        ],
+        "label": "reservoir drained to the pipe"
+      }
+    ]
+  }
+}

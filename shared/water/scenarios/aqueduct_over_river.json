@@ -1,0 +1,203 @@
+{
+  "$comment": "Multilayer flow (owner: \"multilayer flow tests (aquaduct over river)\"): a river channel 2 m wide and 2 m deep in stone along u, fed 0.5 m3/s and drained at its end; a closed stone trough 2 m wide crosses over it on its slab 1 m above the land, holding 4 m3. The trough should keep its 4 m3 and the river should run under it. Known: the grid holds one surface per column (BUGS.md #248).",
+  "formatVersion": 1,
+  "name": "aqueduct_over_river",
+  "description": "A trough of still water crosses over a flowing river; each keeps its own water.",
+  "world": "flat",
+  "face": "a",
+  "origin": [
+    0,
+    0
+  ],
+  "axis": "+z",
+  "waterClock": "real",
+  "terrain": {
+    "kind": "level",
+    "landM": 576.0,
+    "surface": "dwell:stone",
+    "under": "dwell:stone",
+    "rock": "dwell:stone",
+    "clearM": 8
+  },
+  "boxes": [
+    {
+      "from": [
+        0,
+        574.0,
+        3
+      ],
+      "to": [
+        30,
+        576.0,
+        5
+      ],
+      "block": "dwell:air"
+    },
+    {
+      "from": [
+        13,
+        576.0,
+        -4
+      ],
+      "to": [
+        17,
+        577.0,
+        12
+      ],
+      "block": "dwell:stone"
+    },
+    {
+      "from": [
+        13,
+        577.0,
+        -4
+      ],
+      "to": [
+        14,
+        578.0,
+        12
+      ],
+      "block": "dwell:stone"
+    },
+    {
+      "from": [
+        16,
+        577.0,
+        -4
+      ],
+      "to": [
+        17,
+        578.0,
+        12
+      ],
+      "block": "dwell:stone"
+    },
+    {
+      "from": [
+        14,
+        577.0,
+        -4
+      ],
+      "to": [
+        16,
+        578.0,
+        -3
+      ],
+      "block": "dwell:stone"
+    },
+    {
+      "from": [
+        14,
+        577.0,
+        11
+      ],
+      "to": [
+        16,
+        578.0,
+        12
+      ],
+      "block": "dwell:stone"
+    }
+  ],
+  "events": [
+    {
+      "atS": 0,
+      "do": "pour",
+      "at": [
+        15,
+        578.0,
+        4
+      ],
+      "radiusM": 1.5,
+      "forS": 4,
+      "volumeM3": 4
+    },
+    {
+      "atS": 0,
+      "do": "pour",
+      "at": [
+        1,
+        576.0,
+        4
+      ],
+      "radiusM": 0.5,
+      "forS": 120,
+      "rateM3s": 0.5
+    }
+  ],
+  "expect": {
+    "runS": 60,
+    "checks": [
+      {
+        "check": "conserved",
+        "tolM3": 0.001
+      },
+      {
+        "check": "at",
+        "region": {
+          "from": [
+            14,
+            -3
+          ],
+          "to": [
+            16,
+            3
+          ]
+        },
+        "atS": 60,
+        "waterM3": [
+          1.4,
+          1.6
+        ],
+        "label": "trough keeps its water (the part off the river)"
+      },
+      {
+        "check": "speed",
+        "region": {
+          "from": [
+            14,
+            3
+          ],
+          "to": [
+            16,
+            5
+          ]
+        },
+        "atS": 60,
+        "ms": [
+          0.05,
+          10
+        ],
+        "label": "river runs under the trough"
+      },
+      {
+        "check": "at",
+        "region": {
+          "from": [
+            20,
+            3
+          ],
+          "to": [
+            26,
+            5
+          ]
+        },
+        "atS": 60,
+        "waterM3": [
+          0.1,
+          100
+        ],
+        "label": "river reaches past the trough"
+      }
+    ]
+  },
+  "sinks": [
+    {
+      "at": [
+        29,
+        4
+      ],
+      "radiusM": 1
+    }
+  ]
+}

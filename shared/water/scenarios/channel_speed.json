@@ -1,0 +1,401 @@
+{
+  "$comment": "Flow downhill: a stone chute 2 m wide falling 1 in 2 for 20 m, fed 0.5 m3/s at its head, a sink at its foot. Manning (n 0.03, flow.json; hydrology channels.md) on a wide channel: q = 0.25 m2/s, h = (q n / sqrt S)^(3/5) = 6.5 cm, v = q / h = 3.8 m/s; checked within 25 %.",
+  "formatVersion": 1,
+  "name": "channel_speed",
+  "description": "A steady 0.5 m3/s down a 2 m wide 1-in-2 chute runs at Manning's speed (about 3.8 m/s).",
+  "world": "flat",
+  "face": "a",
+  "origin": [
+    0,
+    0
+  ],
+  "axis": "+z",
+  "waterClock": "real",
+  "terrain": {
+    "kind": "level",
+    "landM": 576.0,
+    "surface": "dwell:stone",
+    "under": "dwell:stone",
+    "rock": "dwell:stone",
+    "clearM": 8
+  },
+  "boxes": [
+    {
+      "from": [
+        0,
+        564.0,
+        0
+      ],
+      "to": [
+        30,
+        578.0,
+        2
+      ],
+      "block": "dwell:air"
+    },
+    {
+      "from": [
+        0,
+        564.0,
+        0
+      ],
+      "to": [
+        1,
+        576.0,
+        2
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        1,
+        564.0,
+        0
+      ],
+      "to": [
+        2,
+        575.5,
+        2
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        2,
+        564.0,
+        0
+      ],
+      "to": [
+        3,
+        575.0,
+        2
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        3,
+        564.0,
+        0
+      ],
+      "to": [
+        4,
+        574.5,
+        2
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        4,
+        564.0,
+        0
+      ],
+      "to": [
+        5,
+        574.0,
+        2
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        5,
+        564.0,
+        0
+      ],
+      "to": [
+        6,
+        573.5,
+        2
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        6,
+        564.0,
+        0
+      ],
+      "to": [
+        7,
+        573.0,
+        2
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        7,
+        564.0,
+        0
+      ],
+      "to": [
+        8,
+        572.5,
+        2
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        8,
+        564.0,
+        0
+      ],
+      "to": [
+        9,
+        572.0,
+        2
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        9,
+        564.0,
+        0
+      ],
+      "to": [
+        10,
+        571.5,
+        2
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        10,
+        564.0,
+        0
+      ],
+      "to": [
+        11,
+        571.0,
+        2
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        11,
+        564.0,
+        0
+      ],
+      "to": [
+        12,
+        570.5,
+        2
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        12,
+        564.0,
+        0
+      ],
+      "to": [
+        13,
+        570.0,
+        2
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        13,
+        564.0,
+        0
+      ],
+      "to": [
+        14,
+        569.5,
+        2
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        14,
+        564.0,
+        0
+      ],
+      "to": [
+        15,
+        569.0,
+        2
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        15,
+        564.0,
+        0
+      ],
+      "to": [
+        16,
+        568.5,
+        2
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        16,
+        564.0,
+        0
+      ],
+      "to": [
+        17,
+        568.0,
+        2
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        17,
+        564.0,
+        0
+      ],
+      "to": [
+        18,
+        567.5,
+        2
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        18,
+        564.0,
+        0
+      ],
+      "to": [
+        19,
+        567.0,
+        2
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        19,
+        564.0,
+        0
+      ],
+      "to": [
+        20,
+        566.5,
+        2
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        20,
+        564.0,
+        0
+      ],
+      "to": [
+        30,
+        565.0,
+        2
+      ],
+      "block": "dwell:stone"
+    }
+  ],
+  "events": [
+    {
+      "atS": 0,
+      "do": "pour",
+      "at": [
+        0.5,
+        577.0,
+        1
+      ],
+      "radiusM": 0.5,
+      "forS": 120,
+      "rateM3s": 0.5
+    }
+  ],
+  "expect": {
+    "runS": 60,
+    "checks": [
+      {
+        "check": "conserved",
+        "tolM3": 0.001
+      },
+      {
+        "check": "speed",
+        "region": {
+          "from": [
+            8,
+            0
+          ],
+          "to": [
+            12,
+            2
+          ]
+        },
+        "atS": 60,
+        "ms": [
+          2.87,
+          4.78
+        ],
+        "label": "Manning speed mid-chute"
+      }
+    ]
+  },
+  "sinks": [
+    {
+      "at": [
+        28,
+        1
+      ],
+      "radiusM": 2
+    }
+  ]
+}

@@ -11,12 +11,14 @@ The dedicated server binary `dwell-server`: launch options, the world file's set
 
 ## Threads and ticks
 
-The main thread runs the fixed-step loop; `dwell-net` and the save thread run beside it.
+The main thread runs the fixed-step loop (and the dev control's commands between ticks); `dwell-net`, the save
+thread and, with `--dev-control`, the console's listener run beside it.
 
 ## Where to start
 
 - `main.rs`: the binary
 - `lib.rs`: options, world settings, version lock, heartbeat
+- `dev.rs`: the dev control (`--dev-control PORT`, 127.0.0.1 only): commands and the log ring
 - `tests/host.rs`: runs the binary
 
 ## Connections

@@ -1,0 +1,349 @@
+{
+  "$comment": "Flow downhill: a 16 m stone slope falling 1 in 2 (gentle ramps, 0.5 m a metre) into an 8 x 8 m flat foot 8 m below the top. 5 m3 poured at the top over 5 s should all run down: the slope dry (no column over 5 mm) and the foot holding the 5 m3 (Manning on a 1-in-2 slope: a sheet a few mm deep runs at well over 1 m/s, so a minute is ample).",
+  "formatVersion": 1,
+  "name": "slope_runoff",
+  "description": "Water poured at the top of a 1-in-2 stone slope runs to the foot; the slope stays dry.",
+  "world": "flat",
+  "face": "a",
+  "origin": [
+    0,
+    0
+  ],
+  "axis": "+z",
+  "waterClock": "real",
+  "terrain": {
+    "kind": "level",
+    "landM": 576.0,
+    "surface": "dwell:stone",
+    "under": "dwell:stone",
+    "rock": "dwell:stone",
+    "clearM": 8
+  },
+  "boxes": [
+    {
+      "from": [
+        0,
+        566.0,
+        0
+      ],
+      "to": [
+        24,
+        578.0,
+        8
+      ],
+      "block": "dwell:air"
+    },
+    {
+      "from": [
+        0,
+        566.0,
+        0
+      ],
+      "to": [
+        1,
+        576.0,
+        8
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        1,
+        566.0,
+        0
+      ],
+      "to": [
+        2,
+        575.5,
+        8
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        2,
+        566.0,
+        0
+      ],
+      "to": [
+        3,
+        575.0,
+        8
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        3,
+        566.0,
+        0
+      ],
+      "to": [
+        4,
+        574.5,
+        8
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        4,
+        566.0,
+        0
+      ],
+      "to": [
+        5,
+        574.0,
+        8
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        5,
+        566.0,
+        0
+      ],
+      "to": [
+        6,
+        573.5,
+        8
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        6,
+        566.0,
+        0
+      ],
+      "to": [
+        7,
+        573.0,
+        8
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        7,
+        566.0,
+        0
+      ],
+      "to": [
+        8,
+        572.5,
+        8
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        8,
+        566.0,
+        0
+      ],
+      "to": [
+        9,
+        572.0,
+        8
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        9,
+        566.0,
+        0
+      ],
+      "to": [
+        10,
+        571.5,
+        8
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        10,
+        566.0,
+        0
+      ],
+      "to": [
+        11,
+        571.0,
+        8
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        11,
+        566.0,
+        0
+      ],
+      "to": [
+        12,
+        570.5,
+        8
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        12,
+        566.0,
+        0
+      ],
+      "to": [
+        13,
+        570.0,
+        8
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        13,
+        566.0,
+        0
+      ],
+      "to": [
+        14,
+        569.5,
+        8
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        14,
+        566.0,
+        0
+      ],
+      "to": [
+        15,
+        569.0,
+        8
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        15,
+        566.0,
+        0
+      ],
+      "to": [
+        16,
+        568.5,
+        8
+      ],
+      "block": "dwell:stone",
+      "ramp": "ramp",
+      "facing": "south"
+    },
+    {
+      "from": [
+        16,
+        566.0,
+        0
+      ],
+      "to": [
+        24,
+        568.0,
+        8
+      ],
+      "block": "dwell:stone"
+    }
+  ],
+  "events": [
+    {
+      "atS": 0,
+      "do": "pour",
+      "at": [
+        0.5,
+        577.0,
+        4
+      ],
+      "radiusM": 0.5,
+      "forS": 5,
+      "volumeM3": 5
+    }
+  ],
+  "expect": {
+    "runS": 60,
+    "checks": [
+      {
+        "check": "conserved",
+        "tolM3": 0.001
+      },
+      {
+        "check": "dry",
+        "region": {
+          "from": [
+            1,
+            0
+          ],
+          "to": [
+            15,
+            8
+          ]
+        },
+        "atS": 60,
+        "minDepthM": 0.005,
+        "label": "slope dry"
+      },
+      {
+        "check": "at",
+        "region": {
+          "from": [
+            16,
+            0
+          ],
+          "to": [
+            24,
+            8
+          ]
+        },
+        "atS": 60,
+        "waterM3": [
+          4.75,
+          5.01
+        ],
+        "minDepthM": 0.0001,
+        "label": "foot holds the 5 m3"
+      }
+    ]
+  }
+}

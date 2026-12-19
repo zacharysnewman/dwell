@@ -298,6 +298,12 @@ struct WaterLink {
     overtaken: u64,
     /// Each scene's springs and sinks, by its name (`Server::scene_sources`).
     sources: BTreeMap<String, Vec<crate::water::Source>>,
+    /// Scene pours running (their named sources) and the tick each stops at (`scene_event`'s
+    /// `pour`; docs/WATER_BEHAVIOUR_SUITE.md).
+    pours: Vec<(String, u32)>,
+    /// Chunks the water is told are unloaded though the world holds them (the behaviour suite's
+    /// walk-away: `Server::set_water_away`).
+    away: HashSet<ChunkCoord>,
 }
 
 /// The most cells a scene's build sends in one modification (`Server::build_scene`): a
@@ -5810,8 +5816,39 @@ impl Server {
         }
         // Near the bodies and the theater cameras' viewpoints (THEATER_MODE.md §7).
         let players = self.presence_points(&bodies);
-        // The world's chunks as the water's copy should have them, then the run.
-        let changes = self.water_link.mirror.sync(&self.world);
+        // Scene pours whose time is up stop.
+        if self
+            .water_link
+            .pours
+            .iter()
+            .any(|&(_, end)| end <= self.tick)
+        {
+            let tick = self.tick;
+            let done: Vec<String> = self
+                .water_link
+                .pours
+                .iter()
+                .filter(|&&(_, end)| end <= tick)
+                .map(|(n, _)| n.clone())
+                .collect();
+            self.water_link.pours.retain(|&(_, end)| end > tick);
+            for n in done {
+                self.water_link.sources.remove(&n);
+            }
+            let all = self
+                .water_link
+                .sources
+                .values()
+                .flatten()
+                .copied()
+                .collect();
+            self.water_link.pending.push(WaterIn::Sources(all));
+        }
+        // The world's chunks as the water's copy should have them (less any held away), then the run.
+        let changes = self
+            .water_link
+            .mirror
+            .sync_except(&self.world, &self.water_link.away);
         let link = &mut self.water_link;
         for ch in changes {
             link.pending.push(match ch {
@@ -6091,6 +6128,13 @@ impl Server {
         self.water_link.pending.push(WaterIn::Sources(all));
     }
 
+    /// The behaviour suite's walk-away (docs/WATER_BEHAVIOUR_SUITE.md, `handover`): the water is
+    /// told chunks `away` are unloaded, as when every player has left them, though the world keeps
+    /// them; an empty set brings them back (loaded again as a player returning would).
+    pub fn set_water_away(&mut self, away: HashSet<ChunkCoord>) {
+        self.water_link.away = away;
+    }
+
     /// Runs scene event `i` (`crate::scene::Event`): `remove` sets the named structure's cells
     /// that still hold its material to air, as one edit the water hears (it frees the water by
     /// them, so a lake held behind a dam runs out). Returns its figures as JSON, or what's wrong.
@@ -6101,6 +6145,30 @@ impl Server {
             .ok_or_else(|| format!("scene {:?} has no event {i}", scene.name))?;
         let target = match &e.action {
             crate::scene::Action::Remove(target) => target,
+            crate::scene::Action::Pour(p) => {
+                let (x, z) = scene.axis_xz(p.at[0], p.at[2]);
+                let name = format!("{}:pour{i}", scene.name);
+                self.set_named_sources(
+                    &name,
+                    vec![crate::water::Source {
+                        f: scene.frame,
+                        at: [x, z],
+                        top_m: p.at[1],
+                        radius: p.radius_m,
+                        rate: Some(p.rate_m3s),
+                    }],
+                );
+                let speed = f64::from(self.settings.water_speed).max(1e-6);
+                let ticks = (p.for_s * f64::from(dwell_protocol::SIM_HZ) / speed).round() as u32;
+                self.water_link.pours.retain(|(n, _)| n != &name);
+                self.water_link
+                    .pours
+                    .push((name, self.tick.saturating_add(ticks.max(1))));
+                return Ok(format!(
+                    "{{\"event\":{i},\"pour\":{},\"forS\":{},\"tick\":{}}}",
+                    p.rate_m3s, p.for_s, self.tick
+                ));
+            }
             crate::scene::Action::Blast(b) => {
                 // Each charge set lit in the structure and its fuse lit (as a torch would).
                 let Some(index) = dwell_world::explosives::EXPLOSIVES
@@ -7081,6 +7149,29 @@ impl Server {
     pub fn time_ms(&self) -> f64 {
         f64::from(self.tick) * (1000.0 / f64::from(SIM_HZ))
     }
+    /// Each joined player's id and name (the dedicated server's dev control, `players`).
+    pub fn joined_ids(&self) -> Vec<(u16, String)> {
+        self.sessions
+            .values()
+            .filter(|s| s.handle.is_some())
+            .map(|s| (s.player_id, s.display_name.clone()))
+            .collect()
+    }
+
+    /// The loaded chunks over world columns `[x0, z0]..[x1, z1]` (every row; the dev control's
+    /// walk-away of a scene).
+    pub fn chunks_under(&self, ([x0, z0], [x1, z1]): ([i32; 2], [i32; 2])) -> HashSet<ChunkCoord> {
+        let cs = dwell_world::CHUNK_SIZE;
+        self.world
+            .chunks()
+            .map(|(&c, _)| c)
+            .filter(|c| {
+                let (cx, cz) = (c.x * cs, c.z * cs);
+                cx + cs > x0 && cx < x1 && cz + cs > z0 && cz < z1
+            })
+            .collect()
+    }
+
     pub fn joined_players(&self) -> usize {
         self.sessions.values().filter(|s| s.joined()).count()
     }

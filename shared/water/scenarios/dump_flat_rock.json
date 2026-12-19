@@ -1,0 +1,164 @@
+{
+  "$comment": "Dump and settle: 10 m3 poured over 5 s onto the middle of a 32 x 32 m stone floor walled 0.5 m high. It should spread to an even sheet 10 / 1024 m = 9.8 mm deep, keep every drop and come to rest.",
+  "formatVersion": 1,
+  "name": "dump_flat_rock",
+  "description": "10 m3 poured onto a walled 32 x 32 m stone floor spreads to a level 9.8 mm sheet.",
+  "world": "flat",
+  "face": "a",
+  "origin": [
+    0,
+    0
+  ],
+  "axis": "+z",
+  "waterClock": "real",
+  "terrain": {
+    "kind": "level",
+    "landM": 576.0,
+    "surface": "dwell:stone",
+    "under": "dwell:stone",
+    "rock": "dwell:stone",
+    "clearM": 8
+  },
+  "boxes": [
+    {
+      "from": [
+        0,
+        575.0,
+        0
+      ],
+      "to": [
+        32,
+        576.0,
+        32
+      ],
+      "block": "dwell:stone"
+    },
+    {
+      "from": [
+        -1,
+        576.0,
+        -1
+      ],
+      "to": [
+        33,
+        576.5,
+        0
+      ],
+      "block": "dwell:stone"
+    },
+    {
+      "from": [
+        -1,
+        576.0,
+        32
+      ],
+      "to": [
+        33,
+        576.5,
+        33
+      ],
+      "block": "dwell:stone"
+    },
+    {
+      "from": [
+        -1,
+        576.0,
+        0
+      ],
+      "to": [
+        0,
+        576.5,
+        32
+      ],
+      "block": "dwell:stone"
+    },
+    {
+      "from": [
+        32,
+        576.0,
+        0
+      ],
+      "to": [
+        33,
+        576.5,
+        32
+      ],
+      "block": "dwell:stone"
+    }
+  ],
+  "events": [
+    {
+      "atS": 0,
+      "do": "pour",
+      "at": [
+        16,
+        577.0,
+        16
+      ],
+      "radiusM": 2,
+      "forS": 5,
+      "volumeM3": 10
+    }
+  ],
+  "expect": {
+    "runS": 120,
+    "checks": [
+      {
+        "check": "conserved",
+        "tolM3": 0.001
+      },
+      {
+        "check": "at",
+        "region": {
+          "from": [
+            0,
+            0
+          ],
+          "to": [
+            32,
+            32
+          ]
+        },
+        "atS": 120,
+        "waterM3": [
+          9.9,
+          10.01
+        ],
+        "minDepthM": 0.0001,
+        "label": "all 10 m3 on the floor"
+      },
+      {
+        "check": "level",
+        "region": {
+          "from": [
+            0,
+            0
+          ],
+          "to": [
+            32,
+            32
+          ]
+        },
+        "atS": 120,
+        "bandM": 0.002,
+        "minDepthM": 0.0001,
+        "label": "spread level"
+      },
+      {
+        "check": "asleep",
+        "region": {
+          "from": [
+            0,
+            0
+          ],
+          "to": [
+            32,
+            32
+          ]
+        },
+        "byS": 120,
+        "label": "at rest"
+      }
+    ]
+  }
+}

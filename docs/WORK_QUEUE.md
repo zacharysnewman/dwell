@@ -440,6 +440,40 @@ Starting with just springs as headwaters."
    rock flour, landforms, outburst floods) and `waterfalls.md` (formation and caprock retreat; Look: types, white
    water, spray, sound, mist; Physics: free fall, jet spread and breakup, air entrainment, plunge pools; Function:
    knickpoints, fish barriers, oxygen, spray-zone habitat, power), each with what Dwell has; 339 links, 39 topics.
+   Owner (2026-12-18): "Ensure you have it noted that anything in water currently is up for debate and rework.
+   Proceed." Noted in WATERSHED.md §1 and the hydrology README: every part of today's water (the near grid, far
+   water, held rivers, sleep and owed water, falls, ground water, weather, debug water) may be redesigned; designs
+   don't have to keep it. Next: the rain-feeds-rivers spec.
+   Rain feeds rivers, Q1 (how rivers carry water), owner: "Before we proceed with rivers should we just work with
+   water as a thing first to get how it should behave nailed down with dump tests, flow tests, multilayer flow tests
+   (aquaduct over river), absorption into the ground, flowing etc first?" (Answered yes: a water behaviour suite
+   first, scenarios with expected results, run on today's water to see what holds.) Correction, owner: "I said
+   "rivers" I meant before we proceed with "rain"." So the suite comes before the rain work too (rain obeys
+   permeability, the drying gap, owed rain, BUGS #265) and everything after it.
+   Suite Q1 (first pass): all four: dump and settle, flow downhill, multilayer flow, soak and run-off; "Water should
+   not soak into rock at all." (Today rock takes none: only grass, dirt, sand and their kin are soils in flow.json;
+   the suite pins it.)
+   Suite Q2 (where): "Data file + viewer": each scenario an entry in a data file (terrain, water poured, time,
+   expected result); native tests run them all; any one opens in game with debug water. (The theater's scenes,
+   `shared/theater/scenes/`, already build test worlds from data: a starting point.)
+   Suite Q3 (expected): "Rules + real numbers": hard rules always hold (no water lost or made, settles level, runs
+   downhill, rock stays dry) and timings fall within a range of the hydrology reference's real figures.
+   Suite Q4 (LOD): "Near + handover": each scenario runs near, then the player walks away and back; the water must
+   end the same with nothing lost. Spec written: `docs/WATER_BEHAVIOUR_SUITE.md` (scenarios as scenes plus an `expect`
+   block; the first pass's scenarios; the runner and viewer). Owner: "Go" (2026-12-18): building.
+   Owner (2026-12-18): "Build better faster tools to create and run these as it makes sense. Any test that takes over
+   1 minute is not ideal. 2 minutes max. If you need to work with smaller worlds to do this for tests go ahead. Record
+   test runs and share here. You can teleport and back if that's more efficient too. No need to run/test parts of the
+   game that aren't being tested. Also if it's not already a thing you should be able to talk directly to the server
+   and review its logs in order to help with debugging." **Owner should see:** the suite runs each scenario in well
+   under a minute (2 max) on the water alone, each run's results saved and sent here; a way to send commands to a
+   running server and read its logs.
+   Built: the suite runs on the water alone in a small flat world per scenario (no server, players or physics): all
+   15 in ~4 s; a scenario over 120 s fails the run; each run saved to `target/water-behaviour/` and sent here (run 1:
+   55 of 102 pass, BUGS.md #266); scenarios made by `shared/water/make_scenarios.py`. The server's dev control:
+   `dwell-server --dev-control PORT` (127.0.0.1 only) with `tools/dev/server.mjs` (status, players, log, edits, water,
+   scene build/event/away; every printed line kept for `log`; DEV_TOOLS.md). First lead from it: on a real server
+   with no player joined, a scene's pour made no water columns, where the runner pours them; to check.
    Owner (2026-12-18): "Have you researched ice, water melting, and runoff yet?" (Partly: snowmelt and run-off were
    covered, ice wasn't.) **Owner should see:** pages on ice and on melt and run-off, their links in SOURCES.md.
    Built: `ice.md` (lake ice from the top down, freeze-up and break-up, Stefan growth, river frazil and ice jams,

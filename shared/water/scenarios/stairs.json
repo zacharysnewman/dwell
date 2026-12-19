@@ -1,0 +1,174 @@
+{
+  "$comment": "Flow downhill: five stone steps 1 m high and 2 m deep down to a 6 m floor. 3 m3 poured on the top step over 3 s should fall step to step; every step should drain (no column over 5 mm) and the floor hold nearly all of it.",
+  "formatVersion": 1,
+  "name": "stairs",
+  "description": "Water poured down five 1 m stone steps drains each step into the floor below.",
+  "world": "flat",
+  "face": "a",
+  "origin": [
+    0,
+    0
+  ],
+  "axis": "+z",
+  "waterClock": "real",
+  "terrain": {
+    "kind": "level",
+    "landM": 576.0,
+    "surface": "dwell:stone",
+    "under": "dwell:stone",
+    "rock": "dwell:stone",
+    "clearM": 8
+  },
+  "boxes": [
+    {
+      "from": [
+        0,
+        570.0,
+        0
+      ],
+      "to": [
+        16,
+        578.0,
+        6
+      ],
+      "block": "dwell:air"
+    },
+    {
+      "from": [
+        0,
+        570.0,
+        0
+      ],
+      "to": [
+        2,
+        576.0,
+        6
+      ],
+      "block": "dwell:stone"
+    },
+    {
+      "from": [
+        2,
+        570.0,
+        0
+      ],
+      "to": [
+        4,
+        575.0,
+        6
+      ],
+      "block": "dwell:stone"
+    },
+    {
+      "from": [
+        4,
+        570.0,
+        0
+      ],
+      "to": [
+        6,
+        574.0,
+        6
+      ],
+      "block": "dwell:stone"
+    },
+    {
+      "from": [
+        6,
+        570.0,
+        0
+      ],
+      "to": [
+        8,
+        573.0,
+        6
+      ],
+      "block": "dwell:stone"
+    },
+    {
+      "from": [
+        8,
+        570.0,
+        0
+      ],
+      "to": [
+        10,
+        572.0,
+        6
+      ],
+      "block": "dwell:stone"
+    },
+    {
+      "from": [
+        10,
+        569.0,
+        0
+      ],
+      "to": [
+        16,
+        570.0,
+        6
+      ],
+      "block": "dwell:stone"
+    }
+  ],
+  "events": [
+    {
+      "atS": 0,
+      "do": "pour",
+      "at": [
+        1.5,
+        577.0,
+        3.5
+      ],
+      "radiusM": 0.5,
+      "forS": 3,
+      "volumeM3": 3
+    }
+  ],
+  "expect": {
+    "runS": 60,
+    "checks": [
+      {
+        "check": "conserved",
+        "tolM3": 0.001
+      },
+      {
+        "check": "dry",
+        "region": {
+          "from": [
+            0,
+            0
+          ],
+          "to": [
+            10,
+            6
+          ]
+        },
+        "atS": 60,
+        "minDepthM": 0.005,
+        "label": "steps drain"
+      },
+      {
+        "check": "at",
+        "region": {
+          "from": [
+            10,
+            0
+          ],
+          "to": [
+            16,
+            6
+          ]
+        },
+        "atS": 60,
+        "waterM3": [
+          2.7,
+          3.01
+        ],
+        "minDepthM": 0.0001,
+        "label": "floor holds 90 %+"
+      }
+    ]
+  }
+}

@@ -4,6 +4,8 @@
 
 use std::path::PathBuf;
 
+pub mod dev;
+
 use dwell_protocol::{PROTOCOL_VERSION, PublicKey};
 use dwell_sim::app_version::{APP_VERSION, world_version_error};
 use dwell_sim::server::{EditPolicy, Server, ServerConfig};
@@ -18,7 +20,7 @@ pub const USAGE: &str =
                     [--flight POLICY] [--seed N] [--generator N] [--op KEY] [--ban KEY]
                     [--client-url URL] [--master URL] [--visibility public|unlisted|none]
                     [--tags A,B] [--mode NAME] [--worldgen FILE|test:NAME] [--size NAME]
-                    [--sky PRESET]
+                    [--sky PRESET] [--dev-control PORT]
   --world FILE    the world file (default world.dwellworld; created if missing; \"\" keeps
                   the world in memory only)
   --advertise IP  address players use to reach this server (invite links, WebRTC)
@@ -42,7 +44,10 @@ pub const USAGE: &str =
   --sky PRESET    a new world rolls its orbit from its seed in this Sky preset's ranges
                   (shared/look/orbits.json: default, day_varies, extreme; for a Realistic world,
                   --worldgen test:realistic); without it, today's sky. A saved world keeps its own
-  --heartbeat S   seconds between master heartbeats (default 30; testing)";
+  --heartbeat S   seconds between master heartbeats (default 30; testing)
+  --dev-control PORT  a debugging console on 127.0.0.1:PORT only: send `help` (nc 127.0.0.1 PORT,
+                  or tools/dev/server.mjs PORT help) for its commands: status, players, log, edits,
+                  water, scene build/event/away (docs/DEV_TOOLS.md)";
 
 pub struct Options {
     pub port: u16,
@@ -72,6 +77,8 @@ pub struct Options {
     /// `--worldgen`: a worldgen config file, or a fixture world's name (ADR 0074 B7); empty: the
     /// build's ground. [`install_worldgen`] installs the world's maps from it.
     pub worldgen: String,
+    /// `--dev-control`: the debugging console's port on 127.0.0.1 ([`dev`]); none: off.
+    pub dev_control: Option<u16>,
 }
 
 impl Default for Options {
@@ -99,6 +106,7 @@ impl Default for Options {
             grants: Vec::new(),
             mode: None,
             worldgen: String::new(),
+            dev_control: None,
         }
     }
 }
@@ -151,6 +159,7 @@ pub fn parse_options(args: &[String]) -> Result<Options, UsageError> {
             "--client-url" => o.client_url = v.into(),
             "--mode" => o.mode = Some(v.into()),
             "--worldgen" => o.worldgen = v.into(),
+            "--dev-control" => o.dev_control = Some(v.parse().map_err(|_| UsageError)?),
             "--sky" => {
                 dwell_look::orbits::ORBITS.preset(v).ok_or(UsageError)?;
                 o.server.sky = Some(v.into());

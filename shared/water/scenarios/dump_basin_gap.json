@@ -1,0 +1,121 @@
+{
+  "$comment": "Dump and settle: an 8 x 8 m basin 4 m deep in stone; a 1 m gap in its +u wall with its floor 2 m below the land leads along a channel into a deep pit. 150 m3 poured in (2.34 m deep) should drain through the gap until the basin stands at the gap's floor, 2 m deep (128 m3), and no lower.",
+  "formatVersion": 1,
+  "name": "dump_basin_gap",
+  "description": "A stone basin with a gap 2 m below its rim drains to the gap's floor, no lower.",
+  "world": "flat",
+  "face": "a",
+  "origin": [
+    0,
+    0
+  ],
+  "axis": "+z",
+  "waterClock": "real",
+  "terrain": {
+    "kind": "level",
+    "landM": 576.0,
+    "surface": "dwell:stone",
+    "under": "dwell:stone",
+    "rock": "dwell:stone",
+    "clearM": 8
+  },
+  "boxes": [
+    {
+      "from": [
+        0,
+        572.0,
+        0
+      ],
+      "to": [
+        8,
+        576.0,
+        8
+      ],
+      "block": "dwell:air"
+    },
+    {
+      "from": [
+        8,
+        574.0,
+        3
+      ],
+      "to": [
+        20,
+        576.0,
+        4
+      ],
+      "block": "dwell:air"
+    },
+    {
+      "from": [
+        20,
+        564.0,
+        0
+      ],
+      "to": [
+        28,
+        576.0,
+        8
+      ],
+      "block": "dwell:air"
+    }
+  ],
+  "events": [
+    {
+      "atS": 0,
+      "do": "pour",
+      "at": [
+        4,
+        577.0,
+        4
+      ],
+      "radiusM": 3,
+      "forS": 10,
+      "volumeM3": 150
+    }
+  ],
+  "expect": {
+    "runS": 120,
+    "checks": [
+      {
+        "check": "conserved",
+        "tolM3": 0.001
+      },
+      {
+        "check": "at",
+        "region": {
+          "from": [
+            0,
+            0
+          ],
+          "to": [
+            8,
+            8
+          ]
+        },
+        "atS": 120,
+        "depthM": [
+          1.97,
+          2.03
+        ],
+        "label": "basin at the gap's floor (2 m)"
+      },
+      {
+        "check": "level",
+        "region": {
+          "from": [
+            0,
+            0
+          ],
+          "to": [
+            8,
+            8
+          ]
+        },
+        "atS": 120,
+        "bandM": 0.01,
+        "label": "basin level"
+      }
+    ]
+  }
+}

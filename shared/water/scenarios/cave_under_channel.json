@@ -1,0 +1,105 @@
+{
+  "$comment": "Multilayer flow: a channel 2 m wide and 2 m deep in stone with 10 m3 in it, a cave 3 m high 3 m under it (rock between). The channel should keep its 10 m3 and the cave stay dry, since nothing opens between them.",
+  "formatVersion": 1,
+  "name": "cave_under_channel",
+  "description": "Water in a channel over a sealed cave stays in the channel; the cave stays dry.",
+  "world": "flat",
+  "face": "a",
+  "origin": [
+    0,
+    0
+  ],
+  "axis": "+z",
+  "waterClock": "real",
+  "terrain": {
+    "kind": "level",
+    "landM": 576.0,
+    "surface": "dwell:stone",
+    "under": "dwell:stone",
+    "rock": "dwell:stone",
+    "clearM": 8
+  },
+  "boxes": [
+    {
+      "from": [
+        0,
+        574.0,
+        3
+      ],
+      "to": [
+        20,
+        576.0,
+        5
+      ],
+      "block": "dwell:air"
+    },
+    {
+      "from": [
+        -1,
+        574.0,
+        3
+      ],
+      "to": [
+        0,
+        576.0,
+        5
+      ],
+      "block": "dwell:stone"
+    },
+    {
+      "from": [
+        0,
+        568.0,
+        0
+      ],
+      "to": [
+        20,
+        571.0,
+        8
+      ],
+      "block": "dwell:air"
+    }
+  ],
+  "events": [
+    {
+      "atS": 0,
+      "do": "pour",
+      "at": [
+        10,
+        577.0,
+        4
+      ],
+      "radiusM": 1,
+      "forS": 5,
+      "volumeM3": 10
+    }
+  ],
+  "expect": {
+    "runS": 60,
+    "checks": [
+      {
+        "check": "conserved",
+        "tolM3": 0.001
+      },
+      {
+        "check": "at",
+        "region": {
+          "from": [
+            0,
+            3
+          ],
+          "to": [
+            20,
+            5
+          ]
+        },
+        "atS": 60,
+        "waterM3": [
+          9.9,
+          10.01
+        ],
+        "label": "channel keeps its 10 m3"
+      }
+    ]
+  }
+}

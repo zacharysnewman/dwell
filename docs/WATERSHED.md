@@ -20,6 +20,9 @@ Q3). Nothing built. Work queue: the watershed item (WORK_QUEUE.md, "debug water"
     represent new systems so they'll need their own separate speccing when we're actually ready to begin implementing
     them."
   - **Q4, first:** "Rain feeds rivers".
+- **Everything in water is up for debate and rework** (owner, 2026-12-18: "anything in water currently is up for
+  debate and rework"): the near grid, far water, held rivers, sleep and owed water, falls, ground water, weather and
+  debug water. A part's spec may replace any of them; it doesn't have to build on what is there.
 - Standing requirement: **lossless LOD handover** ([WATER_SURFACE_GRID.md §2h](WATER_SURFACE_GRID.md)). A farm's canals
   don't flood when you walk away, and water is never lost or made between near and far. Every part below keeps to it.
 - Reference: [`docs/reference/hydrology/`](reference/hydrology/README.md) (the `hydrology` skill); the pages each part
@@ -28,6 +31,11 @@ Q3). Nothing built. Work queue: the watershed item (WORK_QUEUE.md, "debug water"
 ## 2. The parts, in build order
 
 Each part is its own spec (from `docs/templates/DESIGN_DOC.md`), asked about one question at a time, built on "go".
+
+0. **Water behaviour suite** (before everything, owner 2026-12-18: before we proceed with "rain"): scenarios with
+   expected results (dumping, flowing, an aqueduct over a river, soaking into the ground, …) that nail down how water
+   behaves, run on today's water first; the acceptance check for every part after. Spec:
+   [WATER_BEHAVIOUR_SUITE.md](WATER_BEHAVIOUR_SUITE.md).
 
 1. **Rain feeds rivers** (first, Q4). Builds on [GROUND_WATER.md](GROUND_WATER.md).
    - First the approved fixes (BUGS.md #265): rain obeys permeability, drying reaches every loaded column, and rain on a

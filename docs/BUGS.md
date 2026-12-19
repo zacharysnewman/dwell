@@ -6,6 +6,30 @@ pins it.
 
 ## Open
 
+### 266. The water behaviour suite's first run: where today's water fails (suite, 2026-12-18)
+
+Found by the water behaviour suite (docs/WATER_BEHAVIOUR_SUITE.md; `cargo test -p dwell-sim --release --test
+water_behaviour -- --nocapture`, the table in `target/water-behaviour/latest.txt`): 55 of 102 checks pass on today's
+water. Each failure is a check in a scenario file (`shared/water/scenarios/`); "anything in water currently is up for
+debate and rework" (owner), so these decide the rework, not one fix each.
+
+- **No soaking or drying without far water:** `Water::soak` runs only inside the far water's step (`water.rs`, after
+  `far.step`), so a world with no far water (the flat world, every scene world) never soaks or dries: dirt and sand
+  take 0 mm (`soak_dirt`, `soak_sand`, `rain_on_dirt_slope`, `drying_dirt`). Where far water runs, it soaks only awake
+  chunks (#265's drying gap).
+- **Water stays on slopes, ledges and steps:** a 1-in-2 slope keeps 0.78 m³ of 5 m³ on 99 columns (`slope_runoff`),
+  three cliff ledges keep 0.11 m³ (`cliff_ledges`), stair treads 0.32 m³ of 3 (`stairs`): #265 reproduced as data.
+- **Multilayer water:** a trough over a river: the river doesn't run under it (`aqueduct_over_river`); a pipe under
+  rock passes only 67 of 100 m³ in 90 s and leaves the reservoir 31 m³ (`pipe_through_dam`): one surface per column
+  (#248).
+- **Levels:** a basin with a gap stands 2.18 m, not at the gap's floor, 2.00 (`dump_basin_gap`); a 10 m³ sheet on a
+  walled floor rests 16 mm uneven over 9.8 mm (`dump_flat_rock`).
+- **Speed:** a 1-in-2 chute at 0.5 m³/s runs 1.47 m/s, Manning gives 3.8 (`channel_speed`).
+- **Balance:** water made or lost mid-flow, up to 0.014 m³ (`channel_speed`, `slope_runoff`, `cliff_ledges`); a
+  walk-away and back shifts 0.0035–0.0063 m³ on the chute and slope.
+- Pass: a pit settles level at exactly 6.25 cm and sleeps; rock never soaks; a channel over a cave keeps its water;
+  every scenario but two survives the walk-away with nothing lost.
+
 ### 265. Rain piles up on a dirt cliffside instead of running off (owner, 2026-12-16)
 
 "What part of this or other parts of the current implementation lead to water slowly piling up on dirt on a cliffside

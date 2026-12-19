@@ -7,7 +7,7 @@ holds (the first sentence of its `$comment`), the generator that validates it an
 generated files, and the code that reads it directly. Fixtures and golden outputs are left out.
 Regenerate with `node tools/docs/datafiles.mjs`; CI fails when this page is stale.
 
-38 folders, 156 files.
+39 folders, 171 files.
 
 ## `shared/blocks/`
 
@@ -414,6 +414,29 @@ Regenerate with `node tools/docs/datafiles.mjs`; CI fails when this page is stal
 | File | What | Read directly by |
 | --- | --- | --- |
 | `vitals.json` | Stamina and oxygen (docs/adr/0069-stamina-and-oxygen.md), in a mode with the `stamina` and `oxygen` abilities (adventure). stamina: `regenUnderWater` (optional… | — |
+
+## `shared/water/`
+
+- Generators: —
+- Generated: —
+
+| File | What | Read directly by |
+| --- | --- | --- |
+| `aqueduct_over_river.json` | Multilayer flow (owner: "multilayer flow tests (aquaduct over river)"): a river channel 2 m wide and 2 m deep in stone along u, fed 0.5 m3/s and drained at its… | — |
+| `cave_under_channel.json` | Multilayer flow: a channel 2 m wide and 2 m deep in stone with 10 m3 in it, a cave 3 m high 3 m under it (rock between) | — |
+| `channel_speed.json` | Flow downhill: a stone chute 2 m wide falling 1 in 2 for 20 m, fed 0.5 m3/s at its head, a sink at its foot | — |
+| `cliff_ledges.json` | Flow downhill, BUGS.md #265 (water piling up on a cliffside): a stone cliff 20 m high with ledges 1 m wide at 15, 10 and 5 m and an 8 m floor at its foot. 5 m3… | — |
+| `drying_dirt.json` | Soak and run-off, BUGS.md #265 (the drying gap): 0.1 m3 (6 mm) poured on a 4 x 4 m dirt floor soaks in within half an hour; then the soil dries by evaporation | — |
+| `dump_basin_gap.json` | Dump and settle: an 8 x 8 m basin 4 m deep in stone; a 1 m gap in its +u wall with its floor 2 m below the land leads along a channel into a deep pit. 150 m3 p… | — |
+| `dump_flat_rock.json` | Dump and settle: 10 m3 poured over 5 s onto the middle of a 32 x 32 m stone floor walled 0.5 m high | — |
+| `dump_pit.json` | Water behaviour suite (docs/WATER_BEHAVIOUR_SUITE.md), dump and settle: a 4 x 4 x 2 m pit carved into stone land; 1 m3 poured into it over 2 s | — |
+| `pipe_through_dam.json` | Multilayer flow: an 8 x 8 m reservoir 6 m deep and a pit beyond it, joined by a 1 x 1 m pipe through the rock at the reservoir's floor (rock over it to the lan… | — |
+| `rain_on_dirt_slope.json` | Soak and run-off: a 16 x 8 m dirt slope falling 1 in 2 to a stone foot, rained on at 60 mm/h (a pour spread over the slope: 0.06 / 3600 x 128 m2 = 0.00213 m3/s… | — |
+| `slope_runoff.json` | Flow downhill: a 16 m stone slope falling 1 in 2 (gentle ramps, 0.5 m a metre) into an 8 x 8 m flat foot 8 m below the top. 5 m3 poured at the top over 5 s sho… | — |
+| `soak_dirt.json` | Soak and run-off: 0.96 m3 (60 mm) poured onto a 4 x 4 m dirt floor walled 0.5 m high; the game clock (72 water s a play s) | — |
+| `soak_rock.json` | Soak and run-off (owner: "Water should not soak into rock at all."): as soak_dirt on stone | — |
+| `soak_sand.json` | Soak and run-off: as soak_dirt on sand: 120 mm/h to 25 mm (flow.json) | — |
+| `stairs.json` | Flow downhill: five stone steps 1 m high and 2 m deep down to a 6 m floor. 3 m3 poured on the top step over 3 s should fall step to step; every step should dra… | — |
 
 ## `shared/weather/`
 
