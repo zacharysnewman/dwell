@@ -31,7 +31,8 @@ meltwater feeds rivers through summer. Glaciers carve U-shaped valleys and leave
 
 From [clouds](clouds.md) ([precipitation](rain.md) at low temperature, more on [mountains](mountains.md)); melts
 into [soil](soil-and-infiltration.md) and [rivers](rivers.md); sublimates back to the air ([evaporation](evaporation.md));
-glaciers carve valleys and dam [lakes](lakes.md); lake, river and ground ice in [ice](ice.md); where melt goes in [melt and
+glaciers carve valleys and dam [lakes](lakes.md); glaciers in depth (flow, mass balance, landforms, outburst floods) in [glaciers](glaciers.md); lake, river and ground
+ice in [ice](ice.md); where melt goes in [melt and
 run-off](melt-and-runoff.md).
 
 ## In Dwell now

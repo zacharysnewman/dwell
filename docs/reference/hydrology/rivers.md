@@ -29,7 +29,7 @@ with it (hydraulic geometry: power laws of Q).
 
 ## Connects to
 
-Fed by [watersheds](watersheds.md) (run-off, [springs](springs.md), [aquifers](aquifers.md) as base flow,
+Steps in the bed make [waterfalls](waterfalls.md). Fed by [watersheds](watersheds.md) (run-off, [springs](springs.md), [aquifers](aquifers.md) as base flow,
 [snowmelt](snow-and-glaciers.md)); flow into [lakes](lakes.md) and the [ocean](ocean.md); shape the land by
 [erosion](erosion-and-deposition.md); lose water to [evaporation](evaporation.md) and losing reaches; tapped by
 [aqueducts](aqueducts.md).
