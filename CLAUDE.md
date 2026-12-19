@@ -94,6 +94,8 @@ threads and entry points.
   draining, diverting; currents on bodies and swimmers; near players, fast-forwarded elsewhere.
 - `docs/WATER_DEBUG.md` — debug water (owner, 2026-12-18): the water drawn straight from the simulation (boxes by depth, flow
   arrows, asleep, held, owed, soil) and the rain's rates and totals; a toggle, Debug the default.
+- `docs/WATERSHED.md` — watersheds (planned, 2026-12-18): rivers fed by their basin's rain, snow and groundwater; basins
+  as data, downstream effects, melt, water ice, floods and droughts; an overview, each part specced on its own.
 - `docs/GROUND_WATER.md` — ground water (designed 2026-12-15): rain soaking into each ground column by its block's
   permeability and capacity, the excess running off as a thin clear sheet; snow as its own simulation, next.
 - `docs/WATER_FLOWS_OVERVIEW.md` — water from rain to running rivers: the map's hydrology (rain, runoff, headwaters,
