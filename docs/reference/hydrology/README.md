@@ -4,7 +4,8 @@ Source notes gathered for Dwell's water, weather and watershed design (owner, 20
 greening the desert, water conservation, terraforming, ponds, dams, beaver dams, buoyancy, weather systems, storms, snowflakes, ice, melt and run-off, glaciers and waterfalls: "go gather more detailed
 relevant info on watersheds, rivers, erosion, lakes, mountains, snow, aquifers, springs, rain, hail, evaporation,
 underground lakes, aqueducts, the ocean, clouds, tides, etc. make source docs of valuable info about how these work
-and interact with each other"). **These are references, not design:** what the real world does, with numbers to tune
+and interact with each other"). **Each page's "In Dwell now" describes today's water, all of which is up for debate and rework** (owner,
+2026-12-18). **These are references, not design:** what the real world does, with numbers to tune
 against; what Dwell builds is decided in its design docs (`docs/GROUND_WATER.md`, `docs/WATER_DEBUG.md`, the watershed
 design to come). The `hydrology` skill (`.claude/skills/hydrology/SKILL.md`) points agents here.
 

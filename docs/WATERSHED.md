@@ -20,6 +20,9 @@ Q3). Nothing built. Work queue: the watershed item (WORK_QUEUE.md, "debug water"
     represent new systems so they'll need their own separate speccing when we're actually ready to begin implementing
     them."
   - **Q4, first:** "Rain feeds rivers".
+- **Everything in water is up for debate and rework** (owner, 2026-12-18: "anything in water currently is up for
+  debate and rework"): the near grid, far water, held rivers, sleep and owed water, falls, ground water, weather and
+  debug water. A part's spec may replace any of them; it doesn't have to build on what is there.
 - Standing requirement: **lossless LOD handover** ([WATER_SURFACE_GRID.md §2h](WATER_SURFACE_GRID.md)). A farm's canals
   don't flood when you walk away, and water is never lost or made between near and far. Every part below keeps to it.
 - Reference: [`docs/reference/hydrology/`](reference/hydrology/README.md) (the `hydrology` skill); the pages each part

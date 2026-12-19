@@ -440,6 +440,10 @@ Starting with just springs as headwaters."
    rock flour, landforms, outburst floods) and `waterfalls.md` (formation and caprock retreat; Look: types, white
    water, spray, sound, mist; Physics: free fall, jet spread and breakup, air entrainment, plunge pools; Function:
    knickpoints, fish barriers, oxygen, spray-zone habitat, power), each with what Dwell has; 339 links, 39 topics.
+   Owner (2026-12-18): "Ensure you have it noted that anything in water currently is up for debate and rework.
+   Proceed." Noted in WATERSHED.md §1 and the hydrology README: every part of today's water (the near grid, far
+   water, held rivers, sleep and owed water, falls, ground water, weather, debug water) may be redesigned; designs
+   don't have to keep it. Next: the rain-feeds-rivers spec.
    Owner (2026-12-18): "Have you researched ice, water melting, and runoff yet?" (Partly: snowmelt and run-off were
    covered, ice wasn't.) **Owner should see:** pages on ice and on melt and run-off, their links in SOURCES.md.
    Built: `ice.md` (lake ice from the top down, freeze-up and break-up, Stefan growth, river frazil and ice jams,
