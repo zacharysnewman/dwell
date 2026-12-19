@@ -429,6 +429,8 @@ Starting with just springs as headwaters."
    Q1 answer: "Downstream effects" plus "Rain feeds rivers", "Basins as data" and "Floods and droughts" (all four).
    Q2 (cold): "Melt + water ice": snow holds water until it warms through, frozen ground turns melt into run-off,
    and ponds, lakes and rivers freeze over (walkable ice, rivers backing up behind their ice, break-up floods).
+   Q3 (data): all four (ground types, climate and seasons, water bodies' rules, player works); "These mostly represent
+   new systems so they'll need their own separate speccing when we're actually ready to begin implementing them."
    Owner (2026-12-18): "Have you researched ice, water melting, and runoff yet?" (Partly: snowmelt and run-off were
    covered, ice wasn't.) **Owner should see:** pages on ice and on melt and run-off, their links in SOURCES.md.
    Built: `ice.md` (lake ice from the top down, freeze-up and break-up, Stefan growth, river frazil and ice jams,
