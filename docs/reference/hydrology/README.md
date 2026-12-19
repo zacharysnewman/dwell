@@ -1,7 +1,7 @@
 # Hydrology reference: how water moves through a world
 
 Source notes gathered for Dwell's water, weather and watershed design (owner, 2026-12-18; later estuaries, streams, reservoirs, groundwater, creeks, bays, channels, permaculture,
-greening the desert, water conservation, terraforming, ponds, dams, beaver dams, buoyancy, weather systems, storms, snowflakes, ice, and melt and run-off: "go gather more detailed
+greening the desert, water conservation, terraforming, ponds, dams, beaver dams, buoyancy, weather systems, storms, snowflakes, ice, melt and run-off, glaciers and waterfalls: "go gather more detailed
 relevant info on watersheds, rivers, erosion, lakes, mountains, snow, aquifers, springs, rain, hail, evaporation,
 underground lakes, aqueducts, the ocean, clouds, tides, etc. make source docs of valuable info about how these work
 and interact with each other"). **These are references, not design:** what the real world does, with numbers to tune
@@ -27,6 +27,7 @@ source listed on that page; check them before relying on them.
 | Hail | [hail.md](hail.md) | Ice grown in thunderstorm updrafts |
 | Snowflakes | [snowflakes.md](snowflakes.md) | Snow crystals: the Nakaya diagram, plates, columns, dendrites |
 | Snow and glaciers | [snow-and-glaciers.md](snow-and-glaciers.md) | Snowpack, melt by degree-days, glaciers |
+| Glaciers | [glaciers.md](glaciers.md) | Formation, flow, mass balance, landforms, blue ice, outburst floods |
 | Ice | [ice.md](ice.md) | Lake and river ice, ice jams, latent heat, frozen ground, freezing rain |
 | Melt and run-off | [melt-and-runoff.md](melt-and-runoff.md) | Ripening, cold content, spring peaks, rain on snow |
 | Evaporation | [evaporation.md](evaporation.md) | Water back to the air from soil, plants and open water |
@@ -37,6 +38,7 @@ source listed on that page; check them before relying on them.
 | Caves and underground lakes | [caves-and-underground-lakes.md](caves-and-underground-lakes.md) | Karst: dissolved rock, sinks, underground rivers |
 | Streams and creeks | [streams-and-creeks.md](streams-and-creeks.md) | Small flowing water: perennial, intermittent, ephemeral, headwaters |
 | Rivers | [rivers.md](rivers.md) | Channels, discharge, gaining and losing reaches, floods |
+| Waterfalls | [waterfalls.md](waterfalls.md) | How they form and retreat; look (types, white water, mist, sound), physics (free fall, jets, plunge pools), function |
 | Channels | [channels.md](channels.md) | Open-channel flow, canals and ditches, Froude, jumps, weirs |
 | Ponds | [ponds.md](ponds.md) | Small shallow standing water; farm pond design |
 | Lakes | [lakes.md](lakes.md) | How basins form, fill, spill, layer and fill in |

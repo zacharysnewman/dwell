@@ -433,6 +433,13 @@ Starting with just springs as headwaters."
    new systems so they'll need their own separate speccing when we're actually ready to begin implementing them."
    Q4 (first): "Rain feeds rivers". Overview written: `docs/WATERSHED.md` (six parts in build order, each its own spec
    later). Next: the rain-feeds-rivers spec, its questions one at a time.
+   Owner (2026-12-18): "glaciers too" and "Also research waterfalls ensure you at least cover look, function, and
+   physics, in addition to whatever you research for the others." **Owner should see:** a glaciers page and a
+   waterfalls page (look, function and physics sections), their links in SOURCES.md.
+   Built: `glaciers.md` (formation, deformation and sliding, crevasses, surges, mass balance and the ELA, blue ice,
+   rock flour, landforms, outburst floods) and `waterfalls.md` (formation and caprock retreat; Look: types, white
+   water, spray, sound, mist; Physics: free fall, jet spread and breakup, air entrainment, plunge pools; Function:
+   knickpoints, fish barriers, oxygen, spray-zone habitat, power), each with what Dwell has; 339 links, 39 topics.
    Owner (2026-12-18): "Have you researched ice, water melting, and runoff yet?" (Partly: snowmelt and run-off were
    covered, ice wasn't.) **Owner should see:** pages on ice and on melt and run-off, their links in SOURCES.md.
    Built: `ice.md` (lake ice from the top down, freeze-up and break-up, Stefan growth, river frazil and ice jams,
