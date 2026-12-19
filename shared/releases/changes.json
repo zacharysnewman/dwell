@@ -2,6 +2,14 @@
   "$comment": "What changed in each build (docs/RELEASES.md §3): a few short lines per version, newest first, shown on the launcher's version page and in the main menu's Versions page. Every release needs its entry: a client test fails when client/package.json's version has none, and the release script refuses to publish without one. Earlier entries were drafted from the merged pull requests' titles (2026-10-28).",
   "versions": [
     {
+      "version": "0.79.30",
+      "changes": [
+        "Behind the scenes: a water behaviour test suite now checks how water dumps, flows, stacks and soaks, to guide the water rework.",
+        "Test worlds (scenes) can pour water for a set time and be built from boxes of blocks.",
+        "Dedicated servers: --dev-control PORT opens a local debugging console (status, players, logs, water, scenes)."
+      ]
+    },
+    {
       "version": "0.79.29",
       "changes": [
         "Debug water (Settings → Water, on by default): the water drawn straight from the simulation as boxes by depth, with flow arrows, sleeping, held and owed water, and how full the soil is",
