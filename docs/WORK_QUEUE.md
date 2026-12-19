@@ -450,6 +450,9 @@ Starting with just springs as headwaters."
    first, scenarios with expected results, run on today's water to see what holds.) Correction, owner: "I said
    "rivers" I meant before we proceed with "rain"." So the suite comes before the rain work too (rain obeys
    permeability, the drying gap, owed rain, BUGS #265) and everything after it.
+   Suite Q1 (first pass): all four: dump and settle, flow downhill, multilayer flow, soak and run-off; "Water should
+   not soak into rock at all." (Today rock takes none: only grass, dirt, sand and their kin are soils in flow.json;
+   the suite pins it.)
    Owner (2026-12-18): "Have you researched ice, water melting, and runoff yet?" (Partly: snowmelt and run-off were
    covered, ice wasn't.) **Owner should see:** pages on ice and on melt and run-off, their links in SOURCES.md.
    Built: `ice.md` (lake ice from the top down, freeze-up and break-up, Stefan growth, river frazil and ice jams,
