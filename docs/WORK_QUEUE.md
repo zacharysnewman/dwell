@@ -456,6 +456,8 @@ Starting with just springs as headwaters."
    Suite Q2 (where): "Data file + viewer": each scenario an entry in a data file (terrain, water poured, time,
    expected result); native tests run them all; any one opens in game with debug water. (The theater's scenes,
    `shared/theater/scenes/`, already build test worlds from data: a starting point.)
+   Suite Q3 (expected): "Rules + real numbers": hard rules always hold (no water lost or made, settles level, runs
+   downhill, rock stays dry) and timings fall within a range of the hydrology reference's real figures.
    Owner (2026-12-18): "Have you researched ice, water melting, and runoff yet?" (Partly: snowmelt and run-off were
    covered, ice wasn't.) **Owner should see:** pages on ice and on melt and run-off, their links in SOURCES.md.
    Built: `ice.md` (lake ice from the top down, freeze-up and break-up, Stefan growth, river frazil and ice jams,
