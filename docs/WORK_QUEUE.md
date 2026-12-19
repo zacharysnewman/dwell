@@ -447,7 +447,9 @@ Starting with just springs as headwaters."
    Rain feeds rivers, Q1 (how rivers carry water), owner: "Before we proceed with rivers should we just work with
    water as a thing first to get how it should behave nailed down with dump tests, flow tests, multilayer flow tests
    (aquaduct over river), absorption into the ground, flowing etc first?" (Answered yes: a water behaviour suite
-   first, scenarios with expected results, run on today's water to see what holds; rivers wait for it.)
+   first, scenarios with expected results, run on today's water to see what holds.) Correction, owner: "I said
+   "rivers" I meant before we proceed with "rain"." So the suite comes before the rain work too (rain obeys
+   permeability, the drying gap, owed rain, BUGS #265) and everything after it.
    Owner (2026-12-18): "Have you researched ice, water melting, and runoff yet?" (Partly: snowmelt and run-off were
    covered, ice wasn't.) **Owner should see:** pages on ice and on melt and run-off, their links in SOURCES.md.
    Built: `ice.md` (lake ice from the top down, freeze-up and break-up, Stefan growth, river frazil and ice jams,

@@ -32,6 +32,10 @@ Q3). Nothing built. Work queue: the watershed item (WORK_QUEUE.md, "debug water"
 
 Each part is its own spec (from `docs/templates/DESIGN_DOC.md`), asked about one question at a time, built on "go".
 
+0. **Water behaviour suite** (before everything, owner 2026-12-18: before we proceed with "rain"): scenarios with
+   expected results (dumping, flowing, an aqueduct over a river, soaking into the ground, …) that nail down how water
+   behaves, run on today's water first; the acceptance check for every part after.
+
 1. **Rain feeds rivers** (first, Q4). Builds on [GROUND_WATER.md](GROUND_WATER.md).
    - First the approved fixes (BUGS.md #265): rain obeys permeability, drying reaches every loaded column, and rain on a
      sleeping chunk wakes it and lands on its columns instead of being owed.
