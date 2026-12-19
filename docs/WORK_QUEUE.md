@@ -426,6 +426,7 @@ Starting with just springs as headwaters."
    understand the implications of the others before I decide." (The others: rain feeds rivers, basins as data, floods
    and droughts; their implications explained before deciding.) Owner: "Way too much info, succinct but informative.
    Just a few one sentence bullets" (re-explained in bullets).
+   Q1 answer: "Downstream effects" plus "Rain feeds rivers", "Basins as data" and "Floods and droughts" (all four).
    Owner (2026-12-18): "Have you researched ice, water melting, and runoff yet?" (Partly: snowmelt and run-off were
    covered, ice wasn't.) **Owner should see:** pages on ice and on melt and run-off, their links in SOURCES.md.
    Built: `ice.md` (lake ice from the top down, freeze-up and break-up, Stefan growth, river frazil and ice jams,
