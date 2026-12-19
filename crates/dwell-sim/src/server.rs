@@ -7149,6 +7149,29 @@ impl Server {
     pub fn time_ms(&self) -> f64 {
         f64::from(self.tick) * (1000.0 / f64::from(SIM_HZ))
     }
+    /// Each joined player's id and name (the dedicated server's dev control, `players`).
+    pub fn joined_ids(&self) -> Vec<(u16, String)> {
+        self.sessions
+            .values()
+            .filter(|s| s.handle.is_some())
+            .map(|s| (s.player_id, s.display_name.clone()))
+            .collect()
+    }
+
+    /// The loaded chunks over world columns `[x0, z0]..[x1, z1]` (every row; the dev control's
+    /// walk-away of a scene).
+    pub fn chunks_under(&self, ([x0, z0], [x1, z1]): ([i32; 2], [i32; 2])) -> HashSet<ChunkCoord> {
+        let cs = dwell_world::CHUNK_SIZE;
+        self.world
+            .chunks()
+            .map(|(&c, _)| c)
+            .filter(|c| {
+                let (cx, cz) = (c.x * cs, c.z * cs);
+                cx + cs > x0 && cx < x1 && cz + cs > z0 && cz < z1
+            })
+            .collect()
+    }
+
     pub fn joined_players(&self) -> usize {
         self.sessions.values().filter(|s| s.joined()).count()
     }

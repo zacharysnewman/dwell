@@ -1,1 +1,1 @@
-{"changes": ["Behind the scenes: a water behaviour test suite now checks how water dumps, flows, stacks and soaks, to guide the water rework.", "Test worlds (scenes) can pour water for a set time and be built from boxes of blocks."]}
+{"changes": ["Behind the scenes: a water behaviour test suite now checks how water dumps, flows, stacks and soaks, to guide the water rework.", "Test worlds (scenes) can pour water for a set time and be built from boxes of blocks.", "Dedicated servers: --dev-control PORT opens a local debugging console (status, players, logs, water, scenes)."]}

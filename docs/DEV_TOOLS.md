@@ -792,6 +792,37 @@ then without `--base` into `B`, and compare the two `report.json` files' `teleme
 (and the screenshots, pixel by pixel). A worktree needs its own `target/`: cargo names a path
 crate's artifacts the same wherever it is, so sharing one directory mixes the two builds.
 
+## The server's dev control (`--dev-control`)
+
+Owner, 2026-12-18: "you should be able to talk directly to the server and review its logs in order to help with
+debugging." Start the dedicated server with `--dev-control PORT`: it listens on **127.0.0.1 only** and runs each line
+sent to it as a command on the server's own thread between ticks (`crates/dwell-server/src/dev.rs`); each reply ends
+in a blank line. Everything the server prints is also kept in a ring of the last 2000 lines, each stamped with the
+server's uptime, which `log` reads back.
+
+```sh
+target/debug/dwell-server --world "" --generator 0 --visibility none --port 4499 --dev-control 7999
+node tools/dev/server.mjs 7999 status        # or: echo status | nc 127.0.0.1 7999
+node tools/dev/server.mjs 7999 scene build shared/water/scenarios/dump_pit.json
+node tools/dev/server.mjs 7999 scene event dump_pit 0
+node tools/dev/server.mjs 7999 water 1 577 1 4
+node tools/dev/server.mjs 7999 log 50
+```
+
+Commands: `help`; `status` (tick, players, the water thread's and the saves' figures); `players` (id, name, feet);
+`log [N]`; `edits` (the edit log, JSON); `water X Y Z [R]` (`Water::report` round a cell); `scene build FILE` (a
+theater scene or a water scenario), `scene event NAME I`, `scene away NAME|clear` (the water told the scene's chunks are
+unloaded, the behaviour suite's walk-away, or given them back). With no command, `tools/dev/server.mjs PORT` reads
+commands from stdin.
+
+## Water behaviour suite (`tests/water_behaviour.rs`)
+
+How water should behave, as scenarios with expected results (docs/WATER_BEHAVIOUR_SUITE.md), run on the water alone:
+`cargo test -p dwell-sim --release --test water_behaviour -- --nocapture` (~4 s for all; `DWELL_WATER_ONLY=dump,soak`
+for some; `DWELL_WATER_STRICT=1` to fail on a failing check). Each run's table is saved to
+`target/water-behaviour/run-<time>.txt` and `latest.txt`. New scenarios: a `scene(...)` call in
+`shared/water/make_scenarios.py`, then `python3 shared/water/make_scenarios.py`.
+
 ## Native harness (`crates/dwell-native`)
 
 A perf harness, not the native app (owner, 2026-11-07: "build a native app version and compare, if

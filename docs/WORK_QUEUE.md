@@ -468,6 +468,12 @@ Starting with just springs as headwaters."
    and review its logs in order to help with debugging." **Owner should see:** the suite runs each scenario in well
    under a minute (2 max) on the water alone, each run's results saved and sent here; a way to send commands to a
    running server and read its logs.
+   Built: the suite runs on the water alone in a small flat world per scenario (no server, players or physics): all
+   15 in ~4 s; a scenario over 120 s fails the run; each run saved to `target/water-behaviour/` and sent here (run 1:
+   55 of 102 pass, BUGS.md #266); scenarios made by `shared/water/make_scenarios.py`. The server's dev control:
+   `dwell-server --dev-control PORT` (127.0.0.1 only) with `tools/dev/server.mjs` (status, players, log, edits, water,
+   scene build/event/away; every printed line kept for `log`; DEV_TOOLS.md). First lead from it: on a real server
+   with no player joined, a scene's pour made no water columns, where the runner pours them; to check.
    Owner (2026-12-18): "Have you researched ice, water melting, and runoff yet?" (Partly: snowmelt and run-off were
    covered, ice wasn't.) **Owner should see:** pages on ice and on melt and run-off, their links in SOURCES.md.
    Built: `ice.md` (lake ice from the top down, freeze-up and break-up, Stefan growth, river frazil and ice jams,

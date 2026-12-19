@@ -18,29 +18,38 @@ use dwell_sim::entropy::SystemEntropy;
 use dwell_sim::fixed_step::FixedStep;
 use dwell_sim::server::{OutKind, Server};
 
+/// Printed and kept in the dev control's log ring (`dwell_server::dev::say`).
+macro_rules! say {
+    ($($t:tt)*) => { dwell_server::dev::say(&format!($($t)*), false) };
+}
+/// As [`say!`], to stderr.
+macro_rules! warn {
+    ($($t:tt)*) => { dwell_server::dev::say(&format!($($t)*), true) };
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Ok(mut options) = parse_options(&args) else {
-        println!("{USAGE}");
+        say!("{USAGE}");
         std::process::exit(2);
     };
     match open_world(&mut options) {
-        Ok(lines) => lines.iter().for_each(|l| println!("{l}")),
+        Ok(lines) => lines.iter().for_each(|l| say!("{l}")),
         Err(e) => {
-            eprintln!("dwell-server {APP_VERSION}: {e}");
+            warn!("dwell-server {APP_VERSION}: {e}");
             std::process::exit(1);
         }
     }
     // A world made from a worldgen config (ADR 0074 B7): its maps installed before the server.
     match install_worldgen(&options) {
-        Ok(t) if !t.is_empty() => println!(
+        Ok(t) if !t.is_empty() => say!(
             "world: terrain from --worldgen {} (hash {:016x})",
             options.worldgen,
             dwell_worldgen::config::worldgen_hash(&t)
         ),
         Ok(_) => {}
         Err(e) => {
-            eprintln!("dwell-server {APP_VERSION}: {e}");
+            warn!("dwell-server {APP_VERSION}: {e}");
             std::process::exit(1);
         }
     }
@@ -50,7 +59,7 @@ fn main() {
     let advertised: IpAddr = match options.advertise.parse() {
         Ok(ip) => ip,
         Err(_) => {
-            eprintln!(
+            warn!(
                 "dwell-server: --advertise {:?} is not an IP address",
                 options.advertise
             );
@@ -68,7 +77,7 @@ fn main() {
     }) {
         Ok(n) => n,
         Err(e) => {
-            eprintln!("dwell-server: failed to start networking: {e}");
+            warn!("dwell-server: failed to start networking: {e}");
             std::process::exit(1);
         }
     };
@@ -84,15 +93,16 @@ fn main() {
     let server_key = options.server_key;
     let world_config = std::mem::take(&mut options.server);
     let mut server = Server::new(world_config, Box::new(SystemEntropy));
-    println!("{}", switch_mode(&mut server, options.mode.as_deref()));
+    say!("{}", switch_mode(&mut server, options.mode.as_deref()));
 
-    println!("dwell-server {APP_VERSION} | protocol v{PROTOCOL_VERSION}");
-    println!(
+    say!("dwell-server {APP_VERSION} | protocol v{PROTOCOL_VERSION}");
+    say!(
         "listening on UDP {} (WebTransport) and UDP {} (WebRTC)",
-        listening.port, listening.rtc_port
+        listening.port,
+        listening.rtc_port
     );
-    println!("certificate sha-256: {}", listening.cert_hex);
-    println!(
+    say!("certificate sha-256: {}", listening.cert_hex);
+    say!(
         "invite link: {}",
         invite_link(&options.client_url, &options.advertise, &listening)
     );
@@ -100,19 +110,19 @@ fn main() {
     // Registration with the master (§10.1): a heartbeat now and every heartbeat_s.
     let lan = lan_addresses();
     let master = if options.visibility == "none" {
-        println!("master: not registering (--visibility none)");
+        say!("master: not registering (--visibility none)");
         None
     } else {
         match Master::start(&master_url, server_key) {
             Ok(m) => {
-                println!(
+                say!(
                     "master: registering with {master_url} as {}",
                     options.visibility
                 );
                 Some(m)
             }
             Err(e) => {
-                eprintln!("dwell-server: master registration unavailable: {e}");
+                warn!("dwell-server: master registration unavailable: {e}");
                 None
             }
         }
@@ -157,6 +167,20 @@ fn main() {
         }
     };
 
+    // The debugging console (docs/DEV_TOOLS.md "The server's dev control"): 127.0.0.1 only.
+    let mut dev = options
+        .dev_control
+        .and_then(|port| match dwell_server::dev::DevControl::listen(port) {
+            Ok(d) => {
+                say!("dev control: 127.0.0.1:{port} (send `help`)");
+                Some(d)
+            }
+            Err(e) => {
+                warn!("dev control: can't listen on 127.0.0.1:{port}: {e}");
+                None
+            }
+        });
+
     let mut fixed = FixedStep::new(SIM_HZ);
     let mut last = Instant::now();
     while running.load(Ordering::SeqCst) {
@@ -187,6 +211,9 @@ fn main() {
                 Event::Datagram { session, data } => server.on_datagram(session, &data),
             }
         }
+        if let Some(d) = dev.as_mut() {
+            d.serve(&mut server);
+        }
         // Replies to requests go out immediately rather than waiting for the next tick.
         flush(&mut server);
 
@@ -206,7 +233,7 @@ fn main() {
             let status = m.status();
             if !status.display.is_empty() && status.display != shown_code {
                 shown_code = status.display.clone();
-                println!(
+                say!(
                     "join code: {} (link: {}?code={})",
                     shown_code,
                     options.client_url,
@@ -216,7 +243,7 @@ fn main() {
             if status.error != shown_error {
                 shown_error = status.error.clone();
                 if !shown_error.is_empty() {
-                    eprintln!("master: {shown_error}");
+                    warn!("master: {shown_error}");
                 }
             }
         }
@@ -226,7 +253,7 @@ fn main() {
         ));
     }
 
-    println!("dwell-server: shutting down");
+    say!("dwell-server: shutting down");
     // Tell joined players why (Reject(ServerClosing)); best effort before the transport stops.
     server.close_sessions("The server is shutting down.", false);
     flush(&mut server);
@@ -240,9 +267,9 @@ fn main() {
         server.flush_store();
         let stats = server.save_stats();
         if stats.failed > 0 {
-            eprintln!("dwell-server: saving failed: {}", stats.last_error);
+            warn!("dwell-server: saving failed: {}", stats.last_error);
             std::process::exit(1);
         }
-        println!("world saved");
+        say!("world saved");
     }
 }

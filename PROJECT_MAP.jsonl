@@ -219,6 +219,7 @@
 {"path": "shared/weather/", "what": "The weather's rules data (weather.json → dwell-look weather.gen.rs): rain and snow from the weather field over the climate, soil, melt, evaporation"}
 {"path": "shared/worldgen/", "what": "Terrain data: biomes, climate, decorations, shrines, golden outputs", "docs": ["docs/ARCHITECTURE.md#63-terrain-generation-in-progress"]}
 {"path": "tools/", "what": "Repo tools: the WASI test runner and the docs checks"}
+{"path": "tools/dev/", "what": "Dev tools: server.mjs talks to a running dwell-server's dev control (--dev-control PORT, 127.0.0.1)", "docs": ["docs/DEV_TOOLS.md"]}
 {"path": "tools/docs/", "what": "Docs checks: links, the project map, data files page, the architecture-change check", "docs": ["docs/DOCS.md"]}
 {"path": "tools/docs/arch-paths.json", "what": "Which paths count as architecture for the docs check, and the marker to skip it", "docs": ["docs/DOCS.md"]}
 {"path": "tools/wasi-run.mjs", "what": "Runs wasm32-wasip1 test binaries under Node's WASI"}
