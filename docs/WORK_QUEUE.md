@@ -422,6 +422,9 @@ Starting with just springs as headwaters."
    snowflakes, fuller clouds and tides pages, their links in SOURCES.md.
    Built: buoyancy, weather systems, storms and snowflakes pages; clouds gains the ten cloud types, tides gains tidal
    currents, bores, amphidromic points and prediction; SOURCES.md rebuilt by `make_sources.py` (35 topics).
+   Watershed design, Q1 (what it does): "Downstream effects, I'm not sure on the rest of these can you help me
+   understand the implications of the others before I decide." (The others: rain feeds rivers, basins as data, floods
+   and droughts; their implications explained before deciding.)
 
 
 
