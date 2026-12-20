@@ -8,6 +8,8 @@ name: Deploy site to GitHub Pages
 #   /dwell/index.html          the launcher (from the release's site-kit.tar.gz)
 #   /dwell/versions.json       the manifest of the builds below
 #   /dwell/v/<version>/…       the releases the retention policy keeps, each unpacked
+# A run started by a release runs on its tag, so the github-pages environment allows `v*` tags as well
+# as main (set in the repo's settings, 2026-12-20).
 # The site kit (the launcher's build, the retention policy and the site script) rides on every
 # release since the split; a run by hand takes the newest release's.
 on:
