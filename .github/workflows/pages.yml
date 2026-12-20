@@ -1,0 +1,84 @@
+name: Deploy site to GitHub Pages
+
+# This file is kept in the private source repo (zacharysnewman/dwell-source, site-repo/) and copied
+# to the public site repo (zacharysnewman/dwell), which holds only this workflow, a README and the
+# releases (docs/HOSTING.md, docs/RELEASES.md §4). The source's Release workflow publishes each build
+# here as a GitHub Release with a token, which starts this run; it assembles
+# https://dropkickarcade.com/dwell/ from the releases:
+#   /dwell/index.html          the launcher (from the release's site-kit.tar.gz)
+#   /dwell/versions.json       the manifest of the builds below
+#   /dwell/v/<version>/…       the releases the retention policy keeps, each unpacked
+# The site kit (the launcher's build, the retention policy and the site script) rides on every
+# release since the split; a run by hand takes the newest release's.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write # prune old dev releases
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The site kit
+        run: |
+          tag="${{ github.event.release.tag_name }}"
+          if [ -z "$tag" ]; then
+            tag=$(gh api "repos/$GH_REPO/releases?per_page=50" --jq '[.[] | select(any(.assets[]; .name == "site-kit.tar.gz"))][0].tag_name')
+          fi
+          echo "Site kit from $tag" | tee -a "$GITHUB_STEP_SUMMARY"
+          mkdir -p kit && gh release download "$tag" --pattern site-kit.tar.gz --dir "$RUNNER_TEMP"
+          tar -xzf "$RUNNER_TEMP/site-kit.tar.gz" -C kit
+      - name: Choose the builds
+        run: |
+          set -o pipefail
+          gh release list --limit 500 --json tagName > "$RUNNER_TEMP/releases.json"
+          node --experimental-strip-types kit/client/scripts/site.ts plan "$RUNNER_TEMP/releases.json" | tee "$RUNNER_TEMP/plan.json"
+          jq -r '"Site: \(.keep | length) builds kept, \(.retired | length) stable releases retired (still on GitHub), \(.prune | length) dev releases deleted"' "$RUNNER_TEMP/plan.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Download the builds
+        run: |
+          for tag in $(jq -r '.keep[]' "$RUNNER_TEMP/plan.json"); do
+            dir="site/v/${tag#v}"
+            mkdir -p "$dir" "$RUNNER_TEMP/dl/$tag"
+            gh release download "$tag" --pattern 'dwell-*.tar.gz' --dir "$RUNNER_TEMP/dl/$tag"
+            tar -xzf "$RUNNER_TEMP/dl/$tag"/dwell-*.tar.gz -C "$dir"
+          done
+      - name: The launcher and the manifest
+        run: |
+          cp -r kit/launcher/. site/
+          node --experimental-strip-types kit/client/scripts/site.ts media site
+          node --experimental-strip-types kit/client/scripts/site.ts manifest site
+      - name: Check the site's size against the budget and the 1 GB Pages limit
+        run: node --experimental-strip-types kit/client/scripts/site.ts size site "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Prune old dev builds
+        run: |
+          for tag in $(jq -r '.prune[]' "$RUNNER_TEMP/plan.json"); do
+            gh release delete "$tag" --cleanup-tag --yes
+          done
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
